@@ -1188,7 +1188,14 @@ function syncPrimaryAdminToConfigFile($username, $passwordEnc) {
     $perms = @fileperms($configPath);
     if ($perms !== false) @chmod($tmpPath, $perms & 0777);
     $ok = @rename($tmpPath, $configPath);
-    if (!$ok && is_file($tmpPath)) @unlink($tmpPath);
+    if ($ok) {
+        clearstatcache(true, $configPath);
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($configPath, true);
+        }
+    } elseif (is_file($tmpPath)) {
+        @unlink($tmpPath);
+    }
     return $ok;
 }
 

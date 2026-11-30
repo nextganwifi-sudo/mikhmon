@@ -15,7 +15,9 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-session_start();
+if (session_status() !== PHP_SESSION_ACTIVE && !isset($_SESSION)) {
+  @session_start();
+}
 // hide all error
 error_reporting(0);
 
@@ -335,6 +337,7 @@ $ngwUiConfig = array(
   } catch (e) {}
 
   var lastActTs = Date.now();
+  var lastStoredActTs = lastActTs;
   function recordUserActivity() {
     var now = Date.now();
     if ((now - lastActTs) > MAX_IDLE_MS) {
@@ -342,9 +345,12 @@ $ngwUiConfig = array(
       return;
     }
     lastActTs = now;
-    try {
-      sessionStorage.setItem('ngw_last_act', String(now));
-    } catch (e) {}
+    if ((now - lastStoredActTs) >= 2000) {
+      lastStoredActTs = now;
+      try {
+        sessionStorage.setItem('ngw_last_act', String(now));
+      } catch (e) {}
+    }
   }
 
   function triggerAutoLogout() {
@@ -378,7 +384,7 @@ $ngwUiConfig = array(
     }
   });
   window.addEventListener('focus', checkIdleExpiration);
-  setInterval(checkIdleExpiration, 2000);
+  setInterval(checkIdleExpiration, 10000);
 })();
 </script>
 <?php } ?>
@@ -897,7 +903,7 @@ $(document).ready(function(){
   }
   $(document).ready(function(){
     updateServerMetricsBar();
-    metricsInterval = setInterval(updateServerMetricsBar, 12000);
+    metricsInterval = setInterval(updateServerMetricsBar, 20000);
   });
 })();
 </script>
@@ -1663,14 +1669,23 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
   if (!el) return;
   var out = el.querySelector('span');
   var zone = '';
-  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+  var dateFmt = null;
+  var timeFmt = null;
+  try {
+    zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    dateFmt = new Intl.DateTimeFormat(undefined, {year:'numeric',month:'short',day:'2-digit'});
+    timeFmt = new Intl.DateTimeFormat(undefined, {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true});
+  } catch (e) {}
+  el.title = 'Browser local time' + (zone ? ' (' + zone + ')' : '');
   function updateLocalClock() {
+    if (document.hidden) return;
     var now = new Date();
     try {
-      var date = new Intl.DateTimeFormat(undefined, {year:'numeric',month:'short',day:'2-digit'}).format(now);
-      var time = new Intl.DateTimeFormat(undefined, {hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true}).format(now);
-      out.textContent = date + ' · ' + time;
-      el.title = 'Browser local time' + (zone ? ' (' + zone + ')' : '');
+      if (dateFmt && timeFmt) {
+        out.textContent = dateFmt.format(now) + ' · ' + timeFmt.format(now);
+      } else {
+        out.textContent = now.toLocaleString();
+      }
     } catch (e) {
       out.textContent = now.toLocaleString();
     }
@@ -1680,6 +1695,7 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
 
   <?php if (!$isLogoutReq) { ?>
   var pingInFlight = false;
+  var pingTimer = null;
   function sendSessionHeartbeat() {
     if (pingInFlight || document.hidden || !window.jQuery) return;
     pingInFlight = true;
@@ -1709,7 +1725,10 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
     });
   }
   sendSessionHeartbeat();
-  window.setInterval(sendSessionHeartbeat, 30000);
+  pingTimer = window.setInterval(sendSessionHeartbeat, 45000);
+  window.addEventListener('beforeunload', function () {
+    if (pingTimer) clearInterval(pingTimer);
+  });
   <?php } ?>
 })();
 </script>

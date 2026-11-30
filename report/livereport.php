@@ -63,6 +63,7 @@ if ($langid !== 'en' && is_file('../lang/'.$langid.'.php')) {
   include_once('../lib/formatbytesbites.php');
   $API = new RouterosAPI();
   $API->debug = false;
+  $API->timeout = 8;
   $API->connect($iphost, $userhost, decrypt($passwdhost));
 
   if ($livereport == "disable") {
@@ -115,6 +116,23 @@ if ($langid !== 'en' && is_file('../lang/'.$langid.'.php')) {
     }
     $_SESSION[$session.'totalBl'] = (string)$TotalRBl;
     $_SESSION[$session.'totalHr'] = (string)$TotalRHr;
+  }
+  $API->disconnect();
+  if ($livereport != "disable") {
+    $dincomeVal = ($currency == in_array($currency, $cekindo['indo']))
+      ? number_format((float)$tHr, 0, ",", ".")
+      : number_format((float)$tHr, 2);
+    $mincomeVal = ($currency == in_array($currency, $cekindo['indo']))
+      ? number_format((float)$tBl, 0, ",", ".")
+      : number_format((float)$tBl, 2);
+    if (@session_start()) {
+      $_SESSION[$session.'idhr'] = $idhr;
+      $_SESSION[$session.'totalBl'] = (string)$TotalRBl;
+      $_SESSION[$session.'totalHr'] = (string)$TotalRHr;
+      $_SESSION[$session.'dincome'] = $dincomeVal;
+      $_SESSION[$session.'mincome'] = $mincomeVal;
+      @session_write_close();
+    }
   }
 }
 ?>

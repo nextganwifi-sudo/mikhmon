@@ -299,13 +299,16 @@ function initPtmChart() {
   });
 }
 
+var ptmInFlight = false;
+var ptmXhr = null;
 function fetchPtmTraffic() {
-  if (!ptmCurrentIface) return;
+  if (!ptmCurrentIface || document.hidden || ptmInFlight) return;
+  ptmInFlight = true;
 
-  $.ajax({
+  ptmXhr = $.ajax({
     url: './traffic/traffic.php?session=' + encodeURIComponent(ptmSession) + '&iface=' + encodeURIComponent(ptmCurrentIface),
     dataType: 'json',
-    timeout: 3000,
+    timeout: 5000,
     success: function(data) {
       if (Array.isArray(data) && data.length >= 2) {
         var tx = parseInt(data[0].data[0]) || 0;
@@ -325,6 +328,10 @@ function fetchPtmTraffic() {
     error: function() {
       document.getElementById('ptmStatusBadge').className = 'badge bg-red';
       document.getElementById('ptmStatusBadge').innerHTML = '<i class="fa fa-warning"></i> Connecting...';
+    },
+    complete: function() {
+      ptmInFlight = false;
+      ptmXhr = null;
     }
   });
 }
@@ -338,7 +345,7 @@ function openPppoeLiveTraffic(uname, iface, ip) {
   document.getElementById('ptmTxSpeed').innerText = '0 bps';
   document.getElementById('ptmRxSpeed').innerText = '0 bps';
   document.getElementById('ptmStatusBadge').className = 'badge bg-green';
-  document.getElementById('ptmStatusBadge').innerHTML = '<i class="fa fa-circle text-white"></i> LIVE POLLING (2s)';
+  document.getElementById('ptmStatusBadge').innerHTML = '<i class="fa fa-circle text-white"></i> LIVE POLLING (3s)';
 
   var modal = document.getElementById('pppoeTrafficModal');
   modal.style.display = 'flex';
@@ -356,8 +363,8 @@ function openPppoeLiveTraffic(uname, iface, ip) {
 
   // Initial fetch
   fetchPtmTraffic();
-  // Poll every 2 seconds
-  ptmTimer = setInterval(fetchPtmTraffic, 2000);
+  // Poll every 3 seconds
+  ptmTimer = setInterval(fetchPtmTraffic, 3000);
 }
 
 function closePppoeLiveTraffic() {
@@ -365,6 +372,10 @@ function closePppoeLiveTraffic() {
     clearInterval(ptmTimer);
     ptmTimer = null;
   }
+  if (ptmXhr && ptmXhr.readyState !== 4) {
+    try { ptmXhr.abort(); } catch (e) {}
+  }
+  ptmInFlight = false;
   var modal = document.getElementById('pppoeTrafficModal');
   if (modal) modal.style.display = 'none';
   ptmCurrentIface = "";
@@ -432,8 +443,8 @@ window.addEventListener('click', function() {
   if (menu) menu.style.display = 'none';
 });
 
-// Auto-refresh active sessions in background every 25 seconds when idle
-setInterval(function() {
+// Auto-refresh active sessions in background every 45 seconds when idle
+var pppoeReloadTimer = setInterval(function() {
   var filterInput = document.getElementById('filterTable');
   var trafficModal = document.getElementById('pppoeTrafficModal');
   var activeMenu = document.getElementById('activeFloatingMenu');
@@ -444,5 +455,9 @@ setInterval(function() {
   if (!isTyping && !isModalOpen && !isMenuOpen && !document.hidden) {
     window.location.reload();
   }
-}, 25000);
+}, 45000);
+window.addEventListener('beforeunload', function() {
+  closePppoeLiveTraffic();
+  if (pppoeReloadTimer) clearInterval(pppoeReloadTimer);
+});
 </script>

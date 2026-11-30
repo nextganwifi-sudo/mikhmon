@@ -15,7 +15,9 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-session_start();
+if (session_status() !== PHP_SESSION_ACTIVE && !isset($_SESSION)) {
+  @session_start();
+}
 // hide all error
 error_reporting(0);
 if (!isset($_SESSION["mikhmon"])) {
@@ -51,26 +53,49 @@ if (!isset($_SESSION["mikhmon"])) {
                   </div>
                   <script type="text/javascript"> 
                     var chart;
-                    var sessiondata = "<?= $session ?>";
+                    var sessiondata = <?= json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+                    var tmInFlight = false;
+                    var tmDead = false;
+                    var tmTimer = null;
+                    var tmXhr = null;
+                    function ngwStopTrafficMonitor() {
+                      tmDead = true;
+                      if (tmTimer) { clearInterval(tmTimer); tmTimer = null; }
+                      if (tmXhr && tmXhr.readyState !== 4) {
+                        try { tmXhr.abort(); } catch (e) {}
+                      }
+                    }
+                    window.addEventListener('beforeunload', ngwStopTrafficMonitor);
 
-                    function requestDatta(session,iface) {
-                      $.ajax({
-                        url: './traffic/traffic.php?session='+session+'&iface='+iface,
-                        datatype: "json",
+                    function requestDatta(session, iface) {
+                      if (tmDead || document.hidden || tmInFlight || !iface) return;
+                      tmInFlight = true;
+                      tmXhr = $.ajax({
+                        url: './traffic/traffic.php?session=' + encodeURIComponent(session) + '&iface=' + encodeURIComponent(iface),
+                        dataType: 'text',
+                        timeout: 5000,
                         success: function(data) {
-                          var midata = JSON.parse(data);
-                          if( midata.length > 0 ) {
-                            var TX=parseInt(midata[0].data);
-                            var RX=parseInt(midata[1].data);
-                            var x = (new Date()).getTime(); 
-                            shift=chart.series[0].data.length > 19;
-                            chart.series[0].addPoint([x, TX], true, shift);
-                            chart.series[1].addPoint([x, RX], true, shift);
-                          }
+                          if (tmDead || !data) return;
+                          try {
+                            var midata = JSON.parse(data);
+                            if (Array.isArray(midata) && midata.length >= 2 && midata[0] && midata[1] && midata[0].data && midata[1].data) {
+                              var TX = parseInt(midata[0].data[0], 10) || 0;
+                              var RX = parseInt(midata[1].data[0], 10) || 0;
+                              var x = (new Date()).getTime();
+                              var shift = chart.series[0].data.length > 19;
+                              chart.series[0].addPoint([x, TX], true, shift);
+                              chart.series[1].addPoint([x, RX], true, shift);
+                            }
+                          } catch (e) {}
                         },
-                        error: function(XMLHttpRequest, textStatus, errorThrown) { 
-                          console.error("Status: " + textStatus + " request: " + XMLHttpRequest); console.error("Error: " + errorThrown); 
-                        }       
+                        statusCode: {
+                          401: function() { ngwStopTrafficMonitor(); },
+                          403: function() { ngwStopTrafficMonitor(); }
+                        },
+                        complete: function() {
+                          tmInFlight = false;
+                          tmXhr = null;
+                        }
                       });
                     }	
 
@@ -102,11 +127,16 @@ if (!isset($_SESSION["mikhmon"])) {
                           type: 'areaspline',
                           events: {
                             load: function () {
-                              setInterval(function () {
-                                var _0xe05e=["\x49\x6E\x74\x65\x72\x66\x61\x63\x65\x5F","\x76\x61\x6C\x75\x65","\x4D\x69\x6B\x68\x6D\x6F\x6E\x53\x65\x73\x73\x69\x6F\x6E","\x67\x65\x74\x45\x6C\x65\x6D\x65\x6E\x74\x42\x79\x49\x64","\x67\x65\x74\x49\x74\x65\x6D"];var sesIface=_0xe05e[0]+ document[_0xe05e[3]](_0xe05e[2])[_0xe05e[1]];var interface=sessionStorage[_0xe05e[4]](sesIface)
-                                requestDatta(sessiondata,interface);
-                                chart.setTitle({ text: '<?= $_interface ?> ' + interface });
-                              }, 3000);
+                              tmTimer = setInterval(function () {
+                                if (tmDead || document.hidden) return;
+                                var sesEl = document.getElementById('MikhmonSession');
+                                var sesKey = 'Interface_' + (sesEl ? sesEl.value : sessiondata);
+                                var curIface = '';
+                                try { curIface = sessionStorage.getItem(sesKey) || ''; } catch (e) {}
+                                if (!curIface) return;
+                                requestDatta(sessiondata, curIface);
+                                chart.setTitle({ text: '<?= $_interface ?> ' + curIface });
+                              }, 5000);
                             }				
                           }
                         },

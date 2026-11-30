@@ -15,7 +15,9 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-session_start();
+if (session_status() !== PHP_SESSION_ACTIVE && !isset($_SESSION)) {
+  @session_start();
+}
 // hide all error
 error_reporting(0);
 if (!isset($_SESSION["mikhmon"])) {
@@ -68,12 +70,31 @@ if (!isset($_SESSION["mikhmon"])) {
   $THotspotLog = count($getlog);
 */
 // get & counting hotspot users in a single API call
+  $ngwSessionUpdates = array();
+  if ($timezone !== '' && (!isset($_SESSION['timezone']) || $_SESSION['timezone'] !== $timezone)) {
+    $ngwSessionUpdates['timezone'] = $timezone;
+  }
+  if (!empty($clock['date']) && (!isset($_SESSION[$session.'sdate']) || $_SESSION[$session.'sdate'] !== $clock['date'])) {
+    $ngwSessionUpdates[$session.'sdate'] = $clock['date'];
+  }
   include_once('./include/ros_version.php');
   if (empty($API->is_virtual) && !empty($API->connected) && empty($_SESSION['ngw_ros7_synced'][$session])) {
     if (detectRouterOSMajorVersion($API) === 7) {
       syncOutdatedRos7ProfilesAndComments($API, false);
     }
     $_SESSION['ngw_ros7_synced'][$session] = time();
+    $ngwSessionUpdates['ngw_ros7_synced_session'] = $session;
+    $ngwSessionUpdates['ngw_ros7_synced_ts'] = $_SESSION['ngw_ros7_synced'][$session];
+  }
+  if (!empty($ngwSessionUpdates) && session_status() !== PHP_SESSION_ACTIVE) {
+    if (@session_start()) {
+      if (isset($ngwSessionUpdates['timezone'])) $_SESSION['timezone'] = $ngwSessionUpdates['timezone'];
+      if (isset($ngwSessionUpdates[$session.'sdate'])) $_SESSION[$session.'sdate'] = $ngwSessionUpdates[$session.'sdate'];
+      if (isset($ngwSessionUpdates['ngw_ros7_synced_session'])) {
+        $_SESSION['ngw_ros7_synced'][$ngwSessionUpdates['ngw_ros7_synced_session']] = $ngwSessionUpdates['ngw_ros7_synced_ts'];
+      }
+      @session_write_close();
+    }
   }
   $allhotspotusers = $API->comm("/ip/hotspot/user/print");
   $rawUserCount = is_array($allhotspotusers) ? count($allhotspotusers) : 0;
@@ -91,7 +112,7 @@ if (!isset($_SESSION["mikhmon"])) {
   $counthotspotactive = is_array($counthotspotactiveList) ? count($counthotspotactiveList) : 0;
   include_once('./include/voucher_history.php');
   if (!empty($API->connected) && is_array($allhotspotusers)) {
-    ngwSyncVoucherHistorySnapshot($API, $session, $allhotspotusers, is_array($counthotspotactiveList) ? $counthotspotactiveList : null, time(), 10);
+    ngwSyncVoucherHistorySnapshot($API, $session, $allhotspotusers, is_array($counthotspotactiveList) ? $counthotspotactiveList : null, time(), 60);
   }
   if ($counthotspotactive < 2) {
     $hunit = ($langid === 'bn') ? "টি" : "item";
@@ -293,27 +314,49 @@ if (!isset($_SESSION["mikhmon"])) {
                   
                   <script type="text/javascript"> 
                     var chart;
-                    var sessiondata = "<?= $session ?>";
-                    var interface = "<?= $interface ?>";
-                    var n = 3000;
-                    function requestDatta(session,iface) {
-                      $.ajax({
-                        url: './traffic/traffic.php?session='+session+'&iface='+iface,
-                        datatype: "json",
+                    var sessiondata = <?= json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+                    var interface = <?= json_encode((string)$interface, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+                    var trafficInFlight = false;
+                    var trafficDead = false;
+                    var trafficTimer = null;
+                    var trafficXhr = null;
+                    window.ngwStopDashTraffic = function() {
+                      trafficDead = true;
+                      if (trafficTimer) { clearInterval(trafficTimer); trafficTimer = null; }
+                      if (trafficXhr && trafficXhr.readyState !== 4) {
+                        try { trafficXhr.abort(); } catch (e) {}
+                      }
+                    };
+                    window.addEventListener('beforeunload', window.ngwStopDashTraffic);
+                    function requestDatta(session, iface) {
+                      if (trafficDead || document.hidden || trafficInFlight || !iface) return;
+                      trafficInFlight = true;
+                      trafficXhr = $.ajax({
+                        url: './traffic/traffic.php?session=' + encodeURIComponent(session) + '&iface=' + encodeURIComponent(iface),
+                        dataType: 'text',
+                        timeout: 6000,
                         success: function(data) {
-                          var midata = JSON.parse(data);
-                          if( midata.length > 0 ) {
-                            var TX=parseInt(midata[0].data);
-                            var RX=parseInt(midata[1].data);
-                            var x = (new Date()).getTime(); 
-                            shift=chart.series[0].data.length > 19;
-                            chart.series[0].addPoint([x, TX], true, shift);
-                            chart.series[1].addPoint([x, RX], true, shift);
-                          }
+                          if (trafficDead || !data) return;
+                          try {
+                            var midata = JSON.parse(data);
+                            if (Array.isArray(midata) && midata.length >= 2 && midata[0] && midata[1] && midata[0].data && midata[1].data) {
+                              var TX = parseInt(midata[0].data[0], 10) || 0;
+                              var RX = parseInt(midata[1].data[0], 10) || 0;
+                              var x = (new Date()).getTime();
+                              var shift = chart.series[0].data.length > 19;
+                              chart.series[0].addPoint([x, TX], true, shift);
+                              chart.series[1].addPoint([x, RX], true, shift);
+                            }
+                          } catch (e) {}
                         },
-                        error: function(XMLHttpRequest, textStatus, errorThrown) { 
-                          console.error("Status: " + textStatus + " request: " + XMLHttpRequest); console.error("Error: " + errorThrown); 
-                        }       
+                        statusCode: {
+                          401: function() { window.ngwStopDashTraffic(); },
+                          403: function() { window.ngwStopDashTraffic(); }
+                        },
+                        complete: function() {
+                          trafficInFlight = false;
+                          trafficXhr = null;
+                        }
                       });
                     }	
 
@@ -341,9 +384,11 @@ if (!isset($_SESSION["mikhmon"])) {
                           type: 'areaspline',
                           events: {
                             load: function () {
-                              setInterval(function () {
-                                requestDatta(sessiondata,interface);
-                              }, 8000);
+                              if (interface) {
+                                trafficTimer = setInterval(function () {
+                                  requestDatta(sessiondata, interface);
+                                }, 10000);
+                              }
                             }				
                           }
                         },

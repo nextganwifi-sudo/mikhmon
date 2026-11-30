@@ -73,6 +73,7 @@ include_once(__DIR__ . '/../lib/formatbytesbites.php');
 include_once(__DIR__ . '/../include/ros_version.php');
 $API = new RouterosAPI();
 $API->debug = false;
+$API->timeout = 8;
 $API->connect($iphost, $userhost, decrypt($passwdhost));
 
 if ($serveractive != "") {
@@ -98,6 +99,7 @@ if ($TotalReg > 0 && !empty($API->connected)) {
 		}
 	}
 }
+$API->disconnect();
 ?>
 <div class="row">
 <div id="reloadHotspotActive">

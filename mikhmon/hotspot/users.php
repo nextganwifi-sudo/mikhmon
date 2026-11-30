@@ -63,7 +63,7 @@ if (!isset($_SESSION["mikhmon"])) {
     $TotalReg = is_array($getuser) ? count($getuser) : 0;
     $counttuser = $TotalReg;
     if (!empty($API->connected) && is_array($getuser)) {
-      ngwSyncVoucherHistorySnapshot($API, $session, $getuser, null, $tzSync['now_ts'], 10);
+      ngwSyncVoucherHistorySnapshot($API, $session, $getuser, null, $tzSync['now_ts'], 60);
     }
   }
   $getprofile = $API->comm("/ip/hotspot/user/profile/print");

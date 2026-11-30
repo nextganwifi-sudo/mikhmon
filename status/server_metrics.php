@@ -74,9 +74,9 @@ function getHostCpuPercent() {
         if (is_file($cacheFile)) {
             $prev = @json_decode((string)@file_get_contents($cacheFile), true);
         }
-        @file_put_contents($cacheFile, json_encode($curr));
+        @file_put_contents($cacheFile, json_encode($curr), LOCK_EX);
 
-        if (is_array($prev) && isset($prev['total'], $prev['idle'], $prev['ts']) && ($curr['ts'] - $prev['ts']) < 20) {
+        if (is_array($prev) && isset($prev['total'], $prev['idle'], $prev['ts']) && ($curr['ts'] - $prev['ts']) < 120) {
             $totalDiff = $curr['total'] - (float)$prev['total'];
             $idleDiff = $curr['idle'] - (float)$prev['idle'];
             if ($totalDiff > 0) {
@@ -85,11 +85,11 @@ function getHostCpuPercent() {
             }
         }
 
-        // First sample fallback: brief 50ms delta
-        usleep(50000);
+        // First sample fallback: brief 35ms delta
+        usleep(35000);
         $curr2 = readLinuxCpuCounters();
         if ($curr2 !== null) {
-            @file_put_contents($cacheFile, json_encode($curr2));
+            @file_put_contents($cacheFile, json_encode($curr2), LOCK_EX);
             $totalDiff = $curr2['total'] - $curr['total'];
             $idleDiff = $curr2['idle'] - $curr['idle'];
             if ($totalDiff > 0) {

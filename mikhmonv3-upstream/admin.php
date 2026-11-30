@@ -70,14 +70,6 @@ if ($_SESSION['theme'] == "") {
 
 // load config
 include_once('./include/headhtml.php');
-clearstatcache(true, './include/config.php');
-if (function_exists('opcache_invalidate')) {
-  @opcache_invalidate('./include/config.php', true);
-  $realCfg = @realpath('./include/config.php');
-  if ($realCfg) {
-    @opcache_invalidate($realCfg, true);
-  }
-}
 include('./include/config.php');
 include('./include/readcfg.php');
 

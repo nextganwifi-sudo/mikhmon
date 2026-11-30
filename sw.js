@@ -1,5 +1,5 @@
-/* NextGan WiFi PWA Service Worker — Fast Static Caching + Secure Network-First Navigation */
-const CACHE_VERSION = 'ngw-pwa-v9-20261125h';
+/* NextGan WiFi PWA Service Worker — Lightweight Cache-First Static + Safe Network-First Navigation */
+const CACHE_VERSION = 'ngw-pwa-v10-20261130a';
 const STATIC_CACHE = CACHE_VERSION + '-static';
 const SHELL_CACHE = CACHE_VERSION + '-shell';
 const OFFLINE_URL = '/offline.html';
@@ -7,32 +7,19 @@ const OFFLINE_URL = '/offline.html';
 const PRECACHE_CORE = [
   OFFLINE_URL,
   '/manifest.webmanifest',
+  '/img/pwa/pwa-192x192.png?v=20261130a',
+  '/img/pwa/pwa-512x512.png?v=20261130a',
+  '/img/pwa/pwa-maskable-512x512.png?v=20261130a',
+  '/img/pwa/apple-touch-icon.png?v=20261130a',
+  '/img/pwa/icon.svg?v=20261130a',
+  '/img/favicon.png?v=20261130a',
   '/img/ngw-brand-mark.png?v=20261125h',
-  '/img/ngw-login-round.png?v=20261125h',
-  '/img/pwa/pwa-192x192.png?v=20261125h',
-  '/img/pwa/pwa-512x512.png?v=20261125h',
-  '/img/pwa/pwa-maskable-512x512.png?v=20261125h',
-  '/img/pwa/apple-touch-icon.png?v=20261125h',
-  '/img/pwa/icon.svg?v=20261125h',
-  '/img/favicon.png?v=20261125h',
   '/css/font-awesome/css/font-awesome.min.css',
   '/css/font-awesome/fonts/fontawesome-webfont.woff2?v=4.7.0',
   '/css/nextgan-responsive.css?v=20261122j',
   '/js/jquery.min.js',
   '/js/pace.min.js',
-  '/js/ngw-pwa.js?v=20261125h'
-];
-
-const PRECACHE_OPTIONAL = [
-  '/css/mikhmon-ui.dark.min.css',
-  '/css/mikhmon-ui.light.min.css',
-  '/css/nextgan-modern-ui.css?v=20261125e',
-  '/css/nextgan-aurora-ui.css?v=20261125e',
-  '/js/nextgan-aurora-layout.js',
-  '/img/login/bg-classic.jpg?v=20261122k',
-  '/img/login/bg-modern.jpg?v=20261122k',
-  '/img/login/bg-compact.jpg?v=20261122k',
-  '/img/login/bg-aurora.jpg?v=20261122k'
+  '/js/ngw-pwa.js?v=20261130a'
 ];
 
 function isCacheableStaticRequest(url) {
@@ -55,25 +42,34 @@ function isCacheableStaticRequest(url) {
   return false;
 }
 
+function isImmutableStaticAsset(url) {
+  if (url.origin !== self.location.origin) {
+    return url.hostname === 'fonts.gstatic.com';
+  }
+  const p = url.pathname.toLowerCase();
+  if (p === '/manifest.webmanifest' || p === '/offline.html') {
+    return false;
+  }
+  // Fonts, images, and explicitly versioned (?v=...) assets are served straight from cache without
+  // generating redundant background revalidation requests to the VPS on every page navigation.
+  if (url.search && /[?&]v=/.test(url.search)) {
+    return true;
+  }
+  return /\.(png|jpe?g|gif|webp|svg|ico|woff2?|ttf|eot|otf)$/.test(p);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
       const shell = await caches.open(SHELL_CACHE);
       await Promise.allSettled(
         PRECACHE_CORE.map(async (assetUrl) => {
-          const res = await fetch(assetUrl, { cache: 'reload' });
-          if (res && res.ok) {
-            await shell.put(assetUrl, res);
-          }
-        })
-      );
-      const staticCache = await caches.open(STATIC_CACHE);
-      await Promise.allSettled(
-        PRECACHE_OPTIONAL.map(async (assetUrl) => {
-          const res = await fetch(assetUrl);
-          if (res && res.ok) {
-            await staticCache.put(assetUrl, res);
-          }
+          try {
+            const res = await fetch(assetUrl, { cache: 'reload' });
+            if (res && res.ok) {
+              await shell.put(assetUrl, res);
+            }
+          } catch (e) {}
         })
       );
       await self.skipWaiting();
@@ -92,7 +88,7 @@ self.addEventListener('activate', (event) => {
       );
       if (self.registration && self.registration.navigationPreload) {
         try {
-          await self.registration.navigationPreload.enable();
+          await self.registration.navigationPreload.disable();
         } catch (e) {}
       }
       await self.clients.claim();
@@ -123,41 +119,41 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Never cache or intercept authenticated PHP documents / JSON endpoints; serve network-first and fall back to offline shell on navigation failure.
+  // Never cache authenticated PHP documents or dynamic API responses.
+  // Serve directly from network; only show offline.html when a real network error occurs.
   if (req.mode === 'navigate') {
     event.respondWith(
-      (async () => {
-        try {
-          const preload = event.preloadResponse ? await event.preloadResponse : null;
-          if (preload) {
-            return preload;
-          }
-          return await fetch(req);
-        } catch (err) {
-          const shell = await caches.open(SHELL_CACHE);
-          const offlineRes = await shell.match(OFFLINE_URL);
-          if (offlineRes) {
-            return offlineRes;
-          }
-          return new Response(
-            '<h1>NextGan WiFi Offline</h1><p>Please check your internet connection and retry.</p>',
-            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-          );
+      fetch(req).catch(async () => {
+        const shell = await caches.open(SHELL_CACHE);
+        const offlineRes = await shell.match(OFFLINE_URL);
+        if (offlineRes) {
+          return offlineRes;
         }
-      })()
+        return new Response(
+          '<h1>NextGan WiFi Offline</h1><p>Please check your internet connection and retry.</p>',
+          { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        );
+      })
     );
     return;
   }
 
   if (isCacheableStaticRequest(url)) {
+    const immutable = isImmutableStaticAsset(url);
     event.respondWith(
       (async () => {
-        const cache = await caches.open(STATIC_CACHE);
-        const cached = await cache.match(req) || (await (await caches.open(SHELL_CACHE)).match(req));
+        const staticCache = await caches.open(STATIC_CACHE);
+        const shellCache = await caches.open(SHELL_CACHE);
+        const cached = (await staticCache.match(req)) || (await shellCache.match(req));
+
+        if (cached && immutable) {
+          return cached;
+        }
+
         const networkPromise = fetch(req)
           .then((networkRes) => {
             if (networkRes && (networkRes.ok || networkRes.type === 'opaque')) {
-              cache.put(req, networkRes.clone()).catch(() => {});
+              staticCache.put(req, networkRes.clone()).catch(() => {});
             }
             return networkRes;
           })

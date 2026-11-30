@@ -59,6 +59,7 @@ if ($langid !== 'en' && is_file('../lang/'.$langid.'.php')) {
   include_once('../lib/formatbytesbites.php');
   $API = new RouterosAPI();
   $API->debug = false;
+  $API->timeout = 8;
 
 
 
@@ -83,6 +84,7 @@ if ($langid !== 'en' && is_file('../lang/'.$langid.'.php')) {
 // get routeboard info
     $getrouterboard = $API->comm("/system/routerboard/print");
     $routerboard = $getrouterboard[0];
+    $API->disconnect();
     ?>
     
     <div id="r_1" class="row">
@@ -144,8 +146,16 @@ if ($langid !== 'en' && is_file('../lang/'.$langid.'.php')) {
 
   $API->connect($iphost, $userhost, decrypt($passwdhost));
   include_once('../include/ros_version.php');
+  include_once('../include/voucher_history.php');
+  $needsHistSync = ngwVoucherHistoryNeedsScan($session, 120);
 // get & counting hotspot users in a single API call
-  $allhotspotusers = $API->comm("/ip/hotspot/user/print");
+  if ($needsHistSync) {
+    $allhotspotusers = $API->comm("/ip/hotspot/user/print");
+  } else {
+    $allhotspotusers = $API->comm("/ip/hotspot/user/print", array(
+      ".proplist" => "name,comment,disabled",
+    ));
+  }
   $rawUserCount = is_array($allhotspotusers) ? count($allhotspotusers) : 0;
   $hasDefaultTrial = ($rawUserCount > 0 && isset($allhotspotusers[0]['name']) && $allhotspotusers[0]['name'] === 'default-trial');
   $countallusers = $hasDefaultTrial ? ($rawUserCount - 1) : $rawUserCount;
@@ -157,13 +167,19 @@ if ($langid !== 'en' && is_file('../lang/'.$langid.'.php')) {
   $countusedusers = countUsedHotspotVouchers($allhotspotusers);
 
 // get & counting hotspot active
-  $counthotspotactiveList = $API->comm("/ip/hotspot/active/print");
-  $counthotspotactive = is_array($counthotspotactiveList) ? count($counthotspotactiveList) : 0;
-  include_once('../include/voucher_history.php');
-  $tzSync = ngwSyncRouterTimezone($API);
-  if (!empty($API->connected) && is_array($allhotspotusers)) {
-    ngwSyncVoucherHistorySnapshot($API, $session, $allhotspotusers, is_array($counthotspotactiveList) ? $counthotspotactiveList : null, $tzSync['now_ts'], 10);
+  if ($needsHistSync) {
+    $counthotspotactiveList = $API->comm("/ip/hotspot/active/print");
+  } else {
+    $counthotspotactiveList = $API->comm("/ip/hotspot/active/print", array(
+      ".proplist" => ".id",
+    ));
   }
+  $counthotspotactive = is_array($counthotspotactiveList) ? count($counthotspotactiveList) : 0;
+  if ($needsHistSync && !empty($API->connected) && is_array($allhotspotusers)) {
+    $tzSync = ngwSyncRouterTimezone($API);
+    ngwSyncVoucherHistorySnapshot($API, $session, $allhotspotusers, is_array($counthotspotactiveList) ? $counthotspotactiveList : null, $tzSync['now_ts'], 120);
+  }
+  $API->disconnect();
   if ($counthotspotactive < 2) {
     $hunit = ($langid === 'bn') ? "টি" : "item";
   } elseif ($counthotspotactive > 1) {
@@ -251,17 +267,23 @@ if ($langid !== 'en' && is_file('../lang/'.$langid.'.php')) {
 
   $API->connect($iphost, $userhost, decrypt($passwdhost));
 
-  // move hotspot log to disk
-  $getlogging = $API->comm("/system/logging/print", array("?prefix" => "->", ));
-  $logging = $getlogging[0];
-  if ($logging['prefix'] == "->") {
-  } else {
-    $API->comm("/system/logging/add", array("action" => "disk", "prefix" => "->", "topics" => "hotspot,info,debug", ));
+  // Ensure hotspot logging rule exists at most once per session (avoid repeating on every 15s poll)
+  if (empty($_SESSION[$session . '_log_disk_ok'])) {
+    $getlogging = $API->comm("/system/logging/print", array("?prefix" => "->", ));
+    $logging = (is_array($getlogging) && isset($getlogging[0]) && is_array($getlogging[0])) ? $getlogging[0] : array();
+    if (!isset($logging['prefix']) || $logging['prefix'] != "->") {
+      $API->comm("/system/logging/add", array("action" => "disk", "prefix" => "->", "topics" => "hotspot,info,debug", ));
+    }
+    if (@session_start()) {
+      $_SESSION[$session . '_log_disk_ok'] = 1;
+      @session_write_close();
+    }
   }
   
   // get hotspot log
   $getlog = $API->comm("/log/print", array("?topics" => "hotspot,info,debug", ));
-  $log = array_reverse($getlog);
+  $API->disconnect();
+  $log = is_array($getlog) ? array_reverse($getlog) : array();
   //$THotspotLog = count($getlog);
 
   if ($livereport == "disable") {

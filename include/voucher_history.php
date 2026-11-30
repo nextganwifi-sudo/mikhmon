@@ -47,6 +47,29 @@ function ngwGetVoucherHistoryFilePath($session) {
 }
 
 /**
+ * Fast stat-only check to determine whether a snapshot scan is due without
+ * reading or JSON-decoding the 30-day history store.
+ */
+function ngwVoucherHistoryNeedsScan($session, $minScanIntervalSec = 60) {
+    if ((string)$session === '') {
+        return false;
+    }
+    $minSec = (int)$minScanIntervalSec;
+    if ($minSec <= 0) {
+        return true;
+    }
+    $file = ngwGetVoucherHistoryFilePath($session);
+    if (!is_file($file)) {
+        return true;
+    }
+    $mtime = @filemtime($file);
+    if ($mtime === false) {
+        return true;
+    }
+    return (time() - (int)$mtime) >= $minSec;
+}
+
+/**
  * Sync PHP default timezone and compute router current timestamp from /system/clock/print.
  */
 function ngwSyncRouterTimezone($API = null) {
@@ -171,7 +194,7 @@ function ngwPruneVoucherHistoryRecords($records, $nowTs = null) {
 /**
  * Save history JSON atomically with LOCK_EX.
  */
-function ngwSaveVoucherHistory($session, $store, $nowTs = null) {
+function ngwSaveVoucherHistory($session, $store, $nowTs = null, $skipPrune = false) {
     $now = ($nowTs !== null && (int)$nowTs > 0) ? (int)$nowTs : time();
     $file = ngwGetVoucherHistoryFilePath($session);
     if (!isset($store['records']) || !is_array($store['records'])) {
@@ -179,7 +202,9 @@ function ngwSaveVoucherHistory($session, $store, $nowTs = null) {
     }
     $store['session'] = (string)$session;
     $store['updated_at_ts'] = $now;
-    $store['records'] = ngwPruneVoucherHistoryRecords($store['records'], $now);
+    if (!$skipPrune) {
+        $store['records'] = ngwPruneVoucherHistoryRecords($store['records'], $now);
+    }
 
     $json = json_encode($store, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     if ($json === false) {
@@ -391,19 +416,25 @@ function ngwBuildOrUpdateHistoryRecord($existingRec, $u, $activeRow, $nowTs, $la
  * Full-router snapshot sync: preserves all vouchers and detects both
  * online->offline transitions and vouchers removed from the router.
  */
-function ngwSyncVoucherHistorySnapshot($API, $session, $hotspotUsers = null, $activeRows = null, $routerNowTs = null, $minScanIntervalSec = 10) {
+function ngwSyncVoucherHistorySnapshot($API, $session, $hotspotUsers = null, $activeRows = null, $routerNowTs = null, $minScanIntervalSec = 60) {
     if ((string)$session === '') {
         return false;
+    }
+    $minInterval = (int)$minScanIntervalSec;
+    // Fast stat-only exit before loading/decoding JSON when recent snapshot already exists
+    if ($minInterval > 0 && !ngwVoucherHistoryNeedsScan($session, $minInterval)) {
+        return true;
     }
     $now = ($routerNowTs !== null && (int)$routerNowTs > 0) ? (int)$routerNowTs : time();
     $store = ngwLoadVoucherHistory($session, $now);
 
+    if ($minInterval > 0 && !empty($store['last_full_scan_ts']) && ($now - (int)$store['last_full_scan_ts']) < $minInterval) {
+        return true;
+    }
+
     if ($hotspotUsers === null) {
         if (!$API || empty($API->connected)) {
             return false;
-        }
-        if ($minScanIntervalSec > 0 && !empty($store['last_full_scan_ts']) && ($now - (int)$store['last_full_scan_ts']) < $minScanIntervalSec) {
-            return true;
         }
         $hotspotUsers = $API->comm('/ip/hotspot/user/print');
     }
@@ -482,10 +513,10 @@ function ngwSyncVoucherHistorySnapshot($API, $session, $hotspotUsers = null, $ac
         }
     }
 
-    // Periodically enrich live users from MikroTik DHCP Leases (max once per 60s)
+    // Periodically enrich live users from MikroTik DHCP Leases (max once per 5 min)
     // so device hostname/model/vendor are preserved before DHCP leases expire or vouchers are deleted.
     $lastDhcpScanTs = isset($store['last_dhcp_scan_ts']) ? (int)$store['last_dhcp_scan_ts'] : 0;
-    if ($API && !empty($API->connected) && ($now - $lastDhcpScanTs) >= 60 && function_exists('ngwClassifyDeviceFromMetadata')) {
+    if ($API && !empty($API->connected) && ($now - $lastDhcpScanTs) >= 300 && function_exists('ngwClassifyDeviceFromMetadata')) {
         $dhcpLeases = $API->comm('/ip/dhcp-server/lease/print');
         if (is_array($dhcpLeases) && !isset($dhcpLeases['!trap'])) {
             $leaseByMac = array();
@@ -543,7 +574,7 @@ function ngwSyncVoucherHistorySnapshot($API, $session, $hotspotUsers = null, $ac
     }
 
     $store['last_full_scan_ts'] = $now;
-    return ngwSaveVoucherHistory($session, $store, $now);
+    return ngwSaveVoucherHistory($session, $store, $now, true);
 }
 
 /**

@@ -1,15 +1,10 @@
 (function () {
   'use strict';
 
-  var STORAGE_COUNT = 'ngw_pwa_login_count';
   var STORAGE_INSTALLED = 'ngw_pwa_installed';
-  var STORAGE_DISMISSED = 'ngw_pwa_dismissed_forever';
   var STORAGE_LANG = 'ngw_pwa_lang';
-  var SESSION_POPUP_SHOWN = 'ngw_pwa_popup_shown_session';
 
-  var deferredPrompt = null;
-  var handshakeCounted = false;
-  var prefetchedUrls = {};
+  var deferredPrompt = window.__ngwDeferredInstallPrompt || null;
 
   function safeStorageGet(store, key) {
     try {
@@ -57,14 +52,45 @@
     return !document.getElementById('sidenav') && !!document.querySelector('.login-box form');
   }
 
-  function isIosSafari() {
-    var ua = (navigator.userAgent || '').toLowerCase();
-    var isIos = /iphone|ipad|ipod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    return isIos;
+  function isSecureOrigin() {
+    try {
+      if (window.isSecureContext) return true;
+      var host = (window.location.hostname || '').toLowerCase();
+      return window.location.protocol === 'https:' || host === 'localhost' || host === '127.0.0.1';
+    } catch (e) {
+      return true;
+    }
+  }
+
+  function detectClientEnv() {
+    var ua = navigator.userAgent || '';
+    var ual = ua.toLowerCase();
+    var isIos = /iphone|ipad|ipod/.test(ual) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var isAndroid = /android/.test(ual);
+    var isInApp = /(fban|fbav|fb_iab|instagram|whatsapp|telegram|line\/|snapchat|tiktok|micromessenger|; wv\))/i.test(ua);
+    var isIosChrome = isIos && /crios\//i.test(ua);
+    var isIosFirefox = isIos && /fxios\//i.test(ua);
+    var isIosEdge = isIos && /edgios\//i.test(ua);
+    var isIosSafari = isIos && !isIosChrome && !isIosFirefox && !isIosEdge && !isInApp;
+    var isSamsung = /samsungbrowser\//i.test(ua);
+    var isFirefox = /firefox\//i.test(ua) && !isIos;
+    var isHuaweiOrMi = /(huaweibrowser|miuibrowser|ucbrowser|opr\/|opera)/i.test(ua);
+
+    return {
+      isIos: isIos,
+      isIosSafari: isIosSafari,
+      isIosOther: isIos && !isIosSafari,
+      isAndroid: isAndroid,
+      isInApp: isInApp,
+      isSamsung: isSamsung,
+      isFirefox: isFirefox,
+      isHuaweiOrMi: isHuaweiOrMi,
+      isSecure: isSecureOrigin()
+    };
   }
 
   function registerServiceWorker() {
-    if (!('serviceWorker' in navigator)) return;
+    if (!('serviceWorker' in navigator) || !isSecureOrigin()) return;
     var register = function () {
       navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
     };
@@ -78,16 +104,13 @@
   function injectStyles() {
     if (document.getElementById('ngw-pwa-styles')) return;
     var css = [
-      /* Hide sidebar install button when inside installed standalone app */
       'body.ngw-pwa-standalone #sidenav.sidenav > a#ngw-pwa-sidebar-install,',
       'body.ngw-pwa-standalone a#ngw-pwa-sidebar-install,',
       'a#ngw-pwa-sidebar-install[hidden] { display: none !important; }',
 
-      /* Classic & Modern subtle polish on sidebar install button (keeps theme colors clean) */
       'body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-pwa-sidebar-install > i:first-child { color: #38bdf8 !important; }',
       'body[data-ngw-ui="modern"] #sidenav a#ngw-pwa-sidebar-install i.fa { color: #0ea5e9; }',
 
-      /* Login Offline Warning Banner */
       '.ngw-login-offline-alert {',
       '  display: none; align-items: flex-start; gap: 10px; padding: 10px 12px;',
       '  margin: 0 0 12px; border-radius: 10px; text-align: left;',
@@ -99,7 +122,6 @@
       '.ngw-login-offline-alert.is-shake { animation: ngwPwaShake 0.36s ease; }',
       '@keyframes ngwPwaShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-5px)} 75%{transform:translateX(5px)} }',
 
-      /* Live Dashboard Connectivity Toast */
       '.ngw-net-banner {',
       '  position: fixed; left: 50%; bottom: 14px; transform: translate(-50%, 20px);',
       '  z-index: 99998; display: flex; align-items: center; gap: 10px;',
@@ -117,41 +139,39 @@
       '  white-space: nowrap;',
       '}',
 
-      /* Post-Login PWA Install Modal */
       '.ngw-pwa-modal-backdrop {',
-      '  position: fixed; inset: 0; z-index: 99999;',
+      '  position: fixed; inset: 0; z-index: 100001;',
       '  display: flex; align-items: center; justify-content: center; padding: 16px;',
-      '  background: rgba(2, 8, 20, 0.64); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);',
-      '  opacity: 0; pointer-events: none; transition: opacity 0.22s ease;',
+      '  background: rgba(2, 8, 20, 0.68); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);',
+      '  opacity: 0; pointer-events: none; transition: opacity 0.2s ease;',
       '}',
       '.ngw-pwa-modal-backdrop.is-open { opacity: 1; pointer-events: auto; }',
       '.ngw-pwa-modal {',
-      '  width: 100%; max-width: 410px; border-radius: 18px; padding: 20px;',
+      '  width: 100%; max-width: 420px; border-radius: 18px; padding: 20px;',
       '  background: #0f172a; color: #f8fafc;',
       '  border: 1px solid rgba(56, 189, 248, 0.34);',
       '  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.12);',
-      '  transform: translateY(10px) scale(0.98); transition: transform 0.22s ease;',
+      '  transform: translateY(10px) scale(0.98); transition: transform 0.2s ease;',
       '  font-family: inherit;',
       '}',
       '.ngw-pwa-modal-backdrop.is-open .ngw-pwa-modal { transform: translateY(0) scale(1); }',
       'body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-pwa-modal { background: #141210; border: 2px solid #f59e0b; border-radius: 14px; }',
-      'body[data-ngw-ui="aurora"] .ngw-pwa-modal { background: rgba(8, 24, 46, 0.90); border: 1px solid rgba(125, 211, 252, 0.42); backdrop-filter: blur(22px); }',
+      'body[data-ngw-ui="aurora"] .ngw-pwa-modal { background: rgba(8, 24, 46, 0.94); border: 1px solid rgba(125, 211, 252, 0.42); backdrop-filter: blur(22px); }',
       '.ngw-pwa-modal-head { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }',
       '.ngw-pwa-modal-icon { width: 52px; height: 52px; border-radius: 13px; flex-shrink: 0; background: #ffffff; object-fit: contain; padding: 3px; border: 1px solid rgba(56, 189, 248, 0.35); box-shadow: 0 8px 20px rgba(2, 132, 199, 0.28); }',
       '.ngw-pwa-modal-title { margin: 0 0 3px; font-size: 17px; font-weight: 800; color: #ffffff; line-height: 1.25; }',
       '.ngw-pwa-modal-sub { margin: 0; font-size: 12.5px; color: #94a3b8; font-weight: 600; }',
       '.ngw-pwa-modal-desc { margin: 0 0 14px; font-size: 13.5px; line-height: 1.5; color: #cbd5e1; }',
-      '.ngw-pwa-guide-box { display: none; margin: 0 0 14px; padding: 11px 13px; border-radius: 12px; background: rgba(14, 165, 233, 0.12); border: 1px solid rgba(56, 189, 248, 0.3); font-size: 13px; line-height: 1.55; color: #e0f2fe; }',
+      '.ngw-pwa-guide-box { display: none; margin: 0 0 14px; padding: 12px 14px; border-radius: 12px; background: rgba(14, 165, 233, 0.13); border: 1px solid rgba(56, 189, 248, 0.34); font-size: 13px; line-height: 1.55; color: #e0f2fe; }',
+      '.ngw-pwa-guide-box.is-warn { background: rgba(245, 158, 11, 0.14); border-color: rgba(251, 191, 36, 0.42); color: #fef3c7; }',
       '.ngw-pwa-guide-box.is-visible { display: block; }',
       '.ngw-pwa-guide-box ol { margin: 6px 0 0 18px; padding: 0; }',
-      '.ngw-pwa-guide-box li { margin-bottom: 4px; }',
+      '.ngw-pwa-guide-box li { margin-bottom: 5px; }',
       '.ngw-pwa-modal-actions { display: flex; gap: 10px; flex-wrap: wrap; }',
       '#ngw-pwa-install-modal .ngw-pwa-btn-install { flex: 1 1 150px !important; min-height: 44px !important; border: none !important; border-radius: 11px !important; padding: 0 18px !important; background: linear-gradient(135deg, #06b6d4 0%, #0284c7 100%) !important; color: #ffffff !important; font-size: 14px !important; font-weight: 700 !important; cursor: pointer !important; box-shadow: 0 8px 22px rgba(6, 182, 212, 0.35) !important; text-shadow: none !important; }',
       '#ngw-pwa-install-modal .ngw-pwa-btn-install:hover { filter: brightness(1.08); }',
-      '#ngw-pwa-install-modal .ngw-pwa-btn-later { flex: 0 1 auto !important; min-height: 44px !important; border: 1px solid rgba(148, 163, 184, 0.32) !important; border-radius: 11px !important; padding: 0 16px !important; background: rgba(148, 163, 184, 0.14) !important; color: #e2e8f0 !important; font-size: 13.5px !important; font-weight: 600 !important; cursor: pointer !important; box-shadow: none !important; }',
+      '#ngw-pwa-install-modal .ngw-pwa-btn-later { flex: 1 1 120px !important; min-height: 44px !important; border: 1px solid rgba(148, 163, 184, 0.32) !important; border-radius: 11px !important; padding: 0 16px !important; background: rgba(148, 163, 184, 0.14) !important; color: #e2e8f0 !important; font-size: 13.5px !important; font-weight: 600 !important; cursor: pointer !important; box-shadow: none !important; }',
       '#ngw-pwa-install-modal .ngw-pwa-btn-later:hover { background: rgba(148, 163, 184, 0.22) !important; }',
-      '#ngw-pwa-install-modal .ngw-pwa-btn-never { display: block !important; width: 100% !important; margin-top: 10px !important; border: none !important; background: transparent !important; color: #94a3b8 !important; font-size: 12.5px !important; font-weight: 600 !important; cursor: pointer !important; padding: 6px !important; text-align: center !important; box-shadow: none !important; }',
-      '#ngw-pwa-install-modal .ngw-pwa-btn-never:hover { color: #e2e8f0 !important; text-decoration: underline !important; }',
       '@media (max-width: 600px) { .ngw-pwa-modal-backdrop { align-items: flex-end; padding: 12px; } .ngw-pwa-modal { border-radius: 18px; } }'
     ].join('\n');
 
@@ -169,18 +189,55 @@
         onlineToast: 'পুনরায় ইন্টারনেট সংযোগ যুক্ত হয়েছে।',
         retry: 'রিলোড',
         installTitle: 'NextGan WiFi অ্যাপ ইনস্টল করুন',
-        installSub: 'Android, iOS ও Desktop App',
-        installDesc: 'হোম-স্ক্রিন থেকে এক ট্যাপেই দ্রুত ওপেন হবে, দুর্বল নেটওয়ার্কেও দ্রুত লোড হবে এবং ইন্টারনেট না থাকলে সাথে সাথে সতর্ক করবে।',
+        installSub: 'Android, iPhone ও Desktop App',
+        installDesc: 'হোম-স্ক্রিন থেকে এক ট্যাপেই দ্রুত ওপেন হবে এবং নেটওয়ার্ক দুর্বল থাকলেও স্থিরভাবে কাজ করবে।',
         installBtn: 'অ্যাপ ইনস্টল করুন',
-        laterBtn: 'পরে করব',
-        neverBtn: 'আর পপআপ দেখাবেন না',
-        iosTitle: 'iPhone / iPad-এ ইনস্টল করার নিয়ম:',
-        iosStep1: 'Safari ব্রাউজারের নিচে Share (শেয়ার) আইকনে ট্যাপ করুন।',
-        iosStep2: '"Add to Home Screen" সিলেক্ট করে উপরে "Add" চাপুন।',
-        browserTitle: 'ব্রাউজার থেকে ইনস্টল করার নিয়ম:',
-        browserStep1: 'ব্রাউজারের উপরের মেনু (⋮ বা ⋯) অথবা অ্যাড্রেস বারে থাকা Install আইকনে ক্লিক করুন।',
-        browserStep2: '"Install app" / "Add to Home Screen" সিলেক্ট করুন।',
-        closeBtn: 'বন্ধ করুন'
+        closeBtn: 'বন্ধ করুন',
+        gotItBtn: 'বুঝেছি',
+        inAppTitle: 'সরাসরি ব্রাউজারে ওপেন করুন:',
+        inAppSteps: [
+          'আপনি এখন WhatsApp / Facebook / অ্যাপের ভেতরের ব্রাউজারে আছেন, যেখান থেকে অ্যাপ ইনস্টল হয় না।',
+          'উপরের মেনু (⋮ বা ⋯) ট্যাপ করে "Open in Chrome" অথবা "Open in Safari" নির্বাচন করুন।',
+          'এরপর ব্রাউজার থেকে Install App বাটনে ট্যাপ করলে সহজেই ইনস্টল হয়ে যাবে।'
+        ],
+        httpTitle: 'HTTPS সংযোগ প্রয়োজন:',
+        httpSteps: [
+          'এই লিংকটি নিরাপদ HTTPS ডোমেইনে না থাকায় মোবাইল ব্রাউজার অটো-ইনস্টল বন্ধ রেখেছে।',
+          'ব্রাউজারের উপরের মেনু (⋮) থেকে "Add to Home screen" চাপলে শর্টকাট হিসেবে যুক্ত হবে।',
+          'এক ক্লিকে পূর্ণ অ্যাপ ইনস্টলের জন্য HTTPS (https://...) ডোমেইন দিয়ে ওপেন করুন।'
+        ],
+        iosSafariTitle: 'iPhone / iPad (Safari)-এ ইনস্টল করার নিয়ম:',
+        iosSafariSteps: [
+          'Safari ব্রাউজারের নিচে মাঝের Share (শেয়ার ⬆) বাটনে ট্যাপ করুন।',
+          'নিচে স্ক্রল করে "Add to Home Screen" সিলেক্ট করুন।',
+          'উপরে ডানদিকে "Add" চাপলেই অ্যাপটি হোম-স্ক্রিনে যুক্ত হয়ে যাবে।'
+        ],
+        iosOtherTitle: 'iPhone / iPad-এ ইনস্টল করার নিয়ম:',
+        iosOtherSteps: [
+          'iPhone-এ সরাসরি ইনস্টল করতে Safari ব্রাউজার দিয়ে লিংকটি ওপেন করুন (অথবা উপরের Share ⬆ আইকনে ট্যাপ করুন)।',
+          'তালিকা থেকে "Add to Home Screen" সিলেক্ট করে "Add" চাপুন।'
+        ],
+        samsungTitle: 'Samsung Internet-এ ইনস্টল করার নিয়ম:',
+        samsungSteps: [
+          'নিচের ডানদিকে মেনু (≡) অথবা অ্যাড্রেস বারের ডাউনলোড আইকনে ট্যাপ করুন।',
+          '"Add page to" → "Home screen" সিলেক্ট করে "Add" চাপুন।'
+        ],
+        firefoxTitle: 'Firefox-এ ইনস্টল করার নিয়ম:',
+        firefoxSteps: [
+          'ব্রাউজারের মেনু আইকনে (⋮) ট্যাপ করুন।',
+          '"Install" অথবা "Add to Home screen" সিলেক্ট করুন।'
+        ],
+        androidMenuTitle: 'অ্যান্ড্রয়েড ফোনে ইনস্টল করার নিয়ম:',
+        androidMenuSteps: [
+          'Google Chrome ব্রাউজারের উপরে ডানদিকের ৩-ডট মেনু (⋮) ট্যাপ করুন।',
+          '"Install app" অথবা "Add to Home screen" অপশনে ট্যাপ করে "Install" চাপুন।',
+          'নোট: অ্যাপটি যদি আগে থেকেই ইনস্টল করা থাকে, তবে ফোনের হোম-স্ক্রিন বা অ্যাপ ড্রয়ার চেক করুন।'
+        ],
+        desktopTitle: 'কম্পিউটার ব্রাউজারে ইনস্টল করার নিয়ম:',
+        desktopSteps: [
+          'অ্যাড্রেস বারের ডানদিকে থাকা Install আইকন অথবা ব্রাউজার মেনু (⋮ / ⋯) ক্লিক করুন।',
+          '"Install NextGan WiFi" বা "Install app" সিলেক্ট করুন।'
+        ]
       };
     }
     return {
@@ -189,19 +246,68 @@
       onlineToast: 'Internet connection restored.',
       retry: 'Reload',
       installTitle: 'Install NextGan WiFi App',
-      installSub: 'Android, iOS & Desktop App',
-      installDesc: 'Launch in one tap from your home screen with faster static loading on high-latency networks and instant offline alerts.',
+      installSub: 'Android, iPhone & Desktop App',
+      installDesc: 'Launch in one tap from your home screen with faster static asset loading and instant offline alerts.',
       installBtn: 'Install App',
-      laterBtn: 'Later',
-      neverBtn: "Don't ask again",
-      iosTitle: 'Install on iPhone / iPad:',
-      iosStep1: 'Tap the Share icon in the Safari toolbar.',
-      iosStep2: 'Choose "Add to Home Screen" and tap "Add".',
-      browserTitle: 'Install via Browser Menu:',
-      browserStep1: 'Click the browser menu (⋮ or ⋯) or the Install icon in the address bar.',
-      browserStep2: 'Select "Install app" or "Add to Home Screen".',
-      closeBtn: 'Close'
+      closeBtn: 'Close',
+      gotItBtn: 'Got It',
+      inAppTitle: 'Open in Chrome or Safari First:',
+      inAppSteps: [
+        'You are viewing this page inside an in-app browser (such as WhatsApp or Facebook), which blocks app installation.',
+        'Tap the menu (⋮ or ⋯) and choose "Open in Chrome" or "Open in Safari".',
+        'Then tap Install App to install directly to your home screen.'
+      ],
+      httpTitle: 'HTTPS Required for One-Tap Install:',
+      httpSteps: [
+        'Mobile browsers only allow one-tap PWA install on secure HTTPS domains.',
+        'You can still tap the browser menu (⋮) and choose "Add to Home screen".',
+        'For full app installation, open this software using its HTTPS (https://) address.'
+      ],
+      iosSafariTitle: 'Install on iPhone / iPad (Safari):',
+      iosSafariSteps: [
+        'Tap the Share icon (⬆) at the bottom of Safari.',
+        'Scroll down and tap "Add to Home Screen".',
+        'Tap "Add" in the top-right corner.'
+      ],
+      iosOtherTitle: 'Install on iPhone / iPad:',
+      iosOtherSteps: [
+        'On iOS, open this link in Safari (or tap the Share ⬆ icon in your address bar).',
+        'Choose "Add to Home Screen" and tap "Add".'
+      ],
+      samsungTitle: 'Install in Samsung Internet:',
+      samsungSteps: [
+        'Tap the bottom-right menu (≡) or the install icon in the address bar.',
+        'Choose "Add page to" → "Home screen", then tap "Add".'
+      ],
+      firefoxTitle: 'Install in Firefox:',
+      firefoxSteps: [
+        'Tap the browser menu (⋮).',
+        'Select "Install" or "Add to Home screen".'
+      ],
+      androidMenuTitle: 'Install via Android Browser Menu:',
+      androidMenuSteps: [
+        'Tap the three-dot menu (⋮) in the top-right corner of Chrome.',
+        'Tap "Install app" or "Add to Home screen" and confirm.',
+        'Note: If the app is already installed on this phone, open it from your app drawer.'
+      ],
+      desktopTitle: 'Install on Desktop Browser:',
+      desktopSteps: [
+        'Click the Install icon in the address bar or open the browser menu (⋮ / ⋯).',
+        'Select "Install NextGan WiFi" or "Install app".'
+      ]
     };
+  }
+
+  function closeMobileSidebarIfOpen() {
+    try {
+      document.body.classList.remove('ngw-gl-drawer-open');
+      if (window.innerWidth <= 980 && typeof window.closeNav === 'function') {
+        var sn = document.getElementById('sidenav');
+        if (sn && sn.style.width && sn.style.width !== '0px') {
+          window.closeNav();
+        }
+      }
+    } catch (e) {}
   }
 
   function initLoginOfflineGuard() {
@@ -305,13 +411,112 @@
     });
   }
 
-  function createOrOpenInstallModal(fromSidebar) {
-    if (fromSidebar !== true) {
-      // Automatic PWA install popups are permanently disabled per user request.
+  function renderInstallModalState() {
+    var backdrop = document.getElementById('ngw-pwa-install-modal');
+    if (!backdrop) return;
+    var t = getCopy(getLang());
+    var env = detectClientEnv();
+    var guide = document.getElementById('ngw-pwa-guide-box');
+    var installBtn = document.getElementById('ngw-pwa-btn-install');
+    var closeBtn = document.getElementById('ngw-pwa-btn-later');
+
+    backdrop.querySelector('.ngw-pwa-modal-title').textContent = t.installTitle;
+    backdrop.querySelector('.ngw-pwa-modal-sub').textContent = t.installSub;
+    backdrop.querySelector('.ngw-pwa-modal-desc').textContent = t.installDesc;
+    installBtn.textContent = t.installBtn;
+
+    if (deferredPrompt) {
+      installBtn.style.display = '';
+      closeBtn.textContent = t.closeBtn;
+      guide.classList.remove('is-visible', 'is-warn');
+      guide.innerHTML = '';
       return;
     }
-    var lang = getLang();
-    var t = getCopy(lang);
+
+    // Native one-tap prompt is not exposed by this browser/context:
+    // hide the non-functional Install button and show exact device-specific instructions immediately.
+    installBtn.style.display = 'none';
+    closeBtn.textContent = t.gotItBtn;
+
+    var title = t.desktopTitle;
+    var steps = t.desktopSteps;
+    var isWarn = false;
+
+    if (env.isInApp) {
+      title = t.inAppTitle;
+      steps = t.inAppSteps;
+      isWarn = true;
+    } else if (!env.isSecure) {
+      title = t.httpTitle;
+      steps = t.httpSteps;
+      isWarn = true;
+    } else if (env.isIosSafari) {
+      title = t.iosSafariTitle;
+      steps = t.iosSafariSteps;
+    } else if (env.isIosOther) {
+      title = t.iosOtherTitle;
+      steps = t.iosOtherSteps;
+    } else if (env.isSamsung) {
+      title = t.samsungTitle;
+      steps = t.samsungSteps;
+    } else if (env.isFirefox) {
+      title = t.firefoxTitle;
+      steps = t.firefoxSteps;
+    } else if (env.isAndroid) {
+      title = t.androidMenuTitle;
+      steps = t.androidMenuSteps;
+    }
+
+    guide.innerHTML = '';
+    var strong = document.createElement('strong');
+    strong.textContent = title;
+    var ol = document.createElement('ol');
+    for (var i = 0; i < steps.length; i++) {
+      var li = document.createElement('li');
+      li.textContent = steps[i];
+      ol.appendChild(li);
+    }
+    guide.appendChild(strong);
+    guide.appendChild(ol);
+    guide.classList.toggle('is-warn', isWarn);
+    guide.classList.add('is-visible');
+  }
+
+  function triggerNativeInstall() {
+    if (!deferredPrompt) return false;
+    var promptEvt = deferredPrompt;
+    deferredPrompt = null;
+    window.__ngwDeferredInstallPrompt = null;
+    try {
+      var res = promptEvt.prompt();
+      if (res && typeof res.catch === 'function') {
+        res.catch(function () {});
+      }
+      if (promptEvt.userChoice && typeof promptEvt.userChoice.then === 'function') {
+        promptEvt.userChoice.then(function (choice) {
+          if (choice && choice.outcome === 'accepted') {
+            markAppInstalled();
+          } else {
+            closeInstallModal();
+          }
+        }).catch(function () {
+          closeInstallModal();
+        });
+      } else {
+        closeInstallModal();
+      }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function createOrOpenInstallModal(fromSidebar) {
+    if (fromSidebar !== true) {
+      // Automatic PWA install popups remain permanently disabled.
+      return;
+    }
+    closeMobileSidebarIfOpen();
     var backdrop = document.getElementById('ngw-pwa-install-modal');
 
     if (!backdrop) {
@@ -324,7 +529,7 @@
       backdrop.innerHTML =
         '<div class="ngw-pwa-modal">' +
           '<div class="ngw-pwa-modal-head">' +
-            '<img class="ngw-pwa-modal-icon" src="/img/pwa/pwa-192x192.png?v=20261125e" alt="NextGan WiFi App Icon">' +
+            '<img class="ngw-pwa-modal-icon" src="/img/pwa/pwa-192x192.png?v=20261130a" alt="NextGan WiFi App Icon">' +
             '<div>' +
               '<h3 id="ngw-pwa-modal-title" class="ngw-pwa-modal-title"></h3>' +
               '<p class="ngw-pwa-modal-sub"></p>' +
@@ -336,7 +541,6 @@
             '<button type="button" class="ngw-pwa-btn-install" id="ngw-pwa-btn-install"></button>' +
             '<button type="button" class="ngw-pwa-btn-later" id="ngw-pwa-btn-later"></button>' +
           '</div>' +
-          '<button type="button" class="ngw-pwa-btn-never" id="ngw-pwa-btn-never"></button>' +
         '</div>';
       document.body.appendChild(backdrop);
 
@@ -347,63 +551,14 @@
       });
 
       document.getElementById('ngw-pwa-btn-later').addEventListener('click', closeInstallModal);
-      document.getElementById('ngw-pwa-btn-never').addEventListener('click', function () {
-        safeStorageSet(window.localStorage, STORAGE_DISMISSED, '1');
-        closeInstallModal();
-      });
-
       document.getElementById('ngw-pwa-btn-install').addEventListener('click', function () {
-        if (deferredPrompt) {
-          var promptEvt = deferredPrompt;
-          deferredPrompt = null;
-          promptEvt.prompt();
-          if (promptEvt.userChoice && typeof promptEvt.userChoice.then === 'function') {
-            promptEvt.userChoice.then(function (choice) {
-              if (choice && choice.outcome === 'accepted') {
-                markAppInstalled();
-              }
-              closeInstallModal();
-            }).catch(function () {
-              closeInstallModal();
-            });
-          } else {
-            closeInstallModal();
-          }
-          return;
+        if (!triggerNativeInstall()) {
+          renderInstallModalState();
         }
-        renderManualGuide(true);
       });
     }
 
-    backdrop.querySelector('.ngw-pwa-modal-title').textContent = t.installTitle;
-    backdrop.querySelector('.ngw-pwa-modal-sub').textContent = t.installSub;
-    backdrop.querySelector('.ngw-pwa-modal-desc').textContent = t.installDesc;
-    document.getElementById('ngw-pwa-btn-install').textContent = t.installBtn;
-    document.getElementById('ngw-pwa-btn-later').textContent = fromSidebar ? t.closeBtn : t.laterBtn;
-    var neverBtn = document.getElementById('ngw-pwa-btn-never');
-    neverBtn.textContent = t.neverBtn;
-    neverBtn.style.display = fromSidebar ? 'none' : 'block';
-
-    renderManualGuide(!deferredPrompt && isIosSafari());
-
-    function renderManualGuide(showNow) {
-      var guide = document.getElementById('ngw-pwa-guide-box');
-      if (!guide) return;
-      if (!showNow) {
-        guide.classList.remove('is-visible');
-        guide.innerHTML = '';
-        return;
-      }
-      var curT = getCopy(getLang());
-      var ios = isIosSafari();
-      var title = ios ? curT.iosTitle : curT.browserTitle;
-      var s1 = ios ? curT.iosStep1 : curT.browserStep1;
-      var s2 = ios ? curT.iosStep2 : curT.browserStep2;
-      guide.innerHTML =
-        '<strong>' + title + '</strong>' +
-        '<ol><li>' + s1 + '</li><li>' + s2 + '</li></ol>';
-      guide.classList.add('is-visible');
-    }
+    renderInstallModalState();
 
     requestAnimationFrame(function () {
       backdrop.classList.add('is-open');
@@ -440,64 +595,26 @@
     btn.setAttribute('data-ngw-bound', '1');
     btn.addEventListener('click', function (ev) {
       ev.preventDefault();
+      if (!deferredPrompt && window.__ngwDeferredInstallPrompt) {
+        deferredPrompt = window.__ngwDeferredInstallPrompt;
+      }
       if (deferredPrompt) {
-        var promptEvt = deferredPrompt;
-        deferredPrompt = null;
-        promptEvt.prompt();
-        if (promptEvt.userChoice && typeof promptEvt.userChoice.then === 'function') {
-          promptEvt.userChoice.then(function (choice) {
-            if (choice && choice.outcome === 'accepted') {
-              markAppInstalled();
-            }
-          }).catch(function () {});
+        closeMobileSidebarIfOpen();
+        if (triggerNativeInstall()) {
+          return;
         }
-        return;
       }
       createOrOpenInstallModal(true);
     });
   }
 
-  function trackLoginCountAndAutoPopup() {
-    // Disabled automatic PWA popups per user request. Use manual sidebar Install App button.
-    if (isStandaloneMode()) {
-      markAppInstalled();
-    }
-    return;
-  }
-
-  function initSafeNavPrefetch() {
-    var sidenav = document.getElementById('sidenav');
-    if (!sidenav) return;
-    var unsafePattern = /(logout|remove|delete|reboot|shutdown|reset|kill|drop|flush)/i;
-
-    function maybePrefetch(target) {
-      if (!target || !target.closest) return;
-      var a = target.closest('#sidenav a[href]');
-      if (!a) return;
-      var href = (a.getAttribute('href') || '').trim();
-      if (!href || href === '#' || href.indexOf('javascript:') === 0) return;
-      if (unsafePattern.test(href)) return;
-      if (prefetchedUrls[href]) return;
-      prefetchedUrls[href] = true;
-      var link = document.createElement('link');
-      link.rel = 'prefetch';
-      link.as = 'document';
-      link.href = href;
-      document.head.appendChild(link);
-    }
-
-    sidenav.addEventListener('mouseover', function (ev) {
-      maybePrefetch(ev.target);
-    }, { passive: true });
-    sidenav.addEventListener('touchstart', function (ev) {
-      maybePrefetch(ev.target);
-    }, { passive: true });
-  }
-
-  // Always suppress browser mini-infobar and prevent automated install prompts
   window.addEventListener('beforeinstallprompt', function (ev) {
     ev.preventDefault();
     deferredPrompt = ev;
+    window.__ngwDeferredInstallPrompt = ev;
+    if (document.getElementById('ngw-pwa-install-modal')) {
+      renderInstallModalState();
+    }
     return false;
   });
 
@@ -506,11 +623,13 @@
   });
 
   function boot() {
+    if (!deferredPrompt && window.__ngwDeferredInstallPrompt) {
+      deferredPrompt = window.__ngwDeferredInstallPrompt;
+    }
     syncStoredLang();
     registerServiceWorker();
     injectStyles();
 
-    // Remove any leftover or rogue install modal if present
     var rogue = document.getElementById('ngw-pwa-install-modal');
     if (rogue) {
       rogue.classList.remove('is-open');
@@ -518,7 +637,6 @@
     }
 
     if (isLoginPage()) {
-      // Strictly NO install button or auto-install popup on Login page
       initLoginOfflineGuard();
       return;
     }
@@ -529,7 +647,6 @@
 
     initConnectivityBanner();
     wireSidebarInstallButton();
-    initSafeNavPrefetch();
   }
 
   if (document.readyState === 'loading') {

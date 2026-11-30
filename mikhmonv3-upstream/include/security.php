@@ -138,9 +138,9 @@ function ngwValidateCsrf($postedToken, $sessionKey = 'ngw_csrf_token') {
  * written to disk. Ten failed attempts per IP+username are allowed per 15 min.
  */
 function ngwLoginThrottlePath($username) {
-    $ip = isset($_SERVER['REMOTE_ADDR']) ? (string)$_SERVER['REMOTE_ADDR'] : 'unknown';
-    // IP-wide bucket prevents attackers bypassing the limit by cycling usernames.
-    $key = hash('sha256', $ip);
+    $ip = ngwGetClientIp();
+    $userKey = strtolower(trim((string)$username));
+    $key = hash('sha256', $ip . '|' . $userKey);
     return rtrim(sys_get_temp_dir(), DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'ngw-login-' . $key . '.json';
 }
 
@@ -420,6 +420,10 @@ function ngwActiveSessionsPath() {
  * Read active sessions map (token => session entry), pruning expired (>5m idle) entries.
  */
 function ngwLoadActiveSessions($includeRevoked = false) {
+    $cacheKey = $includeRevoked ? 'all' : 'active';
+    if (isset($GLOBALS['NGW_CACHE_ACTIVE_SESSIONS'][$cacheKey]) && is_array($GLOBALS['NGW_CACHE_ACTIVE_SESSIONS'][$cacheKey])) {
+        return $GLOBALS['NGW_CACHE_ACTIVE_SESSIONS'][$cacheKey];
+    }
     $path = ngwActiveSessionsPath();
     if (!is_file($path) || !is_readable($path)) {
         return array();
@@ -480,6 +484,10 @@ function ngwLoadActiveSessions($includeRevoked = false) {
         }
         ngwSaveActiveSessions($allKeep);
     }
+    if (!isset($GLOBALS['NGW_CACHE_ACTIVE_SESSIONS']) || !is_array($GLOBALS['NGW_CACHE_ACTIVE_SESSIONS'])) {
+        $GLOBALS['NGW_CACHE_ACTIVE_SESSIONS'] = array();
+    }
+    $GLOBALS['NGW_CACHE_ACTIVE_SESSIONS'][$cacheKey] = $result;
     return $result;
 }
 
@@ -490,6 +498,7 @@ function ngwSaveActiveSessions($sessions) {
     if (!is_array($sessions)) {
         $sessions = array();
     }
+    unset($GLOBALS['NGW_CACHE_ACTIVE_SESSIONS']);
     $path = ngwActiveSessionsPath();
     $payload = "<?php http_response_code(404); exit; ?>\n" . json_encode($sessions, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
     return @file_put_contents($path, $payload, LOCK_EX) !== false;
@@ -564,6 +573,18 @@ function ngwRegisterOrTouchActiveSession($extra = array()) {
     $routerSess = isset($_GET['session']) && $_GET['session'] !== '' && $_GET['session'] !== 'new'
         ? (string)$_GET['session']
         : (isset($existing['router_session']) ? (string)$existing['router_session'] : '');
+
+    // Skip redundant LOCK_EX disk writes when session metadata is unchanged and touched recently
+    if (empty($extra['is_new_login']) && !empty($existing) && empty($existing['revoked'])) {
+        $prevActiveTs = isset($existing['last_active_ts']) ? (int)$existing['last_active_ts'] : 0;
+        if (($now - $prevActiveTs) < 25 &&
+            isset($existing['current_page']) && $existing['current_page'] === $currentPage &&
+            isset($existing['router_session']) && $existing['router_session'] === $routerSess &&
+            isset($existing['area']) && $existing['area'] === $area &&
+            isset($existing['ip']) && $existing['ip'] === $ip) {
+            return true;
+        }
+    }
 
     $all[$token] = array(
         'token' => $token,

@@ -52,36 +52,33 @@ include_once('../lib/routeros_api.class.php');
 include_once('../lib/formatbytesbites.php');
 $API = new RouterosAPI();
 $API->debug = false;
-  
-  if($API->connect( $iphost, $userhost, decrypt($passwdhost))){
+$API->timeout = 5;
+header('Content-Type: application/json; charset=utf-8');
 
-//$getinterface = $API->comm("/interface/print");
-    //$interface = $getinterface[$iface-1]['name'];
+  if ($interface !== '' && $API->connect($iphost, $userhost, decrypt($passwdhost))) {
     $getinterfacetraffic = $API->comm("/interface/monitor-traffic", array(
       "interface" => "$interface",
       "once" => "",
-      ));
+    ));
 
-    $rows = array(); $rows2 = array();
+    $rows = array();
+    $rows2 = array();
 
-    $ftx = $getinterfacetraffic[0]['tx-bits-per-second'];
-    $frx = $getinterfacetraffic[0]['rx-bits-per-second'];
+    $ftx = isset($getinterfacetraffic[0]['tx-bits-per-second']) ? $getinterfacetraffic[0]['tx-bits-per-second'] : 0;
+    $frx = isset($getinterfacetraffic[0]['rx-bits-per-second']) ? $getinterfacetraffic[0]['rx-bits-per-second'] : 0;
 
-      $rows['name'] = 'Tx';
-      $rows['data'][] = $ftx;
-      $rows2['name'] = 'Rx';
-      $rows2['data'][] = $frx;
-      
-  }else{
-		echo "<font color='#ff0000'>Connection Failed!!</font>";
+    $rows['name'] = 'Tx';
+    $rows['data'][] = $ftx;
+    $rows2['name'] = 'Rx';
+    $rows2['data'][] = $frx;
+
+    $API->disconnect();
+
+    $result = array($rows, $rows2);
+    echo json_encode($result);
+  } else {
+    $API->disconnect();
+    echo '[]';
   }
-  
-  $API->disconnect();
-  
-  $result = array();
-
-	array_push($result,$rows);
-	array_push($result,$rows2);
-  print json_encode($result);
 }
 ?>

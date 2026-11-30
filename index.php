@@ -88,14 +88,6 @@ if (!isset($_SESSION["mikhmon"])) {
   }
 
 // load config
-  clearstatcache(true, './include/config.php');
-  if (function_exists('opcache_invalidate')) {
-    @opcache_invalidate('./include/config.php', true);
-    $realCfg = @realpath('./include/config.php');
-    if ($realCfg) {
-      @opcache_invalidate($realCfg, true);
-    }
-  }
   include('./include/config.php');
   include('./include/readcfg.php');
 
@@ -862,78 +854,152 @@ if ($hotspot == "dashboard" || substr(end(explode("/", $url)), 0, 8) == "?sessio
   $canSeeLogs = hasResellerPermission('view_logs');
   $canSeeHotspotBox = (hasResellerPermission('view_active') || hasResellerPermission('view_users') || hasResellerPermission('add_user') || hasResellerPermission('generate_voucher'));
   $canSeeReport = hasResellerPermission('view_report');
-  echo '<script>';
+  $safeReloadSec = max(15, (int)$areload);
+  $safeSessionJs = json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
+  echo '<script>
+  (function(){
+    var ngwPollSession = ' . $safeSessionJs . ';
+    var ngwPollDead = false;
+    var ngwInFlight = {};
+    var ngwActiveXhrs = {};
+    function ngwLoadFragment(key, url, selector) {
+      if (ngwPollDead || document.hidden || !window.jQuery || ngwInFlight[key]) return;
+      ngwInFlight[key] = true;
+      ngwActiveXhrs[key] = $.ajax({
+        url: url,
+        method: "GET",
+        dataType: "html",
+        timeout: 12000,
+        success: function(html) {
+          if (ngwPollDead || !html) return;
+          if (html.indexOf("id=login") !== -1 && html.indexOf("Please Login") !== -1) {
+            ngwPollDead = true;
+            return;
+          }
+          try {
+            var $parsed = $("<div>").append($.parseHTML(html));
+            var $frag = $parsed.find(selector);
+            if ($frag.length) {
+              $(selector).replaceWith($frag.first());
+            }
+          } catch (e) {}
+        },
+        statusCode: {
+          401: function() { ngwPollDead = true; },
+          403: function() { ngwPollDead = true; }
+        },
+        complete: function() {
+          ngwInFlight[key] = false;
+          ngwActiveXhrs[key] = null;
+        }
+      });
+    }';
   if ($canSeeLogs) {
     echo '
-    $("#r_3").load("./dashboard/aload.php?session=' . $session . '&load=logs #r_3");';
+    ngwLoadFragment("r3", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=logs", "#r_3");';
   }
   echo '
-    var interval1 = "' . ($areload * 1000) . '";
+    var interval1 = ' . ($safeReloadSec * 1000) . ';
     var dashboard = setInterval(function() {
-      if (document.hidden) return;
-    $("#r_1").load("./dashboard/aload.php?session=' . $session . '&load=sysresource #r_1"); ';
+      if (ngwPollDead || document.hidden) return;
+      ngwLoadFragment("r1", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=sysresource", "#r_1");';
   if ($canSeeHotspotBox) {
     echo '
-    $("#r_2").load("./dashboard/aload.php?session=' . $session . '&load=hotspot #r_2"); ';
+      ngwLoadFragment("r2", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=hotspot", "#r_2");';
   }
   if ($canSeeLogs) {
     echo '
-    $("#r_3").load("./dashboard/aload.php?session=' . $session . '&load=logs #r_3"); ';
+      ngwLoadFragment("r3", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=logs", "#r_3");';
   }
   echo '
-  }, interval1);
+    }, interval1);
 ';
-if ($canSeeReport && ($livereport == "enable" || $livereport == "")) {
-  if($_SESSION[$session.'sdate'] != $_SESSION[$session.'idhr']){
-    $_SESSION[$session.'totalHr'] = "0";
-    echo '$("#r_4").load("./report/livereport.php?session=' . $session . ' #r_4");';
-    }else if ($_SESSION[$session.'sdate'] == $_SESSION[$session.'idhr']){  
-    }else{
-      echo '$("#r_4").load("./report/livereport.php?session=' . $session . ' #r_4");';
+  if ($canSeeReport && ($livereport == "enable" || $livereport == "")) {
+    if ($_SESSION[$session.'sdate'] != $_SESSION[$session.'idhr']) {
+      $_SESSION[$session.'totalHr'] = "0";
+      echo '    ngwLoadFragment("r4", "./report/livereport.php?session=" + encodeURIComponent(ngwPollSession), "#r_4");';
     }
-  echo  '
-    var interval2 = "65432";
+    echo '
+    var interval2 = 65432;
     var livereport = setInterval(function() {
-    if (document.hidden) return;
-    $("#r_4").load("./report/livereport.php?session=' . $session . ' #r_4"); 
-  }, interval2);
- ';}
-  echo ' 
-  function cancelPage(){
-    window.stop();
-    clearInterval(dashboard);';
-    if ($canSeeReport && ($livereport == "enable" || $livereport == "")) {
-    echo '
-    clearInterval(livereport);';
-    }
+      if (ngwPollDead || document.hidden) return;
+      ngwLoadFragment("r4", "./report/livereport.php?session=" + encodeURIComponent(ngwPollSession), "#r_4");
+    }, interval2);
+';
+  }
   echo '
-    }
-  window.addEventListener("beforeunload", function(){
-    clearInterval(dashboard);';
-    if ($canSeeReport && ($livereport == "enable" || $livereport == "")) {
+    function ngwStopDashboardPolls() {
+      ngwPollDead = true;
+      clearInterval(dashboard);';
+  if ($canSeeReport && ($livereport == "enable" || $livereport == "")) {
     echo '
-    clearInterval(livereport);';
-    }
+      clearInterval(livereport);';
+  }
   echo '
-  });
+      if (typeof window.ngwStopDashTraffic === "function") {
+        try { window.ngwStopDashTraffic(); } catch (e) {}
+      }
+      for (var k in ngwActiveXhrs) {
+        if (ngwActiveXhrs[k] && ngwActiveXhrs[k].readyState !== 4) {
+          try { ngwActiveXhrs[k].abort(); } catch (e) {}
+        }
+      }
+    }
+    window.cancelPage = function() {
+      ngwStopDashboardPolls();
+      try { window.stop(); } catch (e) {}
+    };
+    window.addEventListener("beforeunload", ngwStopDashboardPolls);
+  })();
 </script>';
 
-} elseif ($hotspot == "active" && $serveractive != "") {
+} elseif ($hotspot == "active") {
+  $safeReloadSec = max(15, (int)$areload);
+  $activePollUrl = ($serveractive != "")
+    ? ('./hotspot/hotspotactive.php?server=' . rawurlencode((string)$serveractive) . '&session=' . rawurlencode((string)$session))
+    : ('./hotspot/hotspotactive.php?session=' . rawurlencode((string)$session));
+  $activePollUrlJs = json_encode($activePollUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
   echo '<script>
   $(document).ready(function(){
-    var interval = "' . ($areload * 1000) . '";
-    setInterval(function() {
-    if (document.hidden) return;
-    $("#reloadHotspotActive").load("./hotspot/hotspotactive.php?server=' . $serveractive . '&session=' . $session . '"); }, interval);})
-</script>
-';
-} elseif ($hotspot == "active" && $serveractive == "") {
-  echo '<script>
-  $(document).ready(function(){
-    var interval = "' . ($areload * 1000) . '";
-    setInterval(function() {
-    if (document.hidden) return;
-    $("#reloadHotspotActive").load("./hotspot/hotspotactive.php?session=' . $session . '"); }, interval);})
+    var activeUrl = ' . $activePollUrlJs . ';
+    var activeInterval = ' . ($safeReloadSec * 1000) . ';
+    var activeInFlight = false;
+    var activeDead = false;
+    var activeXhr = null;
+    var activeTimer = setInterval(function() {
+      if (activeDead || document.hidden || activeInFlight) return;
+      activeInFlight = true;
+      activeXhr = $.ajax({
+        url: activeUrl,
+        method: "GET",
+        dataType: "html",
+        timeout: 12000,
+        success: function(html) {
+          if (activeDead || !html) return;
+          if (html.indexOf("id=login") !== -1 && html.indexOf("Please Login") !== -1) {
+            activeDead = true;
+            return;
+          }
+          $("#reloadHotspotActive").html(html);
+        },
+        statusCode: {
+          401: function() { activeDead = true; },
+          403: function() { activeDead = true; }
+        },
+        complete: function() {
+          activeInFlight = false;
+          activeXhr = null;
+        }
+      });
+    }, activeInterval);
+    window.addEventListener("beforeunload", function(){
+      activeDead = true;
+      clearInterval(activeTimer);
+      if (activeXhr && activeXhr.readyState !== 4) {
+        try { activeXhr.abort(); } catch (e) {}
+      }
+    });
+  });
 </script>
 ';
 } elseif ($userprofile == "add" || substr($userprofile, 0, 1) == "*" || $userprofile != "") {

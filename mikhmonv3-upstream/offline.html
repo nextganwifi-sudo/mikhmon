@@ -217,7 +217,7 @@
 
       function tryReconnect(targetUrl) {
         retryBtn.textContent = copy[lang].checking;
-        fetch('/manifest.webmanifest', { cache: 'no-store' })
+        fetch('/status/server_metrics.php?health=1&_=' + Date.now(), { cache: 'no-store' })
           .then(function (r) {
             if (r && r.ok) {
               if (targetUrl) {

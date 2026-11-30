@@ -17,7 +17,7 @@
  */
 require_once __DIR__ . '/security.php';
 ngwConfigureSecureSession();
-if (session_status() !== PHP_SESSION_ACTIVE) {
+if (session_status() !== PHP_SESSION_ACTIVE && !isset($_SESSION)) {
 	@session_start();
 }
  // hide all error
@@ -43,12 +43,13 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 		<!-- Theme color -->
 		<meta name="theme-color" content="<?= !empty($themecolor) ? htmlspecialchars((string)$themecolor, ENT_QUOTES, 'UTF-8') : '#03254a'; ?>" />
 		<!-- Progressive Web App (PWA) Support -->
-		<link rel="manifest" href="manifest.webmanifest" />
+		<link rel="manifest" href="/manifest.webmanifest" />
 		<meta name="mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 		<meta name="apple-mobile-web-app-title" content="NextGan WiFi" />
-		<link rel="apple-touch-icon" sizes="180x180" href="img/pwa/apple-touch-icon.png?v=20261125e" />
+		<link rel="apple-touch-icon" sizes="180x180" href="/img/pwa/apple-touch-icon.png?v=20261130a" />
+		<script>window.__ngwDeferredInstallPrompt=null;window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();window.__ngwDeferredInstallPrompt=e;});</script>
 		<?php if (!empty($_SESSION['mikhmon']) && function_exists('ngwGetBrowserUiCookieJs')) { ?>
 		<script><?= ngwGetBrowserUiCookieJs($ngwActiveUi); ?></script>
 		<?php } ?>
@@ -77,16 +78,16 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 		<link rel="stylesheet" href="css/nextgan-aurora-ui.css?v=20261125e">
 		<?php } ?>
 		<!-- favicon & app icons -->
-		<link rel="icon" type="image/svg+xml" href="./img/pwa/icon.svg?v=20261125e" />
-		<link rel="icon" type="image/png" sizes="192x192" href="./img/pwa/pwa-192x192.png?v=20261125e" />
-		<link rel="alternate icon" type="image/png" href="./img/favicon.png?v=20261125e" />
+		<link rel="icon" type="image/svg+xml" href="/img/pwa/icon.svg?v=20261130a" />
+		<link rel="icon" type="image/png" sizes="192x192" href="/img/pwa/pwa-192x192.png?v=20261130a" />
+		<link rel="alternate icon" type="image/png" href="/img/favicon.png?v=20261130a" />
 		<!-- jQuery -->
 		<script src="js/jquery.min.js"></script>
 		<!-- pace -->
 		<link href="css/pace.<?= $theme; ?>.css" rel="stylesheet" />
 		<script src="js/pace.min.js"></script>
 		<!-- NextGan WiFi PWA Runtime -->
-		<script defer src="js/ngw-pwa.js?v=20261125h"></script>
+		<script defer src="/js/ngw-pwa.js?v=20261130a"></script>
 
 		
 	</head>
