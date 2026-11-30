@@ -441,9 +441,9 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
       </select>
     </div>
     <div class="input-group-4 col-box-4">
-      <select style="padding:5px;" class="group-item group-item-r" id="comment" name="comment" onchange="if(this.value===''){location='./?hotspot=users&profile=all&session=<?= rawurlencode($session); ?>';}else{location='./?hotspot=users&comment='+ encodeURIComponent(this.value) +'&session=<?= rawurlencode($session); ?>';} loader();">
+      <select style="padding:5px;" class="group-item group-item-r" id="comment" name="comment" title="<?= ($langid === 'bn') ? 'ভাউচার / ব্যাচ ফিল্টার' : 'Filter by Voucher'; ?>" onchange="if(this.value===''){location='./?hotspot=users&profile=all&session=<?= rawurlencode($session); ?>';}else{location='./?hotspot=users&comment='+ encodeURIComponent(this.value) +'&session=<?= rawurlencode($session); ?>';} loader();">
       <?php
-      echo "<option value=''>" . $_comment . "</option>";
+      echo "<option value=''>Voucher</option>";
       $TotalReg = count($getuser);
       for ($i = 0; $i < $TotalReg; $i++) {
         $ucomment = $getuser[$i]['comment'];
@@ -493,12 +493,12 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
     var url = "./voucher/print.php?id="+encodeURIComponent(comm)+"&"+a+"="+b+"&session=<?= $session; ?>";
     if (comm === "" ){
       <?php if ($langid === 'bn') { ?>
-      alert('প্রিন্ট করার জন্য প্রথমে একটি কমেন্ট / ব্যাচ সিলেক্ট করুন!');
+      alert('প্রিন্ট করার জন্য প্রথমে একটি ভাউচার ব্যাচ সিলেক্ট করুন!');
       <?php } elseif ($currency == in_array($currency, $cekindo['indo'])) { ?>
-      alert('Silakan pilih salah satu Comment terlebih dulu!');
+      alert('Silakan pilih salah satu Voucher terlebih dulu!');
       <?php
     } else { ?>
-      alert('Please choose one of the Comments first!');
+      alert('Please choose one of the Vouchers first!');
       <?php
     } ?>
     }else{
