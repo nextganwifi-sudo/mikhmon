@@ -1,12 +1,14 @@
 <?php
 /**
- * NextGan Standalone Storage & Backup Vault API (/backup/api.php)
- * Serves both:
- *  - scope=admin  -> Mikhmon Admin Panel (Server -> Backup) with full Vault + Auto-Backup + User CRUD
- *  - scope=portal -> Isolated Storage User Portal (/backup/portal.php) strictly confined to that user's own folder
+ * NextGan Standalone Storage Server & Backup Vault API (/backup/api.php)
+ * Serves:
+ *  - scope=portal              -> Standalone Storage Server Portal (/backup/portal.php), strictly isolated from Mikhmon
+ *  - scope=admin&vault_mode=storage -> Server -> Storage UI with Super Admin / Admin folder ACL
+ *  - scope=admin               -> Server -> Backup UI (MikroTik Backups & Auto-Backup)
  */
 
 error_reporting(0);
+@set_time_limit(0);
 ob_start();
 require_once dirname(__DIR__) . '/include/security.php';
 ngwConfigureSecureSession();
@@ -20,6 +22,7 @@ $scope = trim((string)($_REQUEST['scope'] ?? 'admin'));
 if ($scope !== 'portal') {
     $scope = 'admin';
 }
+$vaultMode = trim((string)($_REQUEST['vault_mode'] ?? ''));
 
 function ngwVaultJson($data, $status = 200) {
     while (ob_get_level() > 0) {
@@ -35,42 +38,89 @@ function ngwVaultJson($data, $status = 200) {
 ngwVaultEnsureInit();
 
 $isAdminScope = false;
+$isStorageMode = false;
+$isStorageSuperAdmin = false;
+$storageUser = null;
 $rootDir = '';
 $canWrite = false;
 $quotaMb = 0;
 $csrfKey = 'ngw_backup_csrf';
-$portalUser = null;
 
 if ($scope === 'portal') {
-    // Strictly isolated Storage Portal user session (NEVER escalates to Mikhmon Admin)
+    // Strictly isolated Storage Server User session (NEVER escalates to Mikhmon)
     if (empty($_SESSION['ngw_vault_user']) || !is_array($_SESSION['ngw_vault_user']) || empty($_SESSION['ngw_vault_user']['id'])) {
         session_write_close();
         ngwVaultJson(array('ok' => false, 'error' => 'Not authenticated.'), 401);
     }
-    $cfgCheck = ngwVaultLoadConfig();
-    $freshUser = ngwVaultFindUserById($cfgCheck, $_SESSION['ngw_vault_user']['id']);
+    $stCfgCheck = ngwStorageLoadConfig();
+    $freshUser = ngwVaultFindUserById($stCfgCheck, $_SESSION['ngw_vault_user']['id']);
     if ($freshUser === null || empty($freshUser['active'])) {
         unset($_SESSION['ngw_vault_user']);
         session_write_close();
         ngwVaultJson(array('ok' => false, 'error' => 'Account disabled or removed.'), 401);
     }
-    $portalUser = $freshUser;
-    $rootDir = ngwVaultGetUserRoot($freshUser);
+    $isStorageMode = true;
+    $storageUser = $freshUser;
+    $isStorageSuperAdmin = (ngwStorageNormalizeRole($freshUser['role'] ?? 'admin') === 'super_admin');
+    $rootDir = ngwStorageRootAbs();
     $canWrite = !empty($freshUser['can_write']);
     $quotaMb = (int)($freshUser['quota_mb'] ?? 0);
     $csrfKey = 'ngw_vault_csrf';
 } else {
-    // Mikhmon Server Module Admin scope (Super Admin or explicitly permitted Admin only)
+    // Mikhmon Server Module Admin scope
     require_once dirname(__DIR__) . '/include/reseller_acl.php';
     if (empty($_SESSION['mikhmon']) || !function_exists('hasServerModuleAccess') || !hasServerModuleAccess()) {
         session_write_close();
         ngwVaultJson(array('ok' => false, 'error' => 'Server module permission required.'), 403);
     }
     $isAdminScope = true;
-    $rootDir = ngwVaultBaseDir();
-    $canWrite = true;
-    $quotaMb = 0;
     $csrfKey = 'ngw_backup_csrf';
+    $mikhmonSuper = function_exists('isMikhmonSuperAdmin') ? isMikhmonSuperAdmin() : true;
+    $mikhmonUser = (string)($_SESSION['mikhmon'] ?? 'admin');
+
+    $storageOnlyActions = array('storage_folders', 'users_list', 'user_save', 'user_delete', 'user_toggle');
+    if ($vaultMode === 'storage' || in_array($action, $storageOnlyActions, true)) {
+        $isStorageMode = true;
+        $rootDir = ngwStorageRootAbs();
+        if ($mikhmonSuper) {
+            $isStorageSuperAdmin = true;
+            $storageUser = array(
+                'id' => 'mikhmon_super_' . preg_replace('/[^A-Za-z0-9._-]/', '_', strtolower($mikhmonUser)),
+                'username' => $mikhmonUser,
+                'role' => 'super_admin',
+                'allowed_folders' => array(),
+                'can_write' => true,
+                'quota_mb' => 0,
+            );
+            $canWrite = true;
+            $quotaMb = 0;
+        } else {
+            // Sub-admin: bind to matching Storage User account if present, otherwise empty Admin (cannot view Super Admin folders)
+            $stCfg = ngwStorageLoadConfig();
+            $matched = ngwVaultFindUser($stCfg, $mikhmonUser);
+            if ($matched !== null && !empty($matched['active']) && ngwStorageNormalizeRole($matched['role'] ?? 'admin') === 'admin') {
+                $storageUser = $matched;
+                $canWrite = !empty($matched['can_write']);
+                $quotaMb = (int)($matched['quota_mb'] ?? 0);
+            } else {
+                $storageUser = array(
+                    'id' => 'mikhmon_sub_' . preg_replace('/[^A-Za-z0-9._-]/', '_', strtolower($mikhmonUser)),
+                    'username' => $mikhmonUser,
+                    'role' => 'admin',
+                    'allowed_folders' => array(),
+                    'can_write' => false,
+                    'quota_mb' => 0,
+                );
+                $canWrite = false;
+                $quotaMb = 0;
+            }
+            $isStorageSuperAdmin = false;
+        }
+    } else {
+        $rootDir = ngwVaultBaseDir();
+        $canWrite = true;
+        $quotaMb = 0;
+    }
 }
 
 if ($rootDir === null || !is_dir($rootDir)) {
@@ -98,17 +148,22 @@ if (in_array($action, $mutatingActions, true)) {
     }
 }
 
-// Release PHP session lock immediately before any file I/O or RouterOS API calls!
+// Release PHP session lock immediately before any file I/O or RouterOS API calls
 session_write_close();
 
-// Admin-only actions guard
-$adminOnlyActions = array(
+// MikroTik backup config/API actions strictly require Mikhmon Admin scope
+$backupOnlyActions = array(
     'get_config', 'save_config', 'rotate_token', 'generate_script',
     'install_schedule', 'pull_backup_now',
-    'storage_folders', 'users_list', 'user_save', 'user_delete', 'user_toggle',
 );
-if (in_array($action, $adminOnlyActions, true) && !$isAdminScope) {
-    ngwVaultJson(array('ok' => false, 'error' => 'Forbidden: Admin privileges required.'), 403);
+if (in_array($action, $backupOnlyActions, true) && !$isAdminScope) {
+    ngwVaultJson(array('ok' => false, 'error' => 'Forbidden: Server Backup admin privileges required.'), 403);
+}
+
+// Storage User Management requires Super Admin (either Mikhmon Super Admin or Storage Super Admin)
+$userMgmtActions = array('users_list', 'user_save', 'user_delete', 'user_toggle');
+if (in_array($action, $userMgmtActions, true) && !$isStorageSuperAdmin) {
+    ngwVaultJson(array('ok' => false, 'error' => 'Forbidden: Super Admin role required.'), 403);
 }
 
 /**
@@ -173,11 +228,19 @@ function ngwVaultLoadSavedRouters() {
 switch ($action) {
     case 'list': {
         $relPath = (string)($_REQUEST['path'] ?? '');
-        $listing = ngwVaultListDir($rootDir, $relPath);
-        if ($listing === null) {
-            ngwVaultJson(array('ok' => false, 'error' => 'Invalid or missing directory path.'), 400);
+        if ($isStorageMode && $storageUser !== null) {
+            $listing = ngwStorageListVisibleDir($storageUser, $relPath, true);
+            if ($listing === null) {
+                ngwVaultJson(array('ok' => false, 'error' => 'Folder not found or access denied.'), 403);
+            }
+            $usedBytes = ngwStorageGetUserUsageBytes($storageUser);
+        } else {
+            $listing = ngwVaultListDir($rootDir, $relPath, true);
+            if ($listing === null) {
+                ngwVaultJson(array('ok' => false, 'error' => 'Invalid or missing directory path.'), 400);
+            }
+            $usedBytes = ngwVaultDirSize($rootDir);
         }
-        $usedBytes = ngwVaultDirSize($rootDir);
         $resp = array(
             'ok' => true,
             'path' => $listing['path'],
@@ -189,9 +252,11 @@ switch ($action) {
             'quota_mb' => $quotaMb,
             'quota_human' => $quotaMb > 0 ? ($quotaMb . ' MB') : 'Unlimited',
             'can_write' => $canWrite,
+            'role' => $isStorageMode && $storageUser !== null ? ngwStorageNormalizeRole($storageUser['role'] ?? 'admin') : 'super_admin',
+            'is_super_admin' => $isStorageSuperAdmin,
             'scope' => $scope,
         );
-        if ($isAdminScope) {
+        if ($isAdminScope || $isStorageSuperAdmin) {
             $resp['disk'] = ngwVaultDiskStats();
         }
         ngwVaultJson($resp);
@@ -211,6 +276,15 @@ switch ($action) {
             ngwVaultJson(array('ok' => false, 'error' => 'Parent folder not found.'), 400);
         }
         $targetRel = ($parentResolved['rel'] === '') ? $folderName : ($parentResolved['rel'] . '/' . $folderName);
+        if ($isStorageMode && $storageUser !== null) {
+            $isTop = ($parentResolved['rel'] === '');
+            if (!ngwStorageCanAccessRelPath($storageUser, $targetRel, $isTop ? 'create' : 'write')) {
+                ngwVaultJson(array('ok' => false, 'error' => 'Access denied or folder name reserved.'), 403);
+            }
+            if ($isTop && ngwStorageTopItemExistsCaseInsensitive($folderName) !== false) {
+                ngwVaultJson(array('ok' => false, 'error' => 'A file or folder with that name already exists.'), 409);
+            }
+        }
         $targetResolved = ngwVaultResolvePath($rootDir, $targetRel, true);
         if ($targetResolved === null) {
             ngwVaultJson(array('ok' => false, 'error' => 'Invalid target path.'), 400);
@@ -220,6 +294,9 @@ switch ($action) {
         }
         if (!@mkdir($targetResolved['abs'], 0750)) {
             ngwVaultJson(array('ok' => false, 'error' => 'Failed to create folder.'), 500);
+        }
+        if ($isStorageMode && $storageUser !== null && $parentResolved['rel'] === '') {
+            ngwStorageRegisterCreatedTopItem($folderName, $storageUser, true);
         }
         ngwVaultJson(array('ok' => true, 'path' => $targetResolved['rel'], 'name' => $folderName));
     }
@@ -232,6 +309,11 @@ switch ($action) {
         $parentResolved = ngwVaultResolvePath($rootDir, $parentRel, false);
         if ($parentResolved === null || !is_dir($parentResolved['abs'])) {
             ngwVaultJson(array('ok' => false, 'error' => 'Target folder not found.'), 400);
+        }
+        if ($isStorageMode && $storageUser !== null && $parentResolved['rel'] !== '') {
+            if (!ngwStorageCanAccessRelPath($storageUser, $parentResolved['rel'], 'write')) {
+                ngwVaultJson(array('ok' => false, 'error' => 'Access denied to target folder.'), 403);
+            }
         }
 
         $filesToProcess = array();
@@ -270,21 +352,37 @@ switch ($action) {
                 $errors[] = $safeName . ': exceeds max file size.';
                 continue;
             }
-            if (!ngwVaultCheckQuota($rootDir, $quotaMb, $sz)) {
+            if ($isStorageMode && $storageUser !== null) {
+                if (!ngwStorageCheckQuota($storageUser, $quotaMb, $sz)) {
+                    $errors[] = $safeName . ': storage quota exceeded.';
+                    continue;
+                }
+            } elseif (!ngwVaultCheckQuota($rootDir, $quotaMb, $sz)) {
                 $errors[] = $safeName . ': storage quota exceeded.';
                 continue;
             }
             $targetRel = ($parentResolved['rel'] === '') ? $safeName : ($parentResolved['rel'] . '/' . $safeName);
+            $isTop = ($parentResolved['rel'] === '');
+            if ($isStorageMode && $storageUser !== null) {
+                if (!ngwStorageCanAccessRelPath($storageUser, $targetRel, $isTop ? 'create' : 'write')) {
+                    $errors[] = $safeName . ': access denied or name reserved.';
+                    continue;
+                }
+            }
             $targetResolved = ngwVaultResolvePath($rootDir, $targetRel, true);
             if ($targetResolved === null || is_dir($targetResolved['abs'])) {
                 $errors[] = $safeName . ': invalid destination.';
                 continue;
             }
+            $existedBefore = is_file($targetResolved['abs']);
             if (!is_uploaded_file($f['tmp_name']) || !@move_uploaded_file($f['tmp_name'], $targetResolved['abs'])) {
                 $errors[] = $safeName . ': failed to save file.';
                 continue;
             }
             @chmod($targetResolved['abs'], 0640);
+            if ($isStorageMode && $storageUser !== null && $isTop && !$existedBefore) {
+                ngwStorageRegisterCreatedTopItem($safeName, $storageUser, false);
+            }
             $uploaded[] = array('name' => $safeName, 'path' => $targetResolved['rel'], 'size' => $sz);
         }
 
@@ -296,6 +394,10 @@ switch ($action) {
 
     case 'download': {
         $relPath = (string)($_GET['path'] ?? '');
+        if ($isStorageMode && $storageUser !== null && !ngwStorageCanAccessRelPath($storageUser, $relPath, 'read')) {
+            http_response_code(403);
+            exit('Access denied.');
+        }
         $resolved = ngwVaultResolvePath($rootDir, $relPath, false);
         if ($resolved === null || !is_file($resolved['abs'])) {
             http_response_code(404);
@@ -326,6 +428,10 @@ switch ($action) {
             ngwVaultJson(array('ok' => false, 'error' => 'ZIP extension is not available on this server.'), 501);
         }
         $relPath = (string)($_GET['path'] ?? '');
+        if ($isStorageMode && $storageUser !== null && !ngwStorageCanAccessRelPath($storageUser, $relPath, 'read')) {
+            http_response_code(403);
+            exit('Access denied.');
+        }
         $resolved = ngwVaultResolvePath($rootDir, $relPath, false);
         if ($resolved === null || !is_dir($resolved['abs'])) {
             http_response_code(404);
@@ -345,17 +451,27 @@ switch ($action) {
         }
         $baseDir = $resolved['abs'];
         $vaultReal = realpath(ngwVaultBaseDir());
-        $it = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($baseDir, RecursiveDirectoryIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::SELF_FIRST
-        );
+        $stCfg = ($isStorageMode && $storageUser !== null) ? ngwStorageLoadConfig() : null;
+        $isAtStorageRoot = ($isStorageMode && $resolved['rel'] === '');
+        $roleNow = ($storageUser !== null) ? ngwStorageNormalizeRole($storageUser['role'] ?? 'admin') : 'super_admin';
+
+        $dirIt = new RecursiveDirectoryIterator($baseDir, RecursiveDirectoryIterator::SKIP_DOTS);
+        $filterIt = new RecursiveCallbackFilterIterator($dirIt, function ($current) use ($baseDir, $isAtStorageRoot, $roleNow, $storageUser, $stCfg, $vaultReal) {
+            $abs = $current->getPathname();
+            if (is_link($abs)) return false;
+            $bn = $current->getFilename();
+            $parentIsVaultRoot = ($vaultReal !== false && dirname($abs) === $vaultReal);
+            if (ngwVaultIsHiddenEntry($bn, $parentIsVaultRoot, true)) return false;
+            if ($isAtStorageRoot && $roleNow !== 'super_admin' && dirname($abs) === $baseDir) {
+                return ngwStorageIsTopItemVisibleToUser($storageUser, $bn, $stCfg);
+            }
+            return true;
+        });
+        $it = new RecursiveIteratorIterator($filterIt, RecursiveIteratorIterator::SELF_FIRST);
         $count = 0;
         foreach ($it as $item) {
             $abs = $item->getPathname();
             if (is_link($abs)) continue;
-            $bn = $item->getFilename();
-            $parentIsVaultRoot = ($vaultReal !== false && dirname($abs) === $vaultReal);
-            if (ngwVaultIsHiddenEntry($bn, $parentIsVaultRoot)) continue;
             $localName = ltrim(str_replace('\\', '/', substr($abs, strlen($baseDir))), '/');
             if ($localName === '') continue;
             if ($item->isDir()) {
@@ -373,7 +489,7 @@ switch ($action) {
         while (ob_get_level() > 0) {
             ob_end_clean();
         }
-        $zipName = ($resolved['rel'] === '' ? 'storage-vault' : basename($resolved['abs'])) . '_' . date('Y-m-d') . '.zip';
+        $zipName = ($resolved['rel'] === '' ? 'storage-server' : basename($resolved['abs'])) . '_' . date('Y-m-d') . '.zip';
         $safeZipName = preg_replace('/[^A-Za-z0-9._-]/', '_', $zipName);
         header('Content-Type: application/zip');
         header('X-Content-Type-Options: nosniff');
@@ -386,6 +502,9 @@ switch ($action) {
 
     case 'preview': {
         $relPath = (string)($_GET['path'] ?? '');
+        if ($isStorageMode && $storageUser !== null && !ngwStorageCanAccessRelPath($storageUser, $relPath, 'read')) {
+            ngwVaultJson(array('ok' => false, 'error' => 'Access denied.'), 403);
+        }
         $resolved = ngwVaultResolvePath($rootDir, $relPath, false);
         if ($resolved === null || !is_file($resolved['abs'])) {
             ngwVaultJson(array('ok' => false, 'error' => 'File not found.'), 404);
@@ -418,12 +537,20 @@ switch ($action) {
         if ($newName === '') {
             ngwVaultJson(array('ok' => false, 'error' => 'Invalid new name.'), 400);
         }
+        if ($isStorageMode && $storageUser !== null && !ngwStorageCanAccessRelPath($storageUser, $relPath, 'rename')) {
+            ngwVaultJson(array('ok' => false, 'error' => 'You cannot rename this folder.'), 403);
+        }
         $src = ngwVaultResolvePath($rootDir, $relPath, false);
         if ($src === null || $src['rel'] === '') {
             ngwVaultJson(array('ok' => false, 'error' => 'Source item not found.'), 404);
         }
         $parentRel = (strpos($src['rel'], '/') !== false) ? substr($src['rel'], 0, strrpos($src['rel'], '/')) : '';
         $dstRel = ($parentRel === '') ? $newName : ($parentRel . '/' . $newName);
+        if ($isStorageMode && $storageUser !== null && $parentRel === '') {
+            if (ngwStorageTopItemExistsCaseInsensitive($newName) !== false) {
+                ngwVaultJson(array('ok' => false, 'error' => 'An item with that name already exists.'), 409);
+            }
+        }
         $dst = ngwVaultResolvePath($rootDir, $dstRel, true);
         if ($dst === null) {
             ngwVaultJson(array('ok' => false, 'error' => 'Invalid destination path.'), 400);
@@ -433,6 +560,9 @@ switch ($action) {
         }
         if (!@rename($src['abs'], $dst['abs'])) {
             ngwVaultJson(array('ok' => false, 'error' => 'Rename failed.'), 500);
+        }
+        if ($isStorageMode && $parentRel === '') {
+            ngwStorageHandleRenameTopItem($src['rel'], $newName);
         }
         ngwVaultJson(array('ok' => true, 'path' => $dst['rel'], 'name' => $newName));
     }
@@ -451,13 +581,24 @@ switch ($action) {
             ngwVaultJson(array('ok' => false, 'error' => 'Nothing selected to delete.'), 400);
         }
         $deleted = 0;
+        $denied = 0;
         foreach ($paths as $p) {
-            if (ngwVaultDeleteRecursive($rootDir, (string)$p)) {
+            $pStr = (string)$p;
+            if ($isStorageMode && $storageUser !== null && !ngwStorageCanAccessRelPath($storageUser, $pStr, 'delete')) {
+                $denied++;
+                continue;
+            }
+            $norm = ngwVaultNormalizeRelPath($pStr);
+            if (ngwVaultDeleteRecursive($rootDir, $pStr)) {
                 $deleted++;
+                if ($isStorageMode && $norm !== null && $norm !== '' && strpos($norm, '/') === false) {
+                    ngwStorageHandleDeleteTopItem($norm);
+                }
             }
         }
         if ($deleted === 0) {
-            ngwVaultJson(array('ok' => false, 'error' => 'Unable to delete selected item(s).'), 400);
+            $errMsg = $denied > 0 ? 'Shared Super Admin folders cannot be deleted by Admin.' : 'Unable to delete selected item(s).';
+            ngwVaultJson(array('ok' => false, 'error' => $errMsg), $denied > 0 ? 403 : 400);
         }
         ngwVaultJson(array('ok' => true, 'deleted' => $deleted));
     }
@@ -616,7 +757,6 @@ switch ($action) {
             return '';
         };
 
-        // Remove existing nextgan-auto-backup script & scheduler cleanly
         $oldScripts = $API->comm('/system/script/print', array('?name' => 'nextgan-auto-backup'));
         if (is_array($oldScripts)) {
             foreach ($oldScripts as $idx => $os) {
@@ -659,7 +799,6 @@ switch ($action) {
             ngwVaultJson(array('ok' => false, 'error' => 'Script was added, but RouterOS rejected /system/scheduler/add: ' . $schErr), 422);
         }
 
-        // Verify script and scheduler actually exist and are active on the router
         $chkScript = $API->comm('/system/script/print', array('?name' => 'nextgan-auto-backup'));
         $chkSched = $API->comm('/system/scheduler/print', array('?name' => 'nextgan-auto-backup'));
         $API->disconnect();
@@ -674,7 +813,6 @@ switch ($action) {
             ), 500);
         }
 
-        // Warn if HTTPS Push URL uses localhost/127.0.0.1 which external routers cannot reach
         $warning = '';
         if ($mode === 'https' && preg_match('#^https?://(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|::1)(:|/|$)#i', $baseUrl)) {
             $warning = 'Script & scheduler were installed on ' . $r['label'] . ', BUT Server Base URL (' . $baseUrl . ') points to localhost — an external MikroTik router cannot reach localhost. Open this panel from your public VPS URL or change Server Base URL before pushing again.';
@@ -723,7 +861,6 @@ switch ($action) {
         $safeId = ngwVaultSanitizeIdentity($identity);
         $tmpName = 'ngw_pull_' . substr(md5($safeId . microtime(true)), 0, 8);
 
-        // Save binary .backup on router & generate .rsc export
         $bRes = $API->comm('/system/backup/save', array('name' => $tmpName, 'dont-encrypt' => 'yes'));
         $eRes = $API->comm('/export', array('file' => $tmpName));
         $eErr = $trapMsg($eRes);
@@ -738,7 +875,6 @@ switch ($action) {
         if (is_array($files) && !empty($files[0]['contents'])) {
             $rscContent = (string)$files[0]['contents'];
         }
-        // Clean up temporary .rsc & .backup files on router so flash storage never fills up
         if (is_array($files) && !empty($files[0]['.id'])) {
             $API->comm('/file/remove', array('.id' => $files[0]['.id']));
         }
@@ -768,32 +904,43 @@ switch ($action) {
 
     case 'storage_folders': {
         $baseUrl = ngwVaultBaseUrl();
+        $folders = ngwVaultListStorageFolders();
+        if ($storageUser !== null && ngwStorageNormalizeRole($storageUser['role'] ?? 'admin') !== 'super_admin') {
+            $stCfg = ngwStorageLoadConfig();
+            $filtered = array();
+            foreach ($folders as $f) {
+                if (ngwStorageIsTopItemVisibleToUser($storageUser, $f['name'], $stCfg)) {
+                    $filtered[] = $f;
+                }
+            }
+            $folders = $filtered;
+        }
         ngwVaultJson(array(
             'ok' => true,
-            'storage_root' => ngwVaultStorageRootFolder(),
-            'folders' => ngwVaultListStorageFolders(),
+            'storage_root' => '',
+            'folders' => $folders,
             'urls' => array(
                 'base' => $baseUrl,
                 'webdav' => $baseUrl . '/backup/webdav.php',
                 'portal' => $baseUrl . '/backup/portal.php',
             ),
             'disk' => ngwVaultDiskStats(),
+            'is_super_admin' => $isStorageSuperAdmin,
         ));
     }
 
     case 'users_list': {
-        $cfg = ngwVaultLoadConfig();
+        $cfg = ngwStorageLoadConfig();
         $out = array();
         foreach ($cfg['users'] as $u) {
-            $uRoot = ngwVaultGetUserRoot($u);
-            $used = ($uRoot !== null && is_dir($uRoot)) ? ngwVaultDirSize($uRoot) : 0;
-            $safeFolder = ngwVaultSanitizeUserFolder($u['folder'] ?? '', $u['username'] ?? 'user');
+            $role = ngwStorageNormalizeRole($u['role'] ?? 'admin');
+            $allowed = ($role === 'super_admin') ? array() : ngwStorageCleanFolderList($u['allowed_folders'] ?? array());
+            $used = ngwStorageGetUserUsageBytes($u);
             $out[] = array(
                 'id' => $u['id'] ?? '',
                 'username' => $u['username'] ?? '',
-                'folder' => $safeFolder,
-                'folder_display' => ngwVaultDisplayUserFolder($safeFolder),
-                'role' => 'user',
+                'role' => $role,
+                'allowed_folders' => $allowed,
                 'quota_mb' => (int)($u['quota_mb'] ?? 0),
                 'can_write' => !empty($u['can_write']),
                 'webdav_enabled' => !empty($u['webdav_enabled']),
@@ -803,17 +950,16 @@ switch ($action) {
                 'created_at' => $u['created_at'] ?? '',
             );
         }
-        ngwVaultJson(array('ok' => true, 'users' => $out));
+        ngwVaultJson(array('ok' => true, 'users' => $out, 'folders' => ngwVaultListStorageFolders()));
     }
 
     case 'user_save': {
-        $cfg = ngwVaultLoadConfig();
+        $cfg = ngwStorageLoadConfig();
         $editId = trim((string)($_POST['id'] ?? ''));
         $username = trim((string)($_POST['username'] ?? ''));
         $password = (string)($_POST['password'] ?? '');
-        // Storage Users are ALWAYS isolated custom-folder users (ZERO access to MikroTik Backups)
-        $role = 'user';
-        $quotaMb = max(0, min(1048576, (int)($_POST['quota_mb'] ?? 0)));
+        $role = ngwStorageNormalizeRole($_POST['role'] ?? 'admin');
+        $quotaMb = max(0, min(10485760, (int)($_POST['quota_mb'] ?? 0)));
         $canWriteFlag = !empty($_POST['can_write']) && $_POST['can_write'] !== '0';
         $webdavFlag = !empty($_POST['webdav_enabled']) && $_POST['webdav_enabled'] !== '0';
         $activeFlag = !isset($_POST['active']) || ($_POST['active'] !== '0' && $_POST['active'] !== '');
@@ -822,16 +968,54 @@ switch ($action) {
             ngwVaultJson(array('ok' => false, 'error' => 'Username must be 3-32 characters (letters, numbers, dot, underscore, hyphen).'), 400);
         }
 
-        $folderInput = trim((string)($_POST['folder'] ?? ''));
-        if ($folderInput !== '' && ngwVaultIsReservedBackupPath($folderInput)) {
-            ngwVaultJson(array('ok' => false, 'error' => 'Storage users cannot be assigned to MikroTik Backups. Select or create a custom Storage folder.'), 400);
-        }
-        $folder = ngwVaultSanitizeUserFolder($folderInput, $username);
-
         // Check duplicate username
         foreach ($cfg['users'] as $u) {
             if (strtolower($u['username']) === strtolower($username) && ($u['id'] ?? '') !== $editId) {
                 ngwVaultJson(array('ok' => false, 'error' => 'Username already exists.'), 409);
+            }
+        }
+
+        $allowedFolders = array();
+        if ($role === 'admin') {
+            $rawList = array();
+            if (!empty($_POST['allowed_folders']) && is_array($_POST['allowed_folders'])) {
+                $rawList = $_POST['allowed_folders'];
+            } elseif (!empty($_POST['folder'])) {
+                $rawList = array((string)$_POST['folder']);
+            }
+            $newFoldersRaw = trim((string)($_POST['new_folders'] ?? ''));
+            if ($newFoldersRaw !== '') {
+                foreach (explode(',', $newFoldersRaw) as $nf) {
+                    $nf = trim($nf);
+                    if ($nf !== '') {
+                        $rawList[] = $nf;
+                    }
+                }
+            }
+            foreach ($rawList as $rf) {
+                if (ngwVaultIsReservedBackupPath($rf)) {
+                    ngwVaultJson(array('ok' => false, 'error' => 'Reserved path cannot be assigned.'), 400);
+                }
+            }
+            $allowedFolders = ngwStorageCleanFolderList($rawList);
+            $storageAbs = ngwStorageRootAbs();
+            if ($storageAbs !== null) {
+                foreach ($allowedFolders as $af) {
+                    $dirAbs = $storageAbs . DIRECTORY_SEPARATOR . $af;
+                    if (!is_dir($dirAbs)) {
+                        @mkdir($dirAbs, 0750, true);
+                    }
+                    if (!isset($cfg['folders'][$af]) && ngwStorageFindFolderMetaCaseInsensitive($cfg, $af) === null) {
+                        $cfg['folders'][$af] = array(
+                            'name' => $af,
+                            'type' => 'dir',
+                            'created_by_id' => (string)($storageUser['id'] ?? ''),
+                            'created_by_username' => (string)($storageUser['username'] ?? ''),
+                            'created_by_role' => 'super_admin',
+                            'created_at' => gmdate('c'),
+                        );
+                    }
+                }
             }
         }
 
@@ -840,8 +1024,8 @@ switch ($action) {
             foreach ($cfg['users'] as &$u) {
                 if (($u['id'] ?? '') === $editId) {
                     $u['username'] = $username;
-                    $u['role'] = 'user';
-                    $u['folder'] = $folder;
+                    $u['role'] = $role;
+                    $u['allowed_folders'] = $allowedFolders;
                     $u['quota_mb'] = $quotaMb;
                     $u['can_write'] = $canWriteFlag;
                     $u['webdav_enabled'] = $webdavFlag;
@@ -854,8 +1038,6 @@ switch ($action) {
                     }
                     $u['updated_at'] = gmdate('c');
                     $updated = true;
-                    // Ensure allocated custom folder exists under storage/
-                    ngwVaultGetUserRoot($u);
                     break;
                 }
             }
@@ -868,11 +1050,11 @@ switch ($action) {
                 ngwVaultJson(array('ok' => false, 'error' => 'Password must be at least 6 characters.'), 400);
             }
             $newUser = array(
-                'id' => 'vu_' . ngwVaultGenerateToken(8),
+                'id' => 'su_' . ngwVaultGenerateToken(8),
                 'username' => $username,
                 'password_hash' => password_hash($password, PASSWORD_DEFAULT),
-                'folder' => $folder,
-                'role' => 'user',
+                'role' => $role,
+                'allowed_folders' => $allowedFolders,
                 'quota_mb' => $quotaMb,
                 'can_write' => $canWriteFlag,
                 'webdav_enabled' => $webdavFlag,
@@ -881,24 +1063,22 @@ switch ($action) {
                 'updated_at' => gmdate('c'),
             );
             $cfg['users'][] = $newUser;
-            ngwVaultGetUserRoot($newUser);
         }
 
-        if (!ngwVaultSaveConfig($cfg)) {
+        if (!ngwStorageSaveConfig($cfg)) {
             ngwVaultJson(array('ok' => false, 'error' => 'Failed to save user.'), 500);
         }
         ngwVaultJson(array(
             'ok' => true,
             'message' => $updated ? 'User updated.' : 'User created.',
-            'folder' => $folder,
-            'folder_display' => ngwVaultDisplayUserFolder($folder),
+            'role' => $role,
+            'allowed_folders' => $allowedFolders,
         ));
     }
 
     case 'user_delete': {
         $id = trim((string)($_POST['id'] ?? ''));
-        $deleteFiles = !empty($_POST['delete_files']) && $_POST['delete_files'] !== '0';
-        $cfg = ngwVaultLoadConfig();
+        $cfg = ngwStorageLoadConfig();
         $found = null;
         $newUsers = array();
         foreach ($cfg['users'] as $u) {
@@ -911,20 +1091,19 @@ switch ($action) {
         if ($found === null) {
             ngwVaultJson(array('ok' => false, 'error' => 'User not found.'), 404);
         }
-        $cfg['users'] = $newUsers;
-        if (!ngwVaultSaveConfig($cfg)) {
-            ngwVaultJson(array('ok' => false, 'error' => 'Failed to delete user.'), 500);
+        if ($scope === 'portal' && $storageUser !== null && ($storageUser['id'] ?? '') === $id) {
+            ngwVaultJson(array('ok' => false, 'error' => 'You cannot delete the currently signed-in account.'), 400);
         }
-        $storagePrefix = ngwVaultStorageRootFolder() . '/';
-        if ($deleteFiles && !empty($found['folder']) && strpos((string)$found['folder'], $storagePrefix) === 0) {
-            ngwVaultDeleteRecursive(ngwVaultBaseDir(), $found['folder']);
+        $cfg['users'] = $newUsers;
+        if (!ngwStorageSaveConfig($cfg)) {
+            ngwVaultJson(array('ok' => false, 'error' => 'Failed to delete user.'), 500);
         }
         ngwVaultJson(array('ok' => true, 'message' => 'User deleted.'));
     }
 
     case 'user_toggle': {
         $id = trim((string)($_POST['id'] ?? ''));
-        $cfg = ngwVaultLoadConfig();
+        $cfg = ngwStorageLoadConfig();
         $toggled = false;
         $newActive = false;
         foreach ($cfg['users'] as &$u) {
@@ -940,7 +1119,7 @@ switch ($action) {
         if (!$toggled) {
             ngwVaultJson(array('ok' => false, 'error' => 'User not found.'), 404);
         }
-        ngwVaultSaveConfig($cfg);
+        ngwStorageSaveConfig($cfg);
         ngwVaultJson(array('ok' => true, 'active' => $newActive));
     }
 

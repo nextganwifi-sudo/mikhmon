@@ -1,16 +1,14 @@
 {
-  "release_id": "2026-11-30-server-config-backup-storage-audit",
-  "updated_at": "2026-11-30 22:00",
+  "release_id": "2026-12-02-standalone-storage-roles-webdav",
+  "updated_at": "2026-12-02 11:00",
   "bn": [
-    "সার্ভার মেনু ৩টি অংশে সাজানো হয়েছে: কনফিগ (Hotspot, PPPoE ও Both অটো কনফিগারেশন — ROS v6/v7 স্ক্রিপ্ট ও সরাসরি অ্যাপ্লাই), ব্যাকআপ (শুধুমাত্র মাইক্রোটিক ব্যাকআপ ও অটো-ব্যাকআপ) এবং স্টোরেজ (PC ফোল্ডার ভিউ ও আইসোলেটেড ইউজার পোর্টাল)।",
-    "সার্ভার কনফিগ-এ ৩০ মিনিটের ক্যাশ ও সেইম-হোস্ট/আইডেন্টিটি ডিডুপ্লিকেশন যোগ হয়েছে যাতে অযথা CPU বা রাউটার স্ক্যান না হয়; PPPoE মোডে WAN DHCP ও NAT সহ নাম-কনফ্লিক্ট সুরক্ষা যুক্ত হয়েছে।",
-    "অটো ব্যাকআপে 'Enable Auto Backup' ভেরিফিকেশন ও সফল/সতর্কতা পপআপ, স্পষ্ট অটো-ডিলিট (Retention Days) ও HTTPS Push / FTP Upload গাইড যুক্ত হয়েছে।",
-    "হটস্পট ইউজার লিস্টে ব্যাচ সিলেক্ট বাটন 'Voucher' নামে আপডেট, প্রোফাইল ফিল্টার সংরক্ষণ, নিরাপদ ডিলিট নোটিফিকেশন এবং PWA ইনস্টল ও অফলাইন স্থায়িত্ব উন্নত করা হয়েছে।"
+    "স্টোরেজ সেকশনকে সম্পূর্ণ স্বতন্ত্র নেটওয়ার্ক স্টোরেজ সার্ভার ও পিসি ড্রাইভ হিসেবে তৈরি করা হয়েছে — এটি সফটওয়্যার, রাউটার, মাইক্রোটিক ব্যাকআপ বা সেফ আপডেটের সাথে কোনোভাবেই মিশবে না।",
+    "স্টোরেজে ২টি ইউজার রুল যুক্ত হয়েছে: সুপার অ্যাডমিন (সব ফোল্ডার দেখতে ও নিয়ন্ত্রণ করতে পারবে) এবং অ্যাডমিন (শুধুমাত্র নির্ধারিত ও নিজের তৈরি ফোল্ডার দেখতে পাবে — সুপার অ্যাডমিনের ফোল্ডার অ্যাডমিনের কাছে সম্পূর্ণ লুকানো থাকবে)।",
+    "পিসি ড্রাইভ (WebDAV) ওয়ার্নিং দূর করতে PROPPATCH, ডিরেক্টরি COPY, রেঞ্জ ডাউনলোড, Nginx অথেনটিকেশন পাস-থ্রু ও ১-ক্লিক Windows Drive Fixer (.bat) যুক্ত করা হয়েছে।"
   ],
   "en": [
-    "Reorganized Server menu into 3 focused modules: Config (Hotspot, PPPoE & Both ROS v6/v7 provisioning), Backup (MikroTik Backups & Auto-Backup), and Storage (PC-style Explorer, WebDAV Mount & isolated Storage Users).",
-    "Added 30-minute persistent probe caching with host/identity deduplication to prevent wasted CPU during router scans, plus full PPPoE WAN DHCP/NAT generation and collision-safe RouterOS provisioning.",
-    "Upgraded Enable Auto Backup with real RouterOS verification & Success/Warning popups, clear Auto-Delete Retention Days wording, and HTTPS Push vs FTP Upload guidance.",
-    "Updated Hotspot User List Batch button to Voucher, preserved profile filtering & compact delete feedback, and improved PWA installability and offline resilience."
+    "Rebuilt Storage as a completely standalone network memory & PC Drive server — isolated from Mikhmon runtime, routers, MikroTik backups, and Safe Updates.",
+    "Added strict Super Admin vs Admin folder access control: Super Admin accesses all folders (including Admin-created folders), while Admin only sees assigned and self-created folders (Super Admin folders stay hidden).",
+    "Eliminated PC Drive (WebDAV) Explorer/Finder transfer warnings with full PROPPATCH, recursive directory COPY, Range GET, Nginx Authorization pass-through, and a 1-click Windows Drive Fixer (.bat)."
   ]
 }

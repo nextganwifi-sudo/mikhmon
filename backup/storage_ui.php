@@ -1,13 +1,11 @@
 <?php
 /**
- * NextGan Server -> Storage UI (/backup/storage_ui.php)
- * Rendered inside admin.php?id=server-storage (Super Admin or explicitly permitted Admin).
- * Features:
- *  - Ultra-compact single-line Disk Storage bar (Total • Used • Free)
- *  - Windows "This PC" style custom Folder Explorer (strictly under storage/, isolated from MikroTik Backups)
- *  - Users management tab (clean "+ Add User" modal allocating ONLY custom folders inside storage/)
- *  - PC Folder Mount (WebDAV + Web Portal) with automatic live VPS URL detection
- * Zero background polling — pure on-demand AJAX to ./backup/api.php?scope=admin.
+ * NextGan Standalone Storage Server UI (/backup/storage_ui.php)
+ * Rendered inside admin.php?id=server-storage (or linked as Server -> Storage).
+ * Completely independent from Mikhmon routers & MikroTik Backups:
+ *  - Operates strictly on backups/storage_vault/storage/ as pure network memory.
+ *  - Enforces Super Admin vs Admin folder visibility rules across Web & PC Drive (WebDAV).
+ *  - Zero background polling.
  */
 
 if (!isset($_SESSION["mikhmon"]) || !function_exists('hasServerModuleAccess') || !hasServerModuleAccess()) {
@@ -21,14 +19,16 @@ $vaultCsrf = ngwCsrfToken('ngw_backup_csrf');
 $isBn = (isset($langid) && $langid === 'bn');
 $baseUrlInit = ngwVaultBaseUrl();
 $diskInit = ngwVaultDiskStats();
-$storageRootInit = ngwVaultStorageRootFolder();
 $usedPctInit = min(100, max(0, (float)$diskInit['used_pct']));
 $barColorInit = ($usedPctInit >= 85 ? '#ef4444' : ($usedPctInit >= 65 ? '#f59e0b' : '#3b82f6'));
+$isSuperAdminUi = function_exists('isMikhmonSuperAdmin') ? isMikhmonSuperAdmin() : true;
 ?>
 <style>
 .ngw-st-wrap{padding:8px 10px 24px;max-width:1360px;margin:0 auto;}
 .ngw-st-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.22);background:rgba(15,23,42,.18);margin-bottom:10px;}
 .ngw-st-title{display:flex;align-items:center;gap:8px;font-size:15.5px;font-weight:700;}
+.ngw-st-badge-iso{font-size:11px;font-weight:600;padding:2px 8px;border-radius:6px;background:rgba(16,185,129,.14);color:#34d399;border:1px solid rgba(16,185,129,.3);}
+body[data-ngw-theme="light"] .ngw-st-badge-iso{color:#047857;}
 .ngw-st-disk-mini{display:inline-flex;flex-wrap:wrap;align-items:center;gap:7px;padding:4px 10px;border-radius:8px;border:1px solid rgba(148,163,184,.24);background:rgba(148,163,184,.08);font-size:11.5px;line-height:1.25;}
 .ngw-st-disk-mini .dk-sep{opacity:.4;}
 .ngw-st-disk-mini .dk-lbl{opacity:.72;font-weight:500;}
@@ -59,8 +59,7 @@ $barColorInit = ($usedPctInit >= 85 ? '#ef4444' : ($usedPctInit >= 65 ? '#f59e0b
 .ngw-st-crumb a:hover{background:rgba(59,130,246,.18);}
 .ngw-st-dropzone{border:1.5px dashed rgba(148,163,184,.36);border-radius:8px;padding:8px 12px;text-align:center;font-size:12px;margin-bottom:10px;cursor:pointer;transition:all .15s ease;opacity:.86;}
 .ngw-st-dropzone.dragover{border-color:#3b82f6;background:rgba(59,130,246,.14);opacity:1;}
-/* This PC Desktop Grid View */
-.ngw-pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;}
+.ngw-pc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:10px;}
 .ngw-pc-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px 10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,.22);background:rgba(148,163,184,.05);cursor:pointer;transition:transform .12s ease,border-color .15s ease,background .15s ease;user-select:none;}
 .ngw-pc-tile:hover{border-color:rgba(59,130,246,.55);background:rgba(59,130,246,.10);transform:translateY(-1px);}
 .ngw-pc-icon{font-size:34px;line-height:1;margin-bottom:8px;}
@@ -68,6 +67,7 @@ $barColorInit = ($usedPctInit >= 85 ? '#ef4444' : ($usedPctInit >= 65 ? '#f59e0b
 .ngw-pc-icon.file{color:#60a5fa;}
 .ngw-pc-name{font-size:12.5px;font-weight:600;word-break:break-word;max-width:100%;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .ngw-pc-meta{font-size:11px;opacity:.68;margin-top:3px;}
+.ngw-pc-owner{font-size:10px;margin-top:4px;padding:1px 6px;border-radius:4px;border:1px solid rgba(148,163,184,.25);opacity:.82;}
 .ngw-pc-actions{display:flex;gap:4px;margin-top:8px;opacity:.88;}
 .ngw-pc-tile:hover .ngw-pc-actions{opacity:1;}
 .ngw-pc-actbtn{border:1px solid rgba(148,163,184,.28);background:rgba(15,23,42,.25);color:inherit;border-radius:5px;padding:3px 6px;font-size:11px;cursor:pointer;text-decoration:none !important;display:inline-flex;align-items:center;}
@@ -91,14 +91,22 @@ $barColorInit = ($usedPctInit >= 85 ? '#ef4444' : ($usedPctInit >= 65 ? '#f59e0b
 .ngw-st-note{font-size:12px;padding:8px 10px;border-radius:7px;border-left:3px solid #3b82f6;background:rgba(59,130,246,.09);margin-bottom:10px;line-height:1.45;}
 .ngw-st-checkrow{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0 6px;font-size:12.5px;}
 .ngw-st-checkrow label{display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;font-weight:500;}
-.ngw-st-folder-badge{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:6px;border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.12);color:#fbbf24;font-size:12px;font-weight:600;cursor:pointer;}
+.ngw-st-folder-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;margin:2px 3px 2px 0;border-radius:6px;border:1px solid rgba(245,158,11,.35);background:rgba(245,158,11,.12);color:#fbbf24;font-size:11.5px;font-weight:600;cursor:pointer;}
 body[data-ngw-theme="light"] .ngw-st-folder-badge{color:#b45309;background:rgba(245,158,11,.14);}
+.ngw-st-role-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:700;}
+.ngw-st-role-super{background:rgba(168,85,247,.18);color:#c084fc;border:1px solid rgba(168,85,247,.38);}
+.ngw-st-role-admin{background:rgba(59,130,246,.16);color:#60a5fa;border:1px solid rgba(59,130,246,.36);}
+body[data-ngw-theme="light"] .ngw-st-role-super{color:#7e22ce;}
+body[data-ngw-theme="light"] .ngw-st-role-admin{color:#1d4ed8;}
+.ngw-st-fchecklist{max-height:165px;overflow-y:auto;border:1px solid rgba(148,163,184,.26);border-radius:8px;padding:8px;background:rgba(15,23,42,.16);display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;}
+.ngw-st-fcheckitem{display:flex;align-items:center;gap:6px;font-size:12px;padding:4px 6px;border-radius:6px;border:1px solid rgba(148,163,184,.16);cursor:pointer;margin:0;}
+.ngw-st-fcheckitem:hover{background:rgba(59,130,246,.12);}
 .ngw-st-toast{position:fixed;right:16px;bottom:16px;z-index:9999;padding:9px 14px;border-radius:8px;font-size:13px;font-weight:600;color:#fff;background:#1e293b;box-shadow:0 10px 28px rgba(0,0,0,.35);display:none;max-width:360px;}
 .ngw-st-toast.ok{background:#059669;}
 .ngw-st-toast.err{background:#dc2626;}
 .ngw-st-modal-bg{position:fixed;inset:0;background:rgba(2,6,23,.68);z-index:9998;display:none;align-items:center;justify-content:center;padding:14px;}
 .ngw-st-modal-bg.open{display:flex;}
-.ngw-st-modal{width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;border-radius:12px;border:1px solid rgba(148,163,184,.28);background:#0f172a;color:#f1f5f9;box-shadow:0 24px 60px rgba(0,0,0,.55);overflow:hidden;}
+.ngw-st-modal{width:100%;max-width:600px;max-height:90vh;display:flex;flex-direction:column;border-radius:12px;border:1px solid rgba(148,163,184,.28);background:#0f172a;color:#f1f5f9;box-shadow:0 24px 60px rgba(0,0,0,.55);overflow:hidden;}
 body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
 .ngw-st-modal-hd{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-bottom:1px solid rgba(148,163,184,.2);font-weight:700;font-size:14px;}
 .ngw-st-modal-bd{padding:12px 14px;overflow:auto;flex:1;}
@@ -115,11 +123,12 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
 <div class="ngw-st-wrap" id="ngw-storage-app">
   <div class="ngw-st-head">
     <div class="ngw-st-title">
-      <i class="fa fa-folder-open" style="color:#f59e0b;"></i>
-      <span><?= $isBn ? 'সার্ভার স্টোরেজ' : 'Server Storage'; ?></span>
+      <i class="fa fa-hdd-o" style="color:#f59e0b;"></i>
+      <span><?= $isBn ? 'স্টোরেজ সার্ভার' : 'Storage Server'; ?></span>
+      <span class="ngw-st-badge-iso"><?= $isBn ? 'স্বতন্ত্র নেটওয়ার্ক মেমোরি' : 'Standalone Network Drive'; ?></span>
     </div>
     <div class="ngw-st-disk-mini" title="<?= $isBn ? 'সার্ভার ডিস্ক স্টোরেজ' : 'Server Disk Storage'; ?>">
-      <i class="fa fa-hdd-o" style="color:#60a5fa;"></i>
+      <i class="fa fa-database" style="color:#60a5fa;"></i>
       <span><span class="dk-lbl"><?= $isBn ? 'মোট' : 'Total'; ?>:</span> <span class="dk-val" id="ngw-st-disk-total"><?= htmlspecialchars($diskInit['total_human'], ENT_QUOTES, 'UTF-8'); ?></span></span>
       <span class="dk-sep">•</span>
       <span><span class="dk-lbl"><?= $isBn ? 'ব্যবহৃত' : 'Used'; ?>:</span> <span class="dk-val" id="ngw-st-disk-used"><?= htmlspecialchars($diskInit['used_human'], ENT_QUOTES, 'UTF-8'); ?></span></span>
@@ -132,16 +141,18 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
   </div>
 
   <div class="ngw-st-tabs" role="tablist">
-    <button type="button" class="ngw-st-tab active" data-tab="folders"><i class="fa fa-desktop"></i> <?= $isBn ? 'ফোল্ডার (This PC)' : 'Folders (This PC)'; ?></button>
+    <button type="button" class="ngw-st-tab active" data-tab="folders"><i class="fa fa-desktop"></i> <?= $isBn ? 'ড্রাইভ ফোল্ডার (This PC)' : 'Drive Folders (This PC)'; ?></button>
+    <?php if ($isSuperAdminUi): ?>
     <button type="button" class="ngw-st-tab" data-tab="users"><i class="fa fa-users"></i> <?= $isBn ? 'ইউজার' : 'Users'; ?></button>
-    <button type="button" class="ngw-st-tab" data-tab="mount"><i class="fa fa-plug"></i> <?= $isBn ? 'পিসি ফোল্ডার মাউন্ট' : 'PC Folder Mount'; ?></button>
+    <?php endif; ?>
+    <button type="button" class="ngw-st-tab" data-tab="mount"><i class="fa fa-plug"></i> <?= $isBn ? 'পিসি ড্রাইভ সেটআপ' : 'PC Drive Setup'; ?></button>
   </div>
 
-  <!-- TAB 1: THIS PC STYLE FOLDER EXPLORER (STRICTLY CONFINED TO storage/) -->
+  <!-- TAB 1: THIS PC STYLE FOLDER EXPLORER -->
   <div class="ngw-st-panel active" id="ngw-st-tab-folders">
     <div class="ngw-st-card">
       <div class="ngw-st-toolbar">
-        <div class="ngw-st-btnrow">
+        <div class="ngw-st-btnrow" id="ngw-st-write-tools">
           <button type="button" class="ngw-st-btn ngw-st-btn-primary" id="ngw-st-mkdir-btn"><i class="fa fa-folder"></i> <?= $isBn ? 'নতুন ফোল্ডার' : 'New Folder'; ?></button>
           <button type="button" class="ngw-st-btn ngw-st-btn-success" id="ngw-st-upload-btn"><i class="fa fa-upload"></i> <?= $isBn ? 'ফাইল আপলোড' : 'Upload Files'; ?></button>
           <input type="file" id="ngw-st-file-input" multiple style="display:none;" />
@@ -159,14 +170,12 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
 
       <div class="ngw-st-dropzone" id="ngw-st-dropzone">
         <i class="fa fa-cloud-upload"></i>
-        <?= $isBn ? 'যেকোনো ফাইল এখানে ড্র্যাগ-অ্যান্ড-ড্রপ করুন অথবা ক্লিক করে আপলোড করুন (সর্বোচ্চ 100 MB/ফাইল)' : 'Drag & drop files here or click to upload (max 100 MB per file)'; ?>
+        <?= $isBn ? 'ফাইল ড্র্যাগ-অ্যান্ড-ড্রপ করুন অথবা পিসির নেটওয়ার্ক ড্রাইভ (Z:) থেকে সরাসরি ফোল্ডার/ফাইল দিন — অটো সিঙ্ক থাকবে।' : 'Drag & drop files here or copy directly from your PC Network Drive (Z:) — always live in sync.'; ?>
         <div id="ngw-st-upload-status" style="margin-top:4px;font-weight:600;display:none;"></div>
       </div>
 
-      <!-- This PC Grid Container -->
       <div id="ngw-st-grid-view" class="ngw-pc-grid"></div>
 
-      <!-- Compact List View Container -->
       <div id="ngw-st-list-view" class="ngw-st-table-wrap" style="display:none;">
         <table class="ngw-st-table">
           <thead>
@@ -186,16 +195,17 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
     </div>
   </div>
 
-  <!-- TAB 2: USERS (ADD USER + CUSTOM FOLDER ALLOCATION ONLY — ZERO MIKROTIK BACKUP ACCESS) -->
+  <?php if ($isSuperAdminUi): ?>
+  <!-- TAB 2: USERS (SUPER ADMIN & ADMIN ROLES WITH PER-FOLDER ACCESS) -->
   <div class="ngw-st-panel" id="ngw-st-tab-users">
     <div class="ngw-st-card">
       <div class="ngw-st-toolbar">
         <div>
           <h4 style="margin:0;font-size:14.5px;"><i class="fa fa-users" style="color:#3b82f6;"></i> <?= $isBn ? 'ইউজার' : 'Users'; ?></h4>
-          <div style="font-size:11.5px;opacity:.75;margin-top:2px;">
+          <div style="font-size:11.5px;opacity:.78;margin-top:3px;">
             <?= $isBn
-              ? 'প্রতিটি ইউজার শুধুমাত্র তার জন্য নির্ধারিত কাস্টম ফোল্ডারেই ঢুকতে পারবে (মাইক্রোটিক ব্যাকআপে কোনো অ্যাক্সেস নেই)।'
-              : 'Each user can access ONLY their allocated custom folder inside Storage (zero access to MikroTik Backups).'; ?>
+              ? '<b>সুপার অ্যাডমিন</b> সব ফোল্ডার দেখতে পাবে (সুপার অ্যাডমিন ও অ্যাডমিনের তৈরি ফোল্ডারসহ)। <b>অ্যাডমিন</b> শুধুমাত্র তার নির্ধারিত ফোল্ডার ও নিজের তৈরি ফোল্ডার দেখতে পাবে — সুপার অ্যাডমিনের ফোল্ডার দেখতে পারবে না।'
+              : '<b>Super Admin</b> accesses ALL folders (including Admin-created folders). <b>Admin</b> accesses ONLY assigned folders & folders they create — Super Admin folders stay hidden.'; ?>
           </div>
         </div>
         <div class="ngw-st-btnrow">
@@ -209,38 +219,40 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
           <thead>
             <tr>
               <th><?= $isBn ? 'ইউজারনেম' : 'Username'; ?></th>
-              <th><?= $isBn ? 'নির্ধারিত ফোল্ডার' : 'Allocated Folder'; ?></th>
+              <th><?= $isBn ? 'ইউজার রুল' : 'Role'; ?></th>
+              <th><?= $isBn ? 'ফোল্ডার অ্যাক্সেস' : 'Folder Access'; ?></th>
               <th><?= $isBn ? 'ব্যবহার / কোটা' : 'Usage / Quota'; ?></th>
               <th class="ngw-st-hide-sm"><?= $isBn ? 'অনুমতি' : 'Permissions'; ?></th>
               <th style="text-align:right;"><?= $isBn ? 'অ্যাকশন' : 'Actions'; ?></th>
             </tr>
           </thead>
           <tbody id="ngw-st-usr-tbody">
-            <tr><td colspan="5" style="text-align:center;padding:18px;opacity:.7;"><?= $isBn ? 'কোনো ইউজার নেই।' : 'No users yet.'; ?></td></tr>
+            <tr><td colspan="6" style="text-align:center;padding:18px;opacity:.7;"><?= $isBn ? 'কোনো ইউজার নেই।' : 'No users yet.'; ?></td></tr>
           </tbody>
         </table>
       </div>
     </div>
   </div>
+  <?php endif; ?>
 
-  <!-- TAB 3: PC FOLDER MOUNT (AUTO-DETECTED LIVE VPS URL) -->
+  <!-- TAB 3: PC DRIVE SETUP (ZERO-WARNING WINDOWS / RAIDRIVE / MACOS MOUNTING) -->
   <div class="ngw-st-panel" id="ngw-st-tab-mount">
     <div class="ngw-st-note">
       <i class="fa fa-globe"></i>
       <?= $isBn
-        ? 'আপনার সার্ভারের ডোমেইন / IP স্বয়ংক্রিয়ভাবে ডিটেক্ট হয়েছে (<b id="ngw-st-live-origin-lbl">' . htmlspecialchars($baseUrlInit, ENT_QUOTES, 'UTF-8') . '</b>)। যেকোনো পিসি বা ব্রাউজার থেকে এই লিংকে লগইন করলে ইউজার সরাসরি তার নির্ধারিত কাস্টম ফোল্ডারটি This PC-এর মতো দেখতে পারবে।'
-        : 'Your VPS domain / IP is auto-detected (<b id="ngw-st-live-origin-lbl">' . htmlspecialchars($baseUrlInit, ENT_QUOTES, 'UTF-8') . '</b>). Signing in from any PC or browser opens only that user\'s allocated custom folder.'; ?>
+        ? 'আপনার স্টোরেজ সার্ভার লিংক স্বয়ংক্রিয়ভাবে ডিটেক্ট হয়েছে (<b id="ngw-st-live-origin-lbl">' . htmlspecialchars($baseUrlInit, ENT_QUOTES, 'UTF-8') . '</b>)। দুবাই, সৌদি, কাতার বা যেকোনো দেশের পিসিতে ড্রাইভ হিসেবে অ্যাড করে দিলে ইউজার সফটওয়্যারে না ঢুকেই সরাসরি ড্রাইভ থেকে ফাইল/ফোল্ডার আদান-প্রদান করতে পারবে।'
+        : 'Storage Server URL is auto-detected (<b id="ngw-st-live-origin-lbl">' . htmlspecialchars($baseUrlInit, ENT_QUOTES, 'UTF-8') . '</b>). Mount it on any remote PC (Saudi, Dubai, Qatar, etc.) so staff access their permitted folders directly from "This PC" without signing into Mikhmon.'; ?>
     </div>
 
     <div class="ngw-st-grid2">
       <div class="ngw-st-card">
         <div class="ngw-st-step-hd">
           <span class="ngw-st-step-num">1</span>
-          <span><?= $isBn ? 'অটো-ডিটেক্টেড সার্ভার লিংক' : 'Auto-Detected Server Links'; ?></span>
+          <span><?= $isBn ? 'সার্ভার ড্রাইভ লিংক ও পোর্টাল' : 'Server Drive URL & Standalone Portal'; ?></span>
         </div>
 
         <div class="ngw-st-field">
-          <label><?= $isBn ? 'পিসি ফোল্ডার লিংক (WebDAV URL)' : 'PC Folder Mount URL (WebDAV)'; ?></label>
+          <label><?= $isBn ? 'পিসি ড্রাইভ লিংক (WebDAV URL)' : 'PC Drive Link (WebDAV URL)'; ?></label>
           <div class="ngw-st-copyrow">
             <input type="text" class="ngw-st-input" id="ngw-st-wd-url" readonly value="<?= htmlspecialchars($baseUrlInit . '/backup/webdav.php', ENT_QUOTES, 'UTF-8'); ?>" />
             <button type="button" class="ngw-st-btn ngw-st-btn-sm" data-copy-target="ngw-st-wd-url" title="Copy"><i class="fa fa-copy"></i></button>
@@ -248,7 +260,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
         </div>
 
         <div class="ngw-st-field">
-          <label><?= $isBn ? 'ওয়েব স্টোরেজ পোর্টাল (যেকোনো ব্রাউজার)' : 'Web Storage Portal (Any Browser)'; ?></label>
+          <label><?= $isBn ? 'ওয়েব স্টোরেজ পোর্টাল (সরাসরি ব্রাউজার থেকে)' : 'Standalone Web Portal (Any Browser)'; ?></label>
           <div class="ngw-st-copyrow">
             <input type="text" class="ngw-st-input" id="ngw-st-portal-url" readonly value="<?= htmlspecialchars($baseUrlInit . '/backup/portal.php', ENT_QUOTES, 'UTF-8'); ?>" />
             <button type="button" class="ngw-st-btn ngw-st-btn-sm" data-copy-target="ngw-st-portal-url" title="Copy"><i class="fa fa-copy"></i></button>
@@ -256,47 +268,52 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
           </div>
         </div>
 
-        <div class="ngw-st-btnrow">
+        <div class="ngw-st-btnrow" style="margin-top:10px;">
+          <?php if ($isSuperAdminUi): ?>
           <button type="button" class="ngw-st-btn ngw-st-btn-primary ngw-st-btn-sm" id="ngw-st-goto-users">
             <i class="fa fa-user-plus"></i> <?= $isBn ? 'ইউজার তৈরি / দেখুন' : 'Manage Users'; ?>
           </button>
+          <?php endif; ?>
+          <button type="button" class="ngw-st-btn ngw-st-btn-success ngw-st-btn-sm" id="ngw-st-dl-winfix">
+            <i class="fa fa-windows"></i> <?= $isBn ? 'Windows ওয়ার্নিং ফিক্সার (.bat)' : 'Download Windows Fixer (.bat)'; ?>
+          </button>
+        </div>
+        <div style="font-size:11.5px;opacity:.75;margin-top:7px;line-height:1.45;">
+          <?= $isBn
+            ? 'Windows বিল্ট-ইন Map Network Drive ব্যবহার করলে বড় ফাইল (৫০MB+) বা HTTP সার্ভারে ওয়ার্নিং আসতে পারে — উপরের <b>Windows Fixer (.bat)</b> একবার Run as Administrator দিলে বা <b>RaiDrive</b> ব্যবহার করলে কোনো ওয়ার্নিং ছাড়াই সরাসরি ড্রাইভ কাজ করবে।'
+            : 'Windows built-in Map Drive blocks HTTP auth & files &gt;50MB by default. Run the <b>Windows Fixer (.bat)</b> once as Administrator (or use <b>RaiDrive</b>) for zero-warning native drive sync.'; ?>
         </div>
       </div>
 
       <div class="ngw-st-card">
         <div class="ngw-st-step-hd">
           <span class="ngw-st-step-num">2</span>
-          <span><?= $isBn ? 'পিসিতে লোকাল ড্রাইভ (This PC) হিসেবে যুক্ত করুন' : 'Connect as a Local Drive (This PC)'; ?></span>
+          <span><?= $isBn ? 'পিসিতে ড্রাইভ (Z:) অ্যাড করার নিয়ম' : 'Mount as PC Hard Drive (Z:)'; ?></span>
         </div>
 
         <div style="font-size:12.5px;line-height:1.55;">
-          <p style="margin:0 0 8px;"><b>Windows 10 / 11 (This PC → Map Network Drive):</b><br/>
+          <p style="margin:0 0 8px;"><b>1. RaiDrive (<?= $isBn ? 'সবচেয়ে সহজ ও ওয়ার্নিং-মুক্ত' : 'Recommended — Zero Warnings'; ?>):</b><br/>
           <?= $isBn
-            ? 'This PC খুলুন → <b>Map network drive</b> → ড্রাইভ (যেমন <b>Z:</b>) → Folder ঘরে উপরের <b>WebDAV URL</b> পেস্ট করুন → <b>Connect using different credentials</b> টিক দিয়ে ইউজারের Username ও Password দিন।'
-            : 'Open This PC → <b>Map network drive</b> → pick drive letter (e.g. <b>Z:</b>) → paste the <b>WebDAV URL</b> → check <b>Connect using different credentials</b> → enter User username & password.'; ?></p>
+            ? 'RaiDrive ইনস্টল করে <b>Add → NAS → WebDAV</b> → Host: <code id="ngw-st-rd-host">yourdomain.com</code>, Path: <code>/backup/webdav.php</code>, Username ও Password দিন। This PC-তে সরাসরি মেমোরি/ড্রাইভ হিসেবে চলে আসবে।'
+            : 'In RaiDrive click <b>Add → NAS → WebDAV</b> → Host: <code id="ngw-st-rd-host">yourdomain.com</code>, Path: <code>/backup/webdav.php</code>, and User credentials. Appears directly inside This PC as a fast local drive.'; ?></p>
 
-          <p style="margin:0 0 4px;"><b><?= $isBn ? 'Windows ১-ক্লিক কমান্ড (CMD):' : 'Windows Quick Command (CMD):'; ?></b></p>
+          <p style="margin:0 0 4px;"><b>2. Windows 10 / 11 (This PC → Map Network Drive / CMD):</b></p>
           <div class="ngw-st-copyrow" style="margin-bottom:8px;">
             <input type="text" class="ngw-st-input" id="ngw-st-wd-cmd" readonly value='net use Z: "<?= htmlspecialchars($baseUrlInit . '/backup/webdav.php', ENT_QUOTES, 'UTF-8'); ?>" /user:USERNAME PASSWORD /persistent:yes' />
             <button type="button" class="ngw-st-btn ngw-st-btn-sm" data-copy-target="ngw-st-wd-cmd" title="Copy"><i class="fa fa-copy"></i></button>
           </div>
 
-          <p style="margin:0 0 8px;"><b>macOS Finder:</b><br/>
+          <p style="margin:0;"><b>3. macOS Finder:</b><br/>
           <?= $isBn
-            ? 'Finder-এ <code>Cmd + K</code> চাপুন → WebDAV URL পেস্ট করুন → Connect → Username ও Password দিন।'
-            : 'Press <code>Cmd + K</code> in Finder → paste the WebDAV URL → Connect → enter credentials.'; ?></p>
-
-          <p style="margin:0;"><b>RaiDrive:</b><br/>
-          <?= $isBn
-            ? 'RaiDrive-এ <b>Add → NAS → WebDAV</b> → আপনার ডোমেইন, Path: <code>/backup/webdav.php</code> এবং Username/Password দিলেই This PC-তে ড্রাইভ হিসেবে চলে আসবে।'
-            : 'In RaiDrive click <b>Add → NAS → WebDAV</b> → enter domain, path <code>/backup/webdav.php</code>, and User credentials to mount as a local drive.'; ?></p>
+            ? 'Finder-এ <code>Cmd + K</code> চাপুন → উপরের WebDAV URL পেস্ট করুন → Connect → Username ও Password দিন।'
+            : 'Press <code>Cmd + K</code> in Finder → paste WebDAV URL → Connect → enter credentials.'; ?></p>
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Embedded Modal (Add/Edit User, New Folder, Rename, Preview, Confirm) -->
+<!-- Embedded Modal -->
 <div class="ngw-st-modal-bg" id="ngw-st-modal-bg">
   <div class="ngw-st-modal">
     <div class="ngw-st-modal-hd">
@@ -314,12 +331,11 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
 (function(){
   var CSRF = <?= json_encode($vaultCsrf); ?>;
   var IS_BN = <?= $isBn ? 'true' : 'false'; ?>;
-  var STORAGE_ROOT = <?= json_encode($storageRootInit); ?>;
+  var IS_SUPER = <?= $isSuperAdminUi ? 'true' : 'false'; ?>;
   var API_URL = './backup/api.php';
-  var currentPath = STORAGE_ROOT;
-  var viewMode = 'grid'; // Default: Windows "This PC" style folder grid
+  var currentPath = '';
+  var viewMode = 'grid';
   var lastItems = [];
-  var usersLoaded = false;
   var cachedUsers = [];
   var cachedFolders = [];
 
@@ -337,14 +353,17 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
     var dav = baseUrl + '/backup/webdav.php';
     var portal = baseUrl + '/backup/portal.php';
     var cmd = 'net use Z: "' + dav + '" /user:USERNAME PASSWORD /persistent:yes';
+    var hostOnly = baseUrl.replace(/^https?:\/\//i, '').split('/')[0];
     var elLbl = document.getElementById('ngw-st-live-origin-lbl');
     var elDav = document.getElementById('ngw-st-wd-url');
     var elPor = document.getElementById('ngw-st-portal-url');
     var elCmd = document.getElementById('ngw-st-wd-cmd');
+    var elRd = document.getElementById('ngw-st-rd-host');
     if (elLbl) elLbl.textContent = baseUrl;
     if (elDav) elDav.value = dav;
     if (elPor) elPor.value = portal;
     if (elCmd) elCmd.value = cmd;
+    if (elRd) elRd.textContent = hostOnly;
   }
 
   function escHtml(s) {
@@ -410,6 +429,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
   function apiGet(action, params) {
     var qs = new URLSearchParams(params || {});
     qs.set('scope', 'admin');
+    qs.set('vault_mode', 'storage');
     qs.set('action', action);
     return fetch(API_URL + '?' + qs.toString(), { credentials: 'same-origin' })
       .then(function(r){ return r.json(); });
@@ -428,6 +448,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
       });
     }
     fd.append('scope', 'admin');
+    fd.append('vault_mode', 'storage');
     fd.append('action', action);
     fd.append('csrf_token', CSRF);
     return fetch(API_URL, { method: 'POST', body: fd, credentials: 'same-origin' })
@@ -450,14 +471,13 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
     }
   }
 
-  // Tabs switching
   var tabBtns = document.querySelectorAll('#ngw-storage-app .ngw-st-tab');
   function switchTab(t) {
     tabBtns.forEach(function(b){ b.classList.toggle('active', b.getAttribute('data-tab') === t); });
     document.querySelectorAll('#ngw-storage-app .ngw-st-panel').forEach(function(p){
       p.classList.toggle('active', p.id === 'ngw-st-tab-' + t);
     });
-    if (t === 'users') {
+    if (t === 'users' && IS_SUPER) {
       loadUsersAndFolders();
     }
   }
@@ -469,7 +489,6 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
     gotoUsersBtn.addEventListener('click', function(){ switchTab('users'); });
   }
 
-  // Copy buttons
   document.querySelectorAll('#ngw-storage-app button[data-copy-target]').forEach(function(b){
     b.addEventListener('click', function(){
       var target = document.getElementById(this.getAttribute('data-copy-target'));
@@ -477,7 +496,33 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
     });
   });
 
-  // View mode toggle (This PC Grid vs List)
+  // 1-Click Windows Drive Fixer (.bat) generated purely client-side
+  var dlWinFix = document.getElementById('ngw-st-dl-winfix');
+  if (dlWinFix) {
+    dlWinFix.addEventListener('click', function(){
+      var davUrl = (document.getElementById('ngw-st-wd-url') || {}).value || '';
+      var bat = '@echo off\r\n'
+        + 'echo NextGan Storage Drive - Windows WebDAV Fixer\r\n'
+        + 'echo Run this script as Administrator to allow HTTP & up to 4GB files in Windows Explorer.\r\n'
+        + 'reg add "HKLM\\SYSTEM\\CurrentControlSet\\Services\\WebClient\\Parameters" /v BasicAuthLevel /t REG_DWORD /d 2 /f\r\n'
+        + 'reg add "HKLM\\SYSTEM\\CurrentControlSet\\Services\\WebClient\\Parameters" /v FileSizeLimitInBytes /t REG_DWORD /d 4294967295 /f\r\n'
+        + 'net stop WebClient >nul 2>&1\r\n'
+        + 'net start WebClient\r\n'
+        + 'echo.\r\n'
+        + 'echo Done! Now you can map your PC Drive to:\r\n'
+        + 'echo   ' + davUrl + '\r\n'
+        + 'pause\r\n';
+      var blob = new Blob([bat], { type: 'application/octet-stream' });
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'NextGan-PC-Drive-Fix.bat';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast(IS_BN ? 'Windows ফিক্সার ডাউনলোড হয়েছে!' : 'Windows Drive Fixer downloaded!');
+    });
+  }
+
   var btnGrid = document.getElementById('ngw-st-view-grid');
   var btnList = document.getElementById('ngw-st-view-list');
   function setViewMode(mode) {
@@ -491,25 +536,20 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
   btnGrid.addEventListener('click', function(){ setViewMode('grid'); });
   btnList.addEventListener('click', function(){ setViewMode('list'); });
 
-  // Confine path strictly inside STORAGE_ROOT
-  function normalizeStoragePath(p) {
-    p = String(p || '').replace(/^\/+|\/+$/g, '');
-    if (!p || p === STORAGE_ROOT) return STORAGE_ROOT;
-    if (p.indexOf(STORAGE_ROOT + '/') === 0) return p;
-    return STORAGE_ROOT + '/' + p;
+  function cleanPath(p) {
+    return String(p || '').replace(/^\/+|\/+$/g, '');
   }
 
   function renderBreadcrumb(path) {
     var el = document.getElementById('ngw-st-crumb');
-    var norm = normalizeStoragePath(path);
-    var html = '<a href="javascript:void(0)" data-nav="' + escHtml(STORAGE_ROOT) + '"><i class="fa fa-desktop"></i> This PC</a>';
-    if (norm.length > STORAGE_ROOT.length + 1) {
-      var sub = norm.slice(STORAGE_ROOT.length + 1);
-      var parts = sub.split('/');
-      var acc = STORAGE_ROOT;
+    var norm = cleanPath(path);
+    var html = '<a href="javascript:void(0)" data-nav=""><i class="fa fa-desktop"></i> ' + (IS_BN ? 'স্টোরেজ (Z:)' : 'Storage (Z:)') + '</a>';
+    if (norm) {
+      var parts = norm.split('/');
+      var acc = '';
       parts.forEach(function(p){
         if (!p) return;
-        acc = acc + '/' + p;
+        acc = acc ? (acc + '/' + p) : p;
         html += ' <span style="opacity:.5;">/</span> <a href="javascript:void(0)" data-nav="' + escHtml(acc) + '">' + escHtml(p) + '</a>';
       });
     }
@@ -524,6 +564,10 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
     document.getElementById('ngw-st-del-sel-btn').style.display = checked > 0 ? 'inline-flex' : 'none';
   }
 
+  function dlHrefFor(path, isZip) {
+    return API_URL + '?scope=admin&vault_mode=storage&action=' + (isZip ? 'download_zip' : 'download') + '&path=' + encodeURIComponent(path);
+  }
+
   function renderItems(items) {
     var gridEl = document.getElementById('ngw-st-grid-view');
     var tbody = document.getElementById('ngw-st-tbody');
@@ -531,13 +575,13 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
     updateDelSelVisibility();
 
     if (!items || !items.length) {
-      var emptyMsg = IS_BN ? 'এই ফোল্ডারটি খালি। "নতুন ফোল্ডার" বা "ফাইল আপলোড" দিয়ে শুরু করুন।' : 'This folder is empty. Click "New Folder" or "Upload Files" to get started.';
+      var emptyMsg = IS_BN ? 'এই ফোল্ডারটি খালি। "নতুন ফোল্ডার" তৈরি করুন অথবা পিসি ড্রাইভ থেকে ফাইল দিন।' : 'This folder is empty. Click "New Folder" or copy files from your PC Drive.';
       gridEl.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:28px 12px;opacity:.72;font-size:13px;"><i class="fa fa-folder-open-o" style="font-size:26px;display:block;margin-bottom:6px;"></i>' + emptyMsg + '</div>';
       tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:22px;opacity:.72;">' + emptyMsg + '</td></tr>';
       return;
     }
 
-    // 1) Render This PC Grid View
+    var isRootView = (cleanPath(currentPath) === '');
     var gHtml = '';
     items.forEach(function(it){
       var isDir = it.type === 'dir';
@@ -546,9 +590,11 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
         ? '<i class="fa fa-folder ngw-pc-icon folder"></i>'
         : '<i class="fa fa-file-o ngw-pc-icon file"></i>';
       var metaText = isDir ? (IS_BN ? 'ফোল্ডার' : 'Folder') : it.size_human;
-      var dlHref = isDir
-        ? (API_URL + '?scope=admin&action=download_zip&path=' + encodeURIComponent(it.path))
-        : (API_URL + '?scope=admin&action=download&path=' + encodeURIComponent(it.path));
+      var ownerBadge = '';
+      if (isRootView && IS_SUPER && it.owner_role === 'admin' && it.owner_name) {
+        ownerBadge = '<div class="ngw-pc-owner">Admin: ' + escHtml(it.owner_name) + '</div>';
+      }
+      var dlHref = dlHrefFor(it.path, isDir);
       var dlTitle = isDir ? 'ZIP' : 'Download';
       var dlIcon = isDir ? 'fa-file-archive-o' : 'fa-download';
 
@@ -556,6 +602,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
         + iconHtml
         + '<div class="ngw-pc-name" title="' + escHtml(it.name) + '">' + escHtml(it.name) + '</div>'
         + '<div class="ngw-pc-meta">' + escHtml(metaText) + '</div>'
+        + ownerBadge
         + '<div class="ngw-pc-actions">'
         + '<a class="ngw-pc-actbtn" href="' + dlHref + '" title="' + dlTitle + '" data-stop="1"><i class="fa ' + dlIcon + '"></i></a>'
         + '<button type="button" class="ngw-pc-actbtn" data-act="rename" data-path="' + escHtml(it.path) + '" data-name="' + escHtml(it.name) + '" title="Rename"><i class="fa fa-pencil"></i></button>'
@@ -572,7 +619,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
         var p = this.getAttribute('data-path');
         if (tp === 'dir') loadDir(p);
         else if (tp === 'preview') previewFile(p);
-        else window.location.href = API_URL + '?scope=admin&action=download&path=' + encodeURIComponent(p);
+        else window.location.href = dlHrefFor(p, false);
       });
     });
     gridEl.querySelectorAll('button[data-act]').forEach(function(b){
@@ -586,7 +633,6 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
       });
     });
 
-    // 2) Render List View
     var rows = '';
     items.forEach(function(it){
       var isDir = it.type === 'dir';
@@ -595,17 +641,16 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
       if (!isDir && it.previewable) {
         acts += '<button type="button" class="ngw-st-btn ngw-st-btn-sm" data-act="preview" data-path="' + escHtml(it.path) + '" title="Preview"><i class="fa fa-eye"></i></button> ';
       }
-      if (isDir) {
-        acts += '<a class="ngw-st-btn ngw-st-btn-sm" href="' + API_URL + '?scope=admin&action=download_zip&path=' + encodeURIComponent(it.path) + '" title="Download ZIP"><i class="fa fa-file-archive-o"></i></a> ';
-      } else {
-        acts += '<a class="ngw-st-btn ngw-st-btn-sm" href="' + API_URL + '?scope=admin&action=download&path=' + encodeURIComponent(it.path) + '" title="Download"><i class="fa fa-download"></i></a> ';
-      }
+      acts += '<a class="ngw-st-btn ngw-st-btn-sm" href="' + dlHrefFor(it.path, isDir) + '" title="' + (isDir ? 'Download ZIP' : 'Download') + '"><i class="fa ' + (isDir ? 'fa-file-archive-o' : 'fa-download') + '"></i></a> ';
       acts += '<button type="button" class="ngw-st-btn ngw-st-btn-sm" data-act="rename" data-path="' + escHtml(it.path) + '" data-name="' + escHtml(it.name) + '" title="Rename"><i class="fa fa-pencil"></i></button> ';
       acts += '<button type="button" class="ngw-st-btn ngw-st-btn-sm ngw-st-btn-danger" data-act="delete" data-path="' + escHtml(it.path) + '" data-name="' + escHtml(it.name) + '" title="Delete"><i class="fa fa-trash"></i></button>';
 
+      var ownerTag = (isRootView && IS_SUPER && it.owner_role === 'admin' && it.owner_name)
+        ? ' <span class="ngw-pc-owner">Admin: ' + escHtml(it.owner_name) + '</span>' : '';
+
       rows += '<tr>'
         + '<td><input type="checkbox" class="ngw-st-row-chk" value="' + escHtml(it.path) + '" /></td>'
-        + '<td><span class="ngw-st-item-link" data-open-type="' + (isDir ? 'dir' : (it.previewable ? 'preview' : 'file')) + '" data-path="' + escHtml(it.path) + '">' + icon + ' ' + escHtml(it.name) + '</span></td>'
+        + '<td><span class="ngw-st-item-link" data-open-type="' + (isDir ? 'dir' : (it.previewable ? 'preview' : 'file')) + '" data-path="' + escHtml(it.path) + '">' + icon + ' ' + escHtml(it.name) + '</span>' + ownerTag + '</td>'
         + '<td>' + escHtml(it.size_human) + '</td>'
         + '<td class="ngw-st-hide-sm">' + escHtml(it.mtime_human) + '</td>'
         + '<td style="text-align:right;white-space:nowrap;">' + acts + '</td>'
@@ -622,7 +667,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
         var p = this.getAttribute('data-path');
         if (tp === 'dir') loadDir(p);
         else if (tp === 'preview') previewFile(p);
-        else window.location.href = API_URL + '?scope=admin&action=download&path=' + encodeURIComponent(p);
+        else window.location.href = dlHrefFor(p, false);
       });
     });
     tbody.querySelectorAll('button[data-act]').forEach(function(b){
@@ -638,7 +683,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
   }
 
   function loadDir(path) {
-    currentPath = normalizeStoragePath(path);
+    currentPath = cleanPath(path);
     renderBreadcrumb(currentPath);
     document.getElementById('ngw-st-grid-view').innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:20px;opacity:.7;">' + (IS_BN ? 'লোড হচ্ছে...' : 'Loading...') + '</div>';
     document.getElementById('ngw-st-tbody').innerHTML = '<tr><td colspan="5" style="text-align:center;padding:16px;opacity:.7;">' + (IS_BN ? 'লোড হচ্ছে...' : 'Loading...') + '</td></tr>';
@@ -667,7 +712,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
       openModal(res.name + ' (' + res.size_human + ')', '<pre class="ngw-st-code">' + escHtml(res.content) + '</pre>', [
         { label: IS_BN ? 'কপি' : 'Copy', onClick: function(){ copyText(res.content); } },
         { label: IS_BN ? 'ডাউনলোড' : 'Download', cls: 'ngw-st-btn-primary', onClick: function(){
-          window.location.href = API_URL + '?scope=admin&action=download&path=' + encodeURIComponent(path);
+          window.location.href = dlHrefFor(path, false);
         }},
         { label: IS_BN ? 'বন্ধ করুন' : 'Close', onClick: closeModal }
       ]);
@@ -762,8 +807,8 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
 
   document.getElementById('ngw-st-mkdir-btn').addEventListener('click', function(){
     openModal(
-      IS_BN ? 'নতুন কাস্টম ফোল্ডার তৈরি' : 'Create Custom Folder',
-      '<div class="ngw-st-field"><label>' + (IS_BN ? 'ফোল্ডারের নাম' : 'Folder Name') + '</label><input type="text" class="ngw-st-input" id="ngw-st-mkdir-in" placeholder="e.g. Client-Files or Staff-Docs" /></div>',
+      IS_BN ? 'নতুন ফোল্ডার তৈরি' : 'Create New Folder',
+      '<div class="ngw-st-field"><label>' + (IS_BN ? 'ফোল্ডারের নাম' : 'Folder Name') + '</label><input type="text" class="ngw-st-input" id="ngw-st-mkdir-in" placeholder="e.g. Saudi-Files or Dubai-Office" /></div>',
       [
         { label: IS_BN ? 'বাতিল' : 'Cancel', onClick: closeModal },
         { label: IS_BN ? 'তৈরি করুন' : 'Create', cls: 'ngw-st-btn-primary', onClick: function(){
@@ -785,7 +830,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
 
   document.getElementById('ngw-st-refresh-btn').addEventListener('click', function(){ loadDir(currentPath); });
   document.getElementById('ngw-st-zip-btn').addEventListener('click', function(){
-    window.location.href = API_URL + '?scope=admin&action=download_zip&path=' + encodeURIComponent(currentPath);
+    window.location.href = dlHrefFor(currentPath, true);
   });
   document.getElementById('ngw-st-check-all').addEventListener('change', function(){
     var c = this.checked;
@@ -798,7 +843,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
     if (arr.length) confirmDelete(arr, arr.length + ' items');
   });
 
-  // TAB 2: USERS (CUSTOM FOLDER ALLOCATION ONLY)
+  // TAB 2: USERS (SUPER ADMIN & ADMIN ROLES WITH MULTI-FOLDER ACCESS)
   function loadUsersAndFolders() {
     Promise.all([apiGet('users_list'), apiGet('storage_folders')]).then(function(results){
       var uRes = results[0];
@@ -810,7 +855,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
         if (liveOrigin) applyAutoUrls(liveOrigin);
       }
       if (!uRes || !uRes.ok) return;
-      usersLoaded = true;
+      if (uRes.folders) cachedFolders = uRes.folders;
       cachedUsers = uRes.users || [];
       renderUsersTable();
     });
@@ -818,22 +863,41 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
 
   function renderUsersTable() {
     var tb = document.getElementById('ngw-st-usr-tbody');
+    if (!tb) return;
     if (!cachedUsers.length) {
-      tb.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:22px;opacity:.72;">' + (IS_BN ? 'এখনো কোনো ইউজার তৈরি করা হয়নি। উপরে "অ্যাড ইউজার" বাটনে ক্লিক করুন।' : 'No users created yet. Click "Add User" above to create one.') + '</td></tr>';
+      tb.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:22px;opacity:.72;">' + (IS_BN ? 'এখনো কোনো ইউজার তৈরি করা হয়নি। উপরে "অ্যাড ইউজার" বাটনে ক্লিক করুন।' : 'No users created yet. Click "Add User" above to create one.') + '</td></tr>';
       return;
     }
     var html = '';
     cachedUsers.forEach(function(u){
       var stDot = u.active ? '<span style="color:#10b981;">●</span>' : '<span style="color:#ef4444;">●</span>';
-      var folderDisp = u.folder_display || u.username;
-      var folderFullPath = u.folder || (STORAGE_ROOT + '/' + folderDisp);
+      var isSup = (u.role === 'super_admin');
+      var roleBadge = isSup
+        ? '<span class="ngw-st-role-badge ngw-st-role-super"><i class="fa fa-shield"></i> ' + (IS_BN ? 'সুপার অ্যাডমিন' : 'Super Admin') + '</span>'
+        : '<span class="ngw-st-role-badge ngw-st-role-admin"><i class="fa fa-user"></i> ' + (IS_BN ? 'অ্যাডমিন' : 'Admin') + '</span>';
+
+      var folderCell = '';
+      if (isSup) {
+        folderCell = '<span class="ngw-st-folder-badge" data-jump-folder=""><i class="fa fa-globe"></i> ' + (IS_BN ? 'সব ফোল্ডার (All)' : 'All Folders') + '</span>';
+      } else {
+        var list = u.allowed_folders || [];
+        if (!list.length) {
+          folderCell = '<span style="opacity:.65;font-size:11.5px;">' + (IS_BN ? 'নিজস্ব নতুন ফোল্ডার' : 'Own Created Only') + '</span>';
+        } else {
+          list.forEach(function(fn){
+            folderCell += '<span class="ngw-st-folder-badge" data-jump-folder="' + escHtml(fn) + '"><i class="fa fa-folder"></i> ' + escHtml(fn) + '</span>';
+          });
+        }
+      }
+
       var quotaStr = u.quota_mb > 0 ? (u.used_human + ' / ' + u.quota_mb + ' MB') : (u.used_human + ' / ' + (IS_BN ? 'আনলিমিটেড' : 'Unlimited'));
       var perms = (u.can_write ? (IS_BN ? 'আপলোড/ডিলিট' : 'Read/Write') : (IS_BN ? 'শুধু দেখবে' : 'Read-Only'))
-        + (u.webdav_enabled ? ' · WebDAV' : '');
+        + (u.webdav_enabled ? ' · PC Drive' : '');
 
       html += '<tr>'
         + '<td>' + stDot + ' <b>' + escHtml(u.username) + '</b></td>'
-        + '<td><span class="ngw-st-folder-badge" data-jump-folder="' + escHtml(folderFullPath) + '" title="' + (IS_BN ? 'ফোল্ডার খুলুন' : 'Open folder') + '"><i class="fa fa-folder"></i> ' + escHtml(folderDisp) + '</span></td>'
+        + '<td>' + roleBadge + '</td>'
+        + '<td>' + folderCell + '</td>'
         + '<td style="white-space:nowrap;">' + escHtml(quotaStr) + '</td>'
         + '<td class="ngw-st-hide-sm" style="font-size:11.5px;opacity:.85;">' + escHtml(perms) + '</td>'
         + '<td style="text-align:right;white-space:nowrap;">'
@@ -867,11 +931,11 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
           var uname = this.getAttribute('data-uname');
           openModal(
             IS_BN ? 'ইউজার ডিলিট' : 'Delete User',
-            '<p style="margin:4px 0;">' + (IS_BN ? 'ইউজার <b>' + escHtml(uname) + '</b> ডিলিট করতে চান? (তার ফোল্ডারের ফাইল নিরাপদ থাকবে)' : 'Delete user <b>' + escHtml(uname) + '</b>? (Files inside their folder will be kept safe)') + '</p>',
+            '<p style="margin:4px 0;">' + (IS_BN ? 'ইউজার <b>' + escHtml(uname) + '</b> ডিলিট করতে চান? (ফোল্ডারের ফাইল নিরাপদ থাকবে)' : 'Delete user <b>' + escHtml(uname) + '</b>? (Folders & files stay safe)') + '</p>',
             [
               { label: IS_BN ? 'বাতিল' : 'Cancel', onClick: closeModal },
               { label: IS_BN ? 'ডিলিট' : 'Delete', cls: 'ngw-st-btn-danger', onClick: function(){
-                apiPost('user_delete', { id: uid, delete_files: 0 }).then(function(r){
+                apiPost('user_delete', { id: uid }).then(function(r){
                   closeModal();
                   if (r && r.ok) { showToast(IS_BN ? 'ইউজার ডিলিট হয়েছে।' : 'User deleted.'); loadUsersAndFolders(); }
                   else showToast(r && r.error ? r.error : 'Delete failed.', true);
@@ -886,35 +950,49 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
 
   function openUserModal(editUser) {
     var isEdit = !!editUser;
-    var curFolder = isEdit ? (editUser.folder_display || '') : '';
-    var hasExistingMatch = false;
-    var folderOpts = '<option value="__new__">' + (IS_BN ? '+ নতুন কাস্টম ফোল্ডার তৈরি করুন...' : '+ Create New Custom Folder...') + '</option>';
-    (cachedFolders || []).forEach(function(f){
-      var sel = (isEdit && curFolder && f.name.toLowerCase() === curFolder.toLowerCase()) ? ' selected' : '';
-      if (sel) hasExistingMatch = true;
-      folderOpts += '<option value="' + escHtml(f.name) + '"' + sel + '>' + escHtml(f.name) + ' (' + escHtml(f.size_human) + ')</option>';
-    });
+    var curRole = isEdit ? (editUser.role || 'admin') : 'admin';
+    var curAllowed = (isEdit && Array.isArray(editUser.allowed_folders)) ? editUser.allowed_folders.map(function(x){ return x.toLowerCase(); }) : [];
+
+    var checksHtml = '';
+    if (cachedFolders && cachedFolders.length) {
+      cachedFolders.forEach(function(f){
+        var isChk = curAllowed.indexOf((f.name || '').toLowerCase()) !== -1 ? ' checked' : '';
+        checksHtml += '<label class="ngw-st-fcheckitem"><input type="checkbox" class="ngw-mu-fchk" value="' + escHtml(f.name) + '"' + isChk + ' /> <i class="fa fa-folder" style="color:#f59e0b;"></i> <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' + escHtml(f.name) + '</span></label>';
+      });
+    } else {
+      checksHtml = '<div style="grid-column:1/-1;font-size:12px;opacity:.7;padding:6px;">' + (IS_BN ? 'এখনো কোনো ফোল্ডার নেই — নিচের বক্সে নতুন ফোল্ডারের নাম লিখুন।' : 'No existing folders yet — enter new folder name(s) below.') + '</div>';
+    }
 
     var bodyHtml = ''
       + '<div class="ngw-st-grid2">'
       + '  <div class="ngw-st-field"><label>' + (IS_BN ? 'ইউজারনেম' : 'Username') + '</label>'
-      + '    <input type="text" class="ngw-st-input" id="ngw-mu-name" value="' + escHtml(isEdit ? editUser.username : '') + '" placeholder="e.g. client1" autocomplete="off" /></div>'
+      + '    <input type="text" class="ngw-st-input" id="ngw-mu-name" value="' + escHtml(isEdit ? editUser.username : '') + '" placeholder="e.g. saudi_pc" autocomplete="off" /></div>'
       + '  <div class="ngw-st-field"><label>' + (IS_BN ? (isEdit ? 'পাসওয়ার্ড (ফাঁকা রাখলে বদলাবে না)' : 'পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)') : (isEdit ? 'Password (blank = keep)' : 'Password (min 6 chars)')) + '</label>'
       + '    <input type="password" class="ngw-st-input" id="ngw-mu-pass" placeholder="••••••" autocomplete="new-password" /></div>'
       + '</div>'
-      + '<div class="ngw-st-field"><label>' + (IS_BN ? 'কাস্টম ফোল্ডার নির্ধারণ (শুধুমাত্র এই ফোল্ডারেই অ্যাক্সেস পাবে)' : 'Allocate Custom Folder (User can ONLY access this folder)') + '</label>'
-      + '  <select class="ngw-st-select" id="ngw-mu-folder-sel">' + folderOpts + '</select>'
+      + '<div class="ngw-st-field"><label>' + (IS_BN ? 'ইউজার রুল (User Role)' : 'User Role') + '</label>'
+      + '  <select class="ngw-st-select" id="ngw-mu-role">'
+      + '    <option value="admin"' + (curRole === 'admin' ? ' selected' : '') + '>' + (IS_BN ? 'অ্যাডমিন (Admin) — শুধু নির্ধারিত ও নিজের তৈরি ফোল্ডার' : 'Admin — Assigned & Self-Created Folders Only') + '</option>'
+      + '    <option value="super_admin"' + (curRole === 'super_admin' ? ' selected' : '') + '>' + (IS_BN ? 'সুপার অ্যাডমিন (Super Admin) — সব ফোল্ডার অ্যাক্সেস' : 'Super Admin — Full Access to ALL Folders') + '</option>'
+      + '  </select>'
       + '</div>'
-      + '<div class="ngw-st-field" id="ngw-mu-newfolder-wrap" style="display:' + (hasExistingMatch ? 'none' : 'block') + ';">'
-      + '  <label>' + (IS_BN ? 'নতুন কাস্টম ফোল্ডারের নাম (ফাঁকা রাখলে ইউজারনেম দিয়ে তৈরি হবে)' : 'New Custom Folder Name (defaults to username if blank)') + '</label>'
-      + '  <input type="text" class="ngw-st-input" id="ngw-mu-folder-new" value="' + escHtml(hasExistingMatch ? '' : curFolder) + '" placeholder="e.g. Rima-Files" />'
+      + '<div id="ngw-mu-super-note" class="ngw-st-note" style="display:' + (curRole === 'super_admin' ? 'block' : 'none') + ';">'
+      + '  <i class="fa fa-shield"></i> ' + (IS_BN ? 'সুপার অ্যাডমিন পিসি ড্রাইভ ও পোর্টাল থেকে সব ফোল্ডার (সুপার অ্যাডমিন + অ্যাডমিনের তৈরি ফোল্ডারসহ) দেখতে ও ব্যবহার করতে পারবে।' : 'Super Admin automatically sees ALL folders across PC Drive & Portal (including Admin-created folders).')
+      + '</div>'
+      + '<div id="ngw-mu-admin-box" style="display:' + (curRole === 'admin' ? 'block' : 'none') + ';">'
+      + '  <div class="ngw-st-field"><label>' + (IS_BN ? 'ফোল্ডার অ্যাক্সেস নির্বাচন করুন (সুপার অ্যাডমিনের অন্য ফোল্ডার অ্যাডমিন দেখতে পাবে না)' : 'Grant Folder Access (Unchecked Super Admin folders stay hidden)') + '</label>'
+      + '    <div class="ngw-st-fchecklist">' + checksHtml + '</div>'
+      + '  </div>'
+      + '  <div class="ngw-st-field"><label>' + (IS_BN ? 'নতুন ফোল্ডার তৈরি করে অ্যাক্সেস দিন (ঐচ্ছিক, কমা দিয়ে একাধিক লিখতে পারেন)' : 'Create & Assign New Folder(s) (optional, comma-separated)') + '</label>'
+      + '    <input type="text" class="ngw-st-input" id="ngw-mu-newfolders" placeholder="e.g. Saudi-Docs, Qatar-Files" />'
+      + '  </div>'
       + '</div>'
       + '<div class="ngw-st-field"><label>' + (IS_BN ? 'স্টোরেজ কোটা (MB, 0 = আনলিমিটেড)' : 'Storage Quota (MB, 0 = Unlimited)') + '</label>'
       + '  <input type="number" min="0" class="ngw-st-input" id="ngw-mu-quota" value="' + (isEdit ? (editUser.quota_mb || 0) : 0) + '" />'
       + '</div>'
       + '<div class="ngw-st-checkrow">'
-      + '  <label><input type="checkbox" id="ngw-mu-write"' + (!isEdit || editUser.can_write ? ' checked' : '') + ' /> ' + (IS_BN ? 'আপলোড / ডিলিট অনুমতি' : 'Can Upload / Delete') + '</label>'
-      + '  <label><input type="checkbox" id="ngw-mu-webdav"' + (!isEdit || editUser.webdav_enabled ? ' checked' : '') + ' /> ' + (IS_BN ? 'পিসি ফোল্ডার (WebDAV)' : 'PC Folder (WebDAV)') + '</label>'
+      + '  <label><input type="checkbox" id="ngw-mu-write"' + (!isEdit || editUser.can_write ? ' checked' : '') + ' /> ' + (IS_BN ? 'আপলোড / ডিলিট / ফোল্ডার তৈরি' : 'Can Upload / Delete / Create') + '</label>'
+      + '  <label><input type="checkbox" id="ngw-mu-webdav"' + (!isEdit || editUser.webdav_enabled ? ' checked' : '') + ' /> ' + (IS_BN ? 'পিসি ড্রাইভ (WebDAV)' : 'PC Drive (WebDAV)') + '</label>'
       + '  <label><input type="checkbox" id="ngw-mu-active"' + (!isEdit || editUser.active ? ' checked' : '') + ' /> ' + (IS_BN ? 'সক্রিয় (Active)' : 'Active') + '</label>'
       + '</div>';
 
@@ -924,13 +1002,15 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
       [
         { label: IS_BN ? 'বাতিল' : 'Cancel', onClick: closeModal },
         { label: IS_BN ? 'সেভ করুন' : 'Save User', cls: 'ngw-st-btn-primary', onClick: function(){
-          var selVal = document.getElementById('ngw-mu-folder-sel').value;
-          var folderVal = (selVal === '__new__') ? document.getElementById('ngw-mu-folder-new').value.trim() : selVal;
+          var picked = [];
+          document.querySelectorAll('.ngw-mu-fchk:checked').forEach(function(c){ picked.push(c.value); });
           apiPost('user_save', {
             id: isEdit ? editUser.id : '',
             username: document.getElementById('ngw-mu-name').value.trim(),
             password: document.getElementById('ngw-mu-pass').value,
-            folder: folderVal,
+            role: document.getElementById('ngw-mu-role').value,
+            allowed_folders: picked,
+            new_folders: document.getElementById('ngw-mu-newfolders').value.trim(),
             quota_mb: document.getElementById('ngw-mu-quota').value,
             can_write: document.getElementById('ngw-mu-write').checked ? 1 : 0,
             webdav_enabled: document.getElementById('ngw-mu-webdav').checked ? 1 : 0,
@@ -940,7 +1020,7 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
               closeModal();
               showToast(IS_BN ? 'ইউজার সেভ হয়েছে।' : (res.message || 'User saved.'));
               loadUsersAndFolders();
-              if (currentPath === STORAGE_ROOT) loadDir(STORAGE_ROOT);
+              if (currentPath === '') loadDir('');
             } else {
               showToast(res && res.error ? res.error : 'Failed to save user.', true);
             }
@@ -949,31 +1029,36 @@ body[data-ngw-theme="light"] .ngw-st-modal{background:#ffffff;color:#0f172a;}
       ]
     );
 
-    var fSel = document.getElementById('ngw-mu-folder-sel');
-    var fNewWrap = document.getElementById('ngw-mu-newfolder-wrap');
-    if (fSel && fNewWrap) {
-      fSel.addEventListener('change', function(){
-        fNewWrap.style.display = (this.value === '__new__') ? 'block' : 'none';
+    var rSel = document.getElementById('ngw-mu-role');
+    var sNote = document.getElementById('ngw-mu-super-note');
+    var aBox = document.getElementById('ngw-mu-admin-box');
+    if (rSel && sNote && aBox) {
+      rSel.addEventListener('change', function(){
+        var isSup = (this.value === 'super_admin');
+        sNote.style.display = isSup ? 'block' : 'none';
+        aBox.style.display = isSup ? 'none' : 'block';
       });
     }
   }
 
-  document.getElementById('ngw-st-add-user-btn').addEventListener('click', function(){
-    apiGet('storage_folders').then(function(fRes){
-      if (fRes && fRes.ok) cachedFolders = fRes.folders || [];
-      openUserModal(null);
-    }).catch(function(){
-      openUserModal(null);
+  var addUsrBtn = document.getElementById('ngw-st-add-user-btn');
+  if (addUsrBtn) {
+    addUsrBtn.addEventListener('click', function(){
+      apiGet('storage_folders').then(function(fRes){
+        if (fRes && fRes.ok) cachedFolders = fRes.folders || [];
+        openUserModal(null);
+      }).catch(function(){
+        openUserModal(null);
+      });
     });
-  });
+  }
 
-  document.getElementById('ngw-st-usr-refresh-btn').addEventListener('click', loadUsersAndFolders);
+  var usrRefBtn = document.getElementById('ngw-st-usr-refresh-btn');
+  if (usrRefBtn) usrRefBtn.addEventListener('click', loadUsersAndFolders);
 
-  // Immediately auto-sync live VPS domain/IP URLs
   var liveOriginInit = detectLiveBaseUrl();
   if (liveOriginInit) applyAutoUrls(liveOriginInit);
 
-  // Initial load: This PC Grid inside storage/ root (zero background timers)
-  loadDir(STORAGE_ROOT);
+  loadDir('');
 })();
 </script>

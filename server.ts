@@ -127,9 +127,9 @@ async function startPhpServer(): Promise<void> {
   const args = [
     '-d', 'display_errors=0',
     '-d', 'error_reporting=0',
-    '-d', 'upload_max_filesize=10M',
-    '-d', 'post_max_size=12M',
-    '-d', 'max_execution_time=30',
+    '-d', 'upload_max_filesize=256M',
+    '-d', 'post_max_size=260M',
+    '-d', 'max_execution_time=120',
     '-d', 'default_socket_timeout=3',
     '-d', 'session.gc_maxlifetime=86400',
     '-S', `127.0.0.1:${PHP_PORT}`,
