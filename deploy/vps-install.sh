@@ -153,15 +153,15 @@ PHP
   echo "    Username: $ADMIN_USER"
   echo "    Password: $ADMIN_PASS"
 fi
-mkdir -p "${APP_DIR}/uploads/reseller-templates" "${APP_DIR}/uploads/reseller-logos" "${APP_DIR}/backups/storage_vault/storage" "${APP_DIR}/images"
+mkdir -p "${APP_DIR}/uploads/reseller-templates" "${APP_DIR}/uploads/reseller-logos" "${APP_DIR}/backups" "${APP_DIR}/images"
 # Ensure runtime JSON stores exist before restricting the include directory.
 [[ -f "${APP_DIR}/include/resellers.json" ]] || printf '[]\n' > "${APP_DIR}/include/resellers.json"
 [[ -f "${APP_DIR}/include/backup_admin.json" ]] || printf '{"username":"","password_enc":""}\n' > "${APP_DIR}/include/backup_admin.json"
 [[ -f "${APP_DIR}/include/vpn_routers.json" ]] || printf '[]\n' > "${APP_DIR}/include/vpn_routers.json"
-# Keep application source root-owned while leaving standalone storage_vault data untouched.
-find "${APP_DIR}" -path "${APP_DIR}/backups/storage_vault" -prune -o -exec chown root:www-data {} + 2>/dev/null || true
-find "${APP_DIR}" -path "${APP_DIR}/backups/storage_vault" -prune -o -type d -exec chmod 755 {} + 2>/dev/null || true
-find "${APP_DIR}" -path "${APP_DIR}/backups/storage_vault" -prune -o -type f -exec chmod 644 {} + 2>/dev/null || true
+# Keep application source root-owned while leaving existing backups untouched.
+find "${APP_DIR}" -path "${APP_DIR}/backups" -prune -o -exec chown root:www-data {} + 2>/dev/null || true
+find "${APP_DIR}" -path "${APP_DIR}/backups" -prune -o -type d -exec chmod 755 {} + 2>/dev/null || true
+find "${APP_DIR}" -path "${APP_DIR}/backups" -prune -o -type f -exec chmod 644 {} + 2>/dev/null || true
 chmod 1770 "${APP_DIR}/include"
 chown -R www-data:www-data "${APP_DIR}/uploads" "${APP_DIR}/voucher" "${APP_DIR}/img" "${APP_DIR}/images"
 find "${APP_DIR}/uploads" "${APP_DIR}/voucher" "${APP_DIR}/img" "${APP_DIR}/images" -type d -exec chmod 750 {} +
@@ -173,8 +173,8 @@ for runtime_file in config.php resellers.json permission_groups.json backup_admi
     chmod 640 "${APP_DIR}/include/${runtime_file}"
   fi
 done
-chown www-data:www-data "${APP_DIR}/backups" "${APP_DIR}/backups/storage_vault" "${APP_DIR}/backups/storage_vault/storage"
-chmod 750 "${APP_DIR}/backups" "${APP_DIR}/backups/storage_vault" "${APP_DIR}/backups/storage_vault/storage"
+chown -R www-data:www-data "${APP_DIR}/backups" 2>/dev/null || true
+chmod 750 "${APP_DIR}/backups"
 
 echo "[4/6] Configuring Nginx Virtual Host for domain: ${DOMAIN}..."
 cat > /etc/nginx/sites-available/nextgan-wifi <<EOF
@@ -227,19 +227,6 @@ server {
     location ~ /\.(?!well-known/) {
         deny all;
         return 404;
-    }
-
-    # WebDAV endpoint requires PATH_INFO & Authorization pass-through for PC Network Drive mounting
-    location ~ ^/backup/webdav\.php(/.*)?$ {
-        fastcgi_split_path_info ^(.+\.php)(/.*)$;
-        include snippets/fastcgi-php.conf;
-        fastcgi_pass unix:${PHP_SOCK};
-        fastcgi_param PATH_INFO \$fastcgi_path_info;
-        fastcgi_param HTTP_AUTHORIZATION \$http_authorization;
-        client_max_body_size 1024M;
-        fastcgi_request_buffering off;
-        fastcgi_read_timeout 600;
-        fastcgi_send_timeout 600;
     }
 
     location ~ \.php$ {

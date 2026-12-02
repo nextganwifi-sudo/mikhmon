@@ -216,9 +216,6 @@ if (!isset($_SESSION["mikhmon"])) {
   } elseif ($id == "server-backup" || $hotspot == "server-backup") {
     $sserverbk = "active";
     $mpage = ($langid === 'bn') ? "সার্ভার ব্যাকআপ" : "Server Backup";
-  } elseif ($id == "server-storage" || $hotspot == "server-storage") {
-    $sserverst = "active";
-    $mpage = ($langid === 'bn') ? "সার্ভার স্টোরেজ" : "Server Storage";
   } elseif ($id == "my-profile" || $hotspot == "my-profile") {
     $smyprofile = "active";
     $mpage = ($langid === 'bn') ? "আমার প্রোফাইল" : "My Profile";
@@ -273,7 +270,7 @@ if (!empty($_SESSION['mikhmon_login_handshake'])) {
 }
 $isLogoutReq = ($id === 'logout' || $hotspot === 'logout');
 $isSettingsDropdownOpen = in_array(isset($id) ? $id : '', array('admin-settings', 'ui-settings', 'activity', 'active-sessions', 'system-update'), true);
-$isServerDropdownOpen = in_array(isset($id) ? $id : '', array('server-config', 'server-backup', 'server-storage'), true);
+$isServerDropdownOpen = in_array(isset($id) ? $id : '', array('server-config', 'server-backup'), true);
 
 $ngwMainMenuLabel = isset($_main_menu_label) ? $_main_menu_label : (($langid === 'bn') ? 'মেইন মেনু' : 'Main Menu');
 $ngwMainMenuTitle = ($langid === 'bn') ? 'মেইন মেনু (রাউটার লিস্ট)' : 'Main Menu (Router List)';
@@ -543,7 +540,6 @@ $ngwUiConfig = array(
   <div id="ngw-server-dropdown" style="display:<?= $isServerDropdownOpen ? 'block' : 'none'; ?>;background:rgba(0,0,0,0.08);">
     <a href="./admin.php?id=server-config" class="menu <?= isset($sservercfg) ? $sservercfg : ''; ?>" style="padding-left:34px;"><i class="fa fa-cogs"></i> <?= ($langid === 'bn') ? 'কনফিগ' : 'Config'; ?></a>
     <a href="./admin.php?id=server-backup" class="menu <?= isset($sserverbk) ? $sserverbk : ''; ?>" style="padding-left:34px;"><i class="fa fa-database"></i> <?= ($langid === 'bn') ? 'ব্যাকআপ' : 'Backup'; ?></a>
-    <a href="./admin.php?id=server-storage" class="menu <?= isset($sserverst) ? $sserverst : ''; ?>" style="padding-left:34px;"><i class="fa fa-folder-open"></i> <?= ($langid === 'bn') ? 'স্টোরেজ' : 'Storage'; ?></a>
   </div>
   <?php } ?>
   <?php if (isMikhmonAdmin() && (isMikhmonAdminStore() || hasResellerPermission('manage_vpn'))) { ?>
@@ -856,7 +852,6 @@ $(document).ready(function(){
   <div class="dropdown-container">
     <a href="./admin.php?id=server-config&session=<?= urlencode($session); ?>"><i class="fa fa-cogs"></i> <?= ($langid === 'bn') ? 'কনফিগ' : 'Config'; ?></a>
     <a href="./admin.php?id=server-backup"><i class="fa fa-database"></i> <?= ($langid === 'bn') ? 'ব্যাকআপ' : 'Backup'; ?></a>
-    <a href="./admin.php?id=server-storage"><i class="fa fa-folder-open"></i> <?= ($langid === 'bn') ? 'স্টোরেজ' : 'Storage'; ?></a>
   </div>
   <?php } ?>
   <!--back to main menu (router list)-->

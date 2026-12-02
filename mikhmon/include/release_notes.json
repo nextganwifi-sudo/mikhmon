@@ -1,14 +1,14 @@
 {
-  "release_id": "2026-12-02-standalone-storage-roles-webdav",
-  "updated_at": "2026-12-02 11:00",
+  "release_id": "2026-12-02-isp-mikrotik-backup-no-storage",
+  "updated_at": "2026-12-02 12:00",
   "bn": [
-    "স্টোরেজ সেকশনকে সম্পূর্ণ স্বতন্ত্র নেটওয়ার্ক স্টোরেজ সার্ভার ও পিসি ড্রাইভ হিসেবে তৈরি করা হয়েছে — এটি সফটওয়্যার, রাউটার, মাইক্রোটিক ব্যাকআপ বা সেফ আপডেটের সাথে কোনোভাবেই মিশবে না।",
-    "স্টোরেজে ২টি ইউজার রুল যুক্ত হয়েছে: সুপার অ্যাডমিন (সব ফোল্ডার দেখতে ও নিয়ন্ত্রণ করতে পারবে) এবং অ্যাডমিন (শুধুমাত্র নির্ধারিত ও নিজের তৈরি ফোল্ডার দেখতে পাবে — সুপার অ্যাডমিনের ফোল্ডার অ্যাডমিনের কাছে সম্পূর্ণ লুকানো থাকবে)।",
-    "পিসি ড্রাইভ (WebDAV) ওয়ার্নিং দূর করতে PROPPATCH, ডিরেক্টরি COPY, রেঞ্জ ডাউনলোড, Nginx অথেনটিকেশন পাস-থ্রু ও ১-ক্লিক Windows Drive Fixer (.bat) যুক্ত করা হয়েছে।"
+    "স্টোরেজ সিস্টেম সম্পূর্ণরূপে রিমুভ করা হয়েছে — সার্ভার মডিউল এখন শুধুমাত্র দ্রুত ও অ্যাডভান্সড মাইক্রোটিক ব্যাকআপ ম্যানেজমেন্টের জন্য ডেডিকেটেড।",
+    "নতুন অটো-ব্যাকআপ রাউটার ট্র্যাকার: কোন কোন মাইক্রোটিক রাউটারে অটো ব্যাকআপ চালু আছে, সর্বশেষ ব্যাকআপ সময়, এবং .backup / .rsc সরাসরি ১-ক্লিক ডাউনলোড বাটন যুক্ত হয়েছে।",
+    "১-ক্লিকে চালু/বন্ধ, লাইভ স্ট্যাটাস চেক, একাধিক রাউটারে বাল্ক ব্যাকআপ, ZIP ডাউনলোড, এবং সহজ কপি-রেডি MikroTik v6/v7 স্ক্রিপ্ট মোডাল যুক্ত করা হয়েছে।"
   ],
   "en": [
-    "Rebuilt Storage as a completely standalone network memory & PC Drive server — isolated from Mikhmon runtime, routers, MikroTik backups, and Safe Updates.",
-    "Added strict Super Admin vs Admin folder access control: Super Admin accesses all folders (including Admin-created folders), while Admin only sees assigned and self-created folders (Super Admin folders stay hidden).",
-    "Eliminated PC Drive (WebDAV) Explorer/Finder transfer warnings with full PROPPATCH, recursive directory COPY, Range GET, Nginx Authorization pass-through, and a 1-click Windows Drive Fixer (.bat)."
+    "Completely removed the Storage Server module — Server is now dedicated strictly to fast ISP-grade MikroTik backup management.",
+    "Added Auto-Backup Router Tracker showing every MikroTik router's enabled status, schedule time, last backup timestamp, and 1-click .backup / .rsc download buttons.",
+    "Added 1-click Enable/Disable, Live Status Check, Bulk Backup All Enabled, folder ZIP downloads, search, and a minimal copy-ready RouterOS v6/v7 setup modal."
   ]
 }

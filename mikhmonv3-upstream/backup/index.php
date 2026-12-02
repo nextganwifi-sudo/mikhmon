@@ -1,3 +1,3 @@
 <?php
-header('Location: ./portal.php');
+http_response_code(404);
 exit;

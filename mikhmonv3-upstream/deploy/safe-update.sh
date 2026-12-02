@@ -68,29 +68,22 @@ if command -v php >/dev/null 2>&1 && [[ -f "${APP_DIR}/include/data_recovery.php
   php -r "include '${APP_DIR}/include/data_recovery.php'; \$cfg = ngwParseConfigPhpRouters((string)@file_get_contents('${APP_DIR}/include/config.php')); if (empty(\$cfg['routers'])) { ngwPerformDeepDataRecoveryAndMerge('${APP_DIR}'); } else { ngwSyncToLiveDataVault('${APP_DIR}', true); }" 2>/dev/null || true
 fi
 
-echo "[4/4] Fixing file permissions (leaving standalone Storage Drive intact)..."
-# Restore root ownership for application code while skipping backups/storage_vault user data completely.
-find "${APP_DIR}" -path "${APP_DIR}/backups/storage_vault" -prune -o -exec chown root:www-data {} + 2>/dev/null || true
-find "${APP_DIR}" -path "${APP_DIR}/backups/storage_vault" -prune -o -type d -exec chmod 755 {} + 2>/dev/null || true
-find "${APP_DIR}" -path "${APP_DIR}/backups/storage_vault" -prune -o -type f -exec chmod 644 {} + 2>/dev/null || true
+echo "[4/4] Fixing file permissions (preserving MikroTik backups)..."
+# Restore root ownership for application code while leaving backups/ untouched.
+find "${APP_DIR}" -path "${APP_DIR}/backups" -prune -o -exec chown root:www-data {} + 2>/dev/null || true
+find "${APP_DIR}" -path "${APP_DIR}/backups" -prune -o -type d -exec chmod 755 {} + 2>/dev/null || true
+find "${APP_DIR}" -path "${APP_DIR}/backups" -prune -o -type f -exec chmod 644 {} + 2>/dev/null || true
 chmod 1770 "${APP_DIR}/include" 2>/dev/null || true
-mkdir -p "${APP_DIR}/include" "${APP_DIR}/uploads" "${APP_DIR}/voucher" "${APP_DIR}/img" "${APP_DIR}/images" "${APP_DIR}/backups/storage_vault/storage" "${APP_DIR}/data"
+mkdir -p "${APP_DIR}/include" "${APP_DIR}/uploads" "${APP_DIR}/voucher" "${APP_DIR}/img" "${APP_DIR}/images" "${APP_DIR}/backups" "${APP_DIR}/data"
 [[ -f "${APP_DIR}/include/resellers.json" ]] || printf '[]\n' > "${APP_DIR}/include/resellers.json"
 [[ -f "${APP_DIR}/include/router_meta.json" ]] || printf '{}\n' > "${APP_DIR}/include/router_meta.json"
 [[ -f "${APP_DIR}/include/backup_admin.json" ]] || printf '{"username":"","password_enc":""}\n' > "${APP_DIR}/include/backup_admin.json"
 [[ -f "${APP_DIR}/include/vpn_routers.json" ]] || printf '[]\n' > "${APP_DIR}/include/vpn_routers.json"
-chown -R www-data:www-data "${APP_DIR}/uploads" "${APP_DIR}/voucher" "${APP_DIR}/img" "${APP_DIR}/images" "${APP_DIR}/data" 2>/dev/null || true
+chown -R www-data:www-data "${APP_DIR}/uploads" "${APP_DIR}/voucher" "${APP_DIR}/img" "${APP_DIR}/images" "${APP_DIR}/backups" "${APP_DIR}/data" 2>/dev/null || true
 find "${APP_DIR}/uploads" "${APP_DIR}/voucher" "${APP_DIR}/img" "${APP_DIR}/images" "${APP_DIR}/data" -type d -exec chmod 750 {} + 2>/dev/null || true
 find "${APP_DIR}/uploads" "${APP_DIR}/voucher" "${APP_DIR}/img" "${APP_DIR}/images" "${APP_DIR}/data" -type f -exec chmod 640 {} + 2>/dev/null || true
 chown root:www-data "${APP_DIR}/include" 2>/dev/null || true
-chown www-data:www-data "${APP_DIR}/backups" "${APP_DIR}/backups/storage_vault" "${APP_DIR}/backups/storage_vault/storage" 2>/dev/null || true
-chmod 750 "${APP_DIR}/backups" "${APP_DIR}/backups/storage_vault" "${APP_DIR}/backups/storage_vault/storage" 2>/dev/null || true
-for vault_meta in .storage_config.php .storage_throttle.php .vault_config.php .vault_throttle.php; do
-  if [[ -f "${APP_DIR}/backups/storage_vault/${vault_meta}" ]]; then
-    chown www-data:www-data "${APP_DIR}/backups/storage_vault/${vault_meta}" 2>/dev/null || true
-    chmod 600 "${APP_DIR}/backups/storage_vault/${vault_meta}" 2>/dev/null || true
-  fi
-done
+chmod 750 "${APP_DIR}/backups" 2>/dev/null || true
 for runtime_file in config.php router_meta.json resellers.json admin_users.json permission_groups.json backup_admin.json vpn_routers.json pppoe_areas.json voice_call_services.json user_prefs.json active_sessions.php active_sessions.json activity_log.php quickbt.php github_repo.txt version_state.json; do
   if [[ -f "${APP_DIR}/include/${runtime_file}" ]]; then
     chown www-data:www-data "${APP_DIR}/include/${runtime_file}" 2>/dev/null || true

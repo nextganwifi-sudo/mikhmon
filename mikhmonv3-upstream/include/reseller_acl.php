@@ -1273,8 +1273,8 @@ function getAdminShortcutPermissionGroups() {
             'title_bn' => 'সার্ভার পারমিশন (Server)',
             'short_en' => 'Server',
             'short_bn' => 'সার্ভার',
-            'desc_en'  => 'Server System Access (Config, MikroTik Backup & Storage) — Off by default',
-            'desc_bn'  => 'সার্ভার সিস্টেম অ্যাক্সেস (কনফিগ, ব্যাকআপ ও স্টোরেজ) — বাই ডিফল্ট বন্ধ',
+            'desc_en'  => 'Server System Access (Config & MikroTik Backup) — Off by default',
+            'desc_bn'  => 'সার্ভার সিস্টেম অ্যাক্সেস (কনফিগ ও মাইক্রোটিক ব্যাকআপ) — বাই ডিফল্ট বন্ধ',
             'icon'     => 'fa-hdd-o',
             'color'    => '#3b82f6',
             'opt_in'   => true,
@@ -1943,7 +1943,7 @@ function isMikhmonSubAdmin() {
 
 /**
  * Check if the current authenticated user is allowed to access the Server module
- * (Config, MikroTik Backup & Storage Vault).
+ * (Config & MikroTik Backup).
  * - Super Admin: always allowed
  * - Regular Admin: ONLY if Super Admin explicitly enabled the Server permission (OFF by default)
  * - Reseller / unauthenticated: NEVER allowed

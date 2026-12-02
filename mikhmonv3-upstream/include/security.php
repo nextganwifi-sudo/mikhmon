@@ -354,7 +354,6 @@ function ngwDetectCurrentPageLabel() {
             'vpn' => 'VPN Hub',
             'server-config' => 'Server Config',
             'server-backup' => 'Server Backup',
-            'server-storage' => 'Server Storage',
             'system-update' => 'System Update',
             'editor' => 'Template Editor',
             'uplogo' => 'Upload Logo' . $sessSuffix,
