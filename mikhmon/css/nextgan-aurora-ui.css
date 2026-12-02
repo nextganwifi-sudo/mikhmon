@@ -653,7 +653,8 @@ body[data-ngw-ui="aurora"]:has(#navbar).ngw-gl-rail-collapsed #main {
 body[data-ngw-ui="aurora"] #sidenav.sidenav > a,
 body[data-ngw-ui="aurora"] #sidenav.sidenav > .dropdown-btn,
 body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container a,
-body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-settings-dropdown a {
+body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-settings-dropdown a,
+body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-server-dropdown a {
   width: 100% !important;
   max-width: 100% !important;
   margin: 0 !important;
@@ -706,10 +707,12 @@ body[data-ngw-ui="aurora"] #sidenav.sidenav > .dropdown-btn {
   transition: background 0.16s ease, border-color 0.16s ease, transform 0.14s ease, box-shadow 0.16s ease !important;
 }
 
-body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-settings-dropdown-toggle {
+body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-settings-dropdown-toggle,
+body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-server-dropdown-toggle {
   justify-content: space-between !important;
 }
-body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-settings-dropdown-toggle > span {
+body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-settings-dropdown-toggle > span,
+body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-server-dropdown-toggle > span {
   display: inline-flex !important;
   align-items: center !important;
   gap: 10px !important;
@@ -735,6 +738,7 @@ body[data-ngw-ui="aurora"] #sidenav.sidenav > .dropdown-btn.active {
 /* Crystal Glass Icon Tiles inside Sidebar Buttons */
 body[data-ngw-ui="aurora"] #sidenav.sidenav > a.menu > i:first-child,
 body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-settings-dropdown-toggle > span > i:first-child,
+body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-server-dropdown-toggle > span > i:first-child,
 body[data-ngw-ui="aurora"] #sidenav.sidenav > .dropdown-btn > i:first-child {
   width: 28px !important;
   height: 28px !important;
@@ -782,8 +786,9 @@ body[data-ngw-ui="aurora"] #sidenav.sidenav > a[href*="logout"]:hover {
   filter: brightness(1.08);
 }
 
-/* Submenu Frosted Glass Trays (#ngw-settings-dropdown & .dropdown-container) */
+/* Submenu Frosted Glass Trays (#ngw-settings-dropdown, #ngw-server-dropdown & .dropdown-container) */
 body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-settings-dropdown,
+body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-server-dropdown,
 body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container {
   background: var(--gl-surface-soft) !important;
   border: 1px solid var(--gl-border) !important;
@@ -800,6 +805,7 @@ body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container.menu-open {
 }
 
 body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-settings-dropdown a,
+body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-server-dropdown a,
 body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container a,
 body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container .dropdown-btn {
   display: flex !important;
@@ -818,11 +824,13 @@ body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container .dropdown-btn {
   transition: all 0.14s ease !important;
 }
 body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-settings-dropdown a:last-child,
+body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-server-dropdown a:last-child,
 body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container a:last-child {
   margin-bottom: 0 !important;
 }
 
 body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-settings-dropdown a i,
+body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-server-dropdown a i,
 body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container a i,
 body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container .dropdown-btn i {
   padding: 0 !important;
@@ -833,6 +841,7 @@ body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container .dropdown-btn i 
 }
 
 body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-settings-dropdown a:hover,
+body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-server-dropdown a:hover,
 body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container a:hover,
 body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container .dropdown-btn:hover {
   background: var(--gl-btn-hover) !important;
@@ -841,6 +850,7 @@ body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container .dropdown-btn:ho
 }
 
 body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-settings-dropdown a.active,
+body[data-ngw-ui="aurora"] #sidenav.sidenav #ngw-server-dropdown a.active,
 body[data-ngw-ui="aurora"] #sidenav.sidenav .dropdown-container a.active {
   background: var(--gl-accent-bg) !important;
   border-color: var(--gl-accent-border) !important;

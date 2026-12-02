@@ -210,6 +210,15 @@ if (!isset($_SESSION["mikhmon"])) {
     $ssett = "active";
     $settmenu = "menu-open";
     $mpage = ($langid === 'bn') ? "অ্যাক্টিভ সেশন" : "Active Sessions";
+  } elseif ($id == "server-config" || $hotspot == "server-config") {
+    $sservercfg = "active";
+    $mpage = ($langid === 'bn') ? "সার্ভার কনফিগ" : "Server Config";
+  } elseif ($id == "server-backup" || $hotspot == "server-backup") {
+    $sserverbk = "active";
+    $mpage = ($langid === 'bn') ? "সার্ভার ব্যাকআপ" : "Server Backup";
+  } elseif ($id == "server-storage" || $hotspot == "server-storage") {
+    $sserverst = "active";
+    $mpage = ($langid === 'bn') ? "সার্ভার স্টোরেজ" : "Server Storage";
   } elseif ($id == "my-profile" || $hotspot == "my-profile") {
     $smyprofile = "active";
     $mpage = ($langid === 'bn') ? "আমার প্রোফাইল" : "My Profile";
@@ -264,6 +273,7 @@ if (!empty($_SESSION['mikhmon_login_handshake'])) {
 }
 $isLogoutReq = ($id === 'logout' || $hotspot === 'logout');
 $isSettingsDropdownOpen = in_array(isset($id) ? $id : '', array('admin-settings', 'ui-settings', 'activity', 'active-sessions', 'system-update'), true);
+$isServerDropdownOpen = in_array(isset($id) ? $id : '', array('server-config', 'server-backup', 'server-storage'), true);
 
 $ngwMainMenuLabel = isset($_main_menu_label) ? $_main_menu_label : (($langid === 'bn') ? 'মেইন মেনু' : 'Main Menu');
 $ngwMainMenuTitle = ($langid === 'bn') ? 'মেইন মেনু (রাউটার লিস্ট)' : 'Main Menu (Router List)';
@@ -525,6 +535,17 @@ $ngwUiConfig = array(
     <?php } ?>
   </div>
   <?php } ?>
+  <?php if (function_exists('hasServerModuleAccess') && hasServerModuleAccess()) { ?>
+  <a href="javascript:void(0)" id="ngw-server-dropdown-toggle" class="menu <?= $isServerDropdownOpen ? 'active' : ''; ?>" role="button" aria-controls="ngw-server-dropdown" aria-expanded="<?= $isServerDropdownOpen ? 'true' : 'false'; ?>" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
+    <span><i class="fa fa-hdd-o"></i> <?= ($langid === 'bn') ? 'সার্ভার' : 'Server'; ?></span>
+    <i id="ngw-server-dropdown-chevron" class="fa fa-chevron-<?= $isServerDropdownOpen ? 'up' : 'down'; ?>" style="font-size:11px;"></i>
+  </a>
+  <div id="ngw-server-dropdown" style="display:<?= $isServerDropdownOpen ? 'block' : 'none'; ?>;background:rgba(0,0,0,0.08);">
+    <a href="./admin.php?id=server-config" class="menu <?= isset($sservercfg) ? $sservercfg : ''; ?>" style="padding-left:34px;"><i class="fa fa-cogs"></i> <?= ($langid === 'bn') ? 'কনফিগ' : 'Config'; ?></a>
+    <a href="./admin.php?id=server-backup" class="menu <?= isset($sserverbk) ? $sserverbk : ''; ?>" style="padding-left:34px;"><i class="fa fa-database"></i> <?= ($langid === 'bn') ? 'ব্যাকআপ' : 'Backup'; ?></a>
+    <a href="./admin.php?id=server-storage" class="menu <?= isset($sserverst) ? $sserverst : ''; ?>" style="padding-left:34px;"><i class="fa fa-folder-open"></i> <?= ($langid === 'bn') ? 'স্টোরেজ' : 'Storage'; ?></a>
+  </div>
+  <?php } ?>
   <?php if (isMikhmonAdmin() && (isMikhmonAdminStore() || hasResellerPermission('manage_vpn'))) { ?>
   <a href="./admin.php?id=vpn" class="menu <?= $svpn; ?>"><i class="fa fa-shield"></i> <?= isset($_vpn) ? $_vpn : 'VPN'; ?></a>
   <?php } ?>
@@ -552,6 +573,14 @@ $(document).ready(function(){
     $menu.stop(true, true).slideToggle(140);
     $(this).attr('aria-expanded', isOpen ? 'false' : 'true');
     $('#ngw-settings-dropdown-chevron').toggleClass('fa-chevron-down', isOpen).toggleClass('fa-chevron-up', !isOpen);
+  });
+  $('#ngw-server-dropdown-toggle').on('click', function(e) {
+    e.preventDefault();
+    var $menu = $('#ngw-server-dropdown');
+    var isOpen = $menu.is(':visible');
+    $menu.stop(true, true).slideToggle(140);
+    $(this).attr('aria-expanded', isOpen ? 'false' : 'true');
+    $('#ngw-server-dropdown-chevron').toggleClass('fa-chevron-down', isOpen).toggleClass('fa-chevron-up', !isOpen);
   });
   $(".connect").click(function(){
     connect(this.id);
@@ -818,6 +847,17 @@ $(document).ready(function(){
   <!--report-->
   <?php if (hasResellerPermission('view_report')) { ?>
   <a href="./?report=selling&idbl=<?= strtolower(date("M")) . date("Y"); ?>&session=<?= $session; ?>" class="menu <?= $sselling; ?>"><i class="nav-icon fa fa-money"></i> <?= $_report ?></a>
+  <?php } ?>
+  <!--server (super admin or explicitly permitted admin only)-->
+  <?php if (function_exists('hasServerModuleAccess') && hasServerModuleAccess()) { ?>
+  <div class="dropdown-btn"><i class="fa fa-hdd-o"></i> <?= ($langid === 'bn') ? 'সার্ভার' : 'Server'; ?>
+    <i class="fa fa-caret-down"></i>
+  </div>
+  <div class="dropdown-container">
+    <a href="./admin.php?id=server-config&session=<?= urlencode($session); ?>"><i class="fa fa-cogs"></i> <?= ($langid === 'bn') ? 'কনফিগ' : 'Config'; ?></a>
+    <a href="./admin.php?id=server-backup"><i class="fa fa-database"></i> <?= ($langid === 'bn') ? 'ব্যাকআপ' : 'Backup'; ?></a>
+    <a href="./admin.php?id=server-storage"><i class="fa fa-folder-open"></i> <?= ($langid === 'bn') ? 'স্টোরেজ' : 'Storage'; ?></a>
+  </div>
   <?php } ?>
   <!--back to main menu (router list)-->
   <a href="./admin.php?id=sessions" class="menu ngw-sidenav-mainmenu" title="<?= htmlspecialchars($ngwMainMenuTitle, ENT_QUOTES, 'UTF-8'); ?>"><i class="fa fa-th-large"></i> <?= htmlspecialchars($ngwMainMenuLabel, ENT_QUOTES, 'UTF-8'); ?></a>

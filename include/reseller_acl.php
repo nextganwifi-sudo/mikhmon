@@ -1268,20 +1268,47 @@ function getAdminShortcutPermissionGroups() {
                 'manage_vpn'
             ),
         ),
+        'server' => array(
+            'title_en' => 'Server Permission',
+            'title_bn' => 'সার্ভার পারমিশন (Server)',
+            'short_en' => 'Server',
+            'short_bn' => 'সার্ভার',
+            'desc_en'  => 'Server System Access (Config, MikroTik Backup & Storage) — Off by default',
+            'desc_bn'  => 'সার্ভার সিস্টেম অ্যাক্সেস (কনফিগ, ব্যাকআপ ও স্টোরেজ) — বাই ডিফল্ট বন্ধ',
+            'icon'     => 'fa-hdd-o',
+            'color'    => '#3b82f6',
+            'opt_in'   => true,
+            'keys'     => array(
+                'manage_server'
+            ),
+        ),
     );
 }
 
 /**
- * Check if a shortcut permission group ('hotspot', 'pppoe', 'reseller', 'vpn') is enabled for an Admin user
+ * Check if a shortcut permission group ('hotspot', 'pppoe', 'reseller', 'vpn', 'server') is enabled for an Admin user.
+ * Opt-in groups (like 'server') are OFF by default unless explicitly enabled via $admRecord['allow_server'].
  */
-function isAdminShortcutGroupEnabled($shortcutKey, $disabledPerms) {
+function isAdminShortcutGroupEnabled($shortcutKey, $disabledPerms, $admRecord = null) {
+    $groups = getAdminShortcutPermissionGroups();
+    if (isset($groups[$shortcutKey]) && !empty($groups[$shortcutKey]['opt_in'])) {
+        if (is_array($admRecord)) {
+            $role = (isset($admRecord['admin_role']) && $admRecord['admin_role'] === 'admin') ? 'admin' : 'super_admin';
+            if ($role === 'super_admin' || $role === 'admin_store') {
+                return true;
+            }
+            if ($shortcutKey === 'server') {
+                return !empty($admRecord['allow_server']) && (!is_array($disabledPerms) || !in_array('server', $disabledPerms, true));
+            }
+        }
+        return false;
+    }
     if (!is_array($disabledPerms) || empty($disabledPerms)) {
         return true;
     }
     if (in_array($shortcutKey, $disabledPerms, true)) {
         return false;
     }
-    $groups = getAdminShortcutPermissionGroups();
     if (!isset($groups[$shortcutKey]['keys'])) {
         return true;
     }
@@ -1306,6 +1333,7 @@ function sanitizeAdminDisabledPermissions($disabledList, $adminRole = 'admin') {
     $shortcutGroups = getAdminShortcutPermissionGroups();
     $allLabels = getFlatMikhmonPermissionLabels();
     $allLabels['manage_vpn'] = 'Manage VPN Hub';
+    $allLabels['manage_server'] = 'Manage Server System';
     $clean = array();
     foreach ($disabledList as $k => $v) {
         $permKey = is_int($k) ? trim((string)$v) : (!empty($v) ? trim((string)$k) : '');
@@ -1325,6 +1353,7 @@ function sanitizeAdminDisabledPermissions($disabledList, $adminRole = 'admin') {
 function resolveEffectiveAdminPermissions($admRecord) {
     $map = getDefaultPermissionMap(true);
     $map['manage_vpn'] = true;
+    $map['manage_server'] = true;
     $role = (is_array($admRecord) && isset($admRecord['admin_role']) && $admRecord['admin_role'] === 'admin')
         ? 'admin'
         : 'super_admin';
@@ -1335,6 +1364,8 @@ function resolveEffectiveAdminPermissions($admRecord) {
     $map['manage_admin_account'] = false;
     $map['manage_global_security'] = false;
     $map['manage_global_templates'] = false;
+    // Server module is STRICTLY opt-in for regular Admins (OFF by default unless explicitly granted by Super Admin)
+    $map['manage_server'] = (is_array($admRecord) && !empty($admRecord['allow_server']));
     $disabled = isset($admRecord['disabled_permissions']) && is_array($admRecord['disabled_permissions'])
         ? $admRecord['disabled_permissions']
         : array();
@@ -1378,6 +1409,7 @@ function loadAdminUsers($forceReload = false) {
                         'name' => !empty($row['name']) ? trim((string)$row['name']) : trim((string)$row['username']),
                         'username' => trim((string)$row['username']),
                         'admin_role' => $admRole,
+                        'allow_server' => ($admRole === 'super_admin') ? true : !empty($row['allow_server']),
                         'disabled_permissions' => $disPerms,
                         'password_enc' => isset($row['password_enc']) ? (string)$row['password_enc'] : '',
                         'password_hash' => isset($row['password_hash']) ? (string)$row['password_hash'] : '',
@@ -1478,6 +1510,7 @@ function saveAdminUsers($admins) {
             'name' => !empty($row['name']) ? trim((string)$row['name']) : trim((string)$row['username']),
             'username' => trim((string)$row['username']),
             'admin_role' => $admRole,
+            'allow_server' => ($admRole === 'super_admin') ? true : !empty($row['allow_server']),
             'disabled_permissions' => $disPerms,
             'password_enc' => isset($row['password_enc']) ? (string)$row['password_enc'] : '',
             'password_hash' => isset($row['password_hash']) ? (string)$row['password_hash'] : '',
@@ -1906,6 +1939,24 @@ function isMikhmonSuperAdmin() {
  */
 function isMikhmonSubAdmin() {
     return isMikhmonAdmin() && !isMikhmonAdminStore();
+}
+
+/**
+ * Check if the current authenticated user is allowed to access the Server module
+ * (Config, MikroTik Backup & Storage Vault).
+ * - Super Admin: always allowed
+ * - Regular Admin: ONLY if Super Admin explicitly enabled the Server permission (OFF by default)
+ * - Reseller / unauthenticated: NEVER allowed
+ */
+function hasServerModuleAccess() {
+    if (!isMikhmonAdmin()) {
+        return false;
+    }
+    if (isMikhmonAdminStore()) {
+        return true;
+    }
+    syncActiveAdminSession();
+    return hasResellerPermission('manage_server');
 }
 
 /**

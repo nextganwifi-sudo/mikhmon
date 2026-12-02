@@ -66,9 +66,11 @@ if (isset($_POST['save_admin_user'])) {
 
     $shortcutGroups = function_exists('getAdminShortcutPermissionGroups') ? getAdminShortcutPermissionGroups() : array();
     $disabledPerms = array();
+    $allowServerPerm = ($admRole === 'super_admin');
     if ($admRole === 'admin' && !empty($_POST['admin_perm_form_submitted'])) {
       if (isset($_POST['adm_shortcut_submitted'])) {
         $postedShortcuts = isset($_POST['adm_shortcut_perms']) && is_array($_POST['adm_shortcut_perms']) ? $_POST['adm_shortcut_perms'] : array();
+        $allowServerPerm = !empty($postedShortcuts['server']);
         foreach ($shortcutGroups as $sKey => $sMeta) {
           if (empty($postedShortcuts[$sKey])) {
             $disabledPerms[] = $sKey;
@@ -76,6 +78,7 @@ if (isset($_POST['save_admin_user'])) {
         }
       } else {
         $postedAllowed = isset($_POST['adm_perms']) && is_array($_POST['adm_perms']) ? $_POST['adm_perms'] : array();
+        $allowServerPerm = !empty($postedAllowed['manage_server']);
         foreach ($permCategories as $catName => $catItems) {
           foreach ($catItems as $pKey => $pLabel) {
             if ($pKey === 'manage_admin_account') {
@@ -152,6 +155,7 @@ if (isset($_POST['save_admin_user'])) {
               $adminUsers[$idx]['name'] = $admName;
               $adminUsers[$idx]['username'] = $admUser;
               $adminUsers[$idx]['admin_role'] = $admRole;
+              $adminUsers[$idx]['allow_server'] = ($admRole === 'admin') ? $allowServerPerm : true;
               $adminUsers[$idx]['disabled_permissions'] = ($admRole === 'admin') ? $disabledPerms : array();
               $adminUsers[$idx]['ui_style'] = ($admRole === 'admin') ? $admUiStyle : 'default';
               $adminUsers[$idx]['allowed_uis'] = $admAllowedUis;
@@ -198,6 +202,7 @@ if (isset($_POST['save_admin_user'])) {
             'name' => $admName,
             'username' => $admUser,
             'admin_role' => $admRole,
+            'allow_server' => ($admRole === 'admin') ? $allowServerPerm : true,
             'disabled_permissions' => ($admRole === 'admin') ? $disabledPerms : array(),
             'ui_style' => ($admRole === 'admin') ? $admUiStyle : 'default',
             'allowed_uis' => $admAllowedUis,
@@ -1300,7 +1305,7 @@ body[data-ngw-theme="light"] .ngw-table-perm-chip.is-full {
                 <div class="ngw-adm-perm-grid">
                   <?php foreach ($adminShortcutGroups as $sKey => $sInfo) {
                     $isShortcutChecked = function_exists('isAdminShortcutGroupEnabled')
-                      ? isAdminShortcutGroupEnabled($sKey, $formDisabledPerms)
+                      ? isAdminShortcutGroupEnabled($sKey, $formDisabledPerms, $editingAdmin)
                       : (!in_array($sKey, $formDisabledPerms, true));
                     $sShort = $isBn ? $sInfo['short_bn'] : $sInfo['short_en'];
                     $sIcon  = $sInfo['icon'];
@@ -1508,7 +1513,7 @@ body[data-ngw-theme="light"] .ngw-table-perm-chip.is-full {
                   ?>
                     <div class="ngw-table-perm-list">
                       <?php foreach ($adminShortcutGroups as $sKey => $sInfo) {
-                        $sEnabled = function_exists('isAdminShortcutGroupEnabled') ? isAdminShortcutGroupEnabled($sKey, $rowDisList) : (!in_array($sKey, $rowDisList, true));
+                        $sEnabled = function_exists('isAdminShortcutGroupEnabled') ? isAdminShortcutGroupEnabled($sKey, $rowDisList, $adm) : (!in_array($sKey, $rowDisList, true));
                         $sShort = $isBn ? $sInfo['short_bn'] : $sInfo['short_en'];
                         $sIcon = $sInfo['icon'];
                       ?>

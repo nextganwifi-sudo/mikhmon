@@ -699,7 +699,8 @@ body[data-ngw-ui="modern"] #sidenav .dropdown-btn {
   text-overflow: ellipsis;
 }
 
-body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown-toggle > span {
+body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown-toggle > span,
+body[data-ngw-ui="modern"] #sidenav #ngw-server-dropdown-toggle > span {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -725,7 +726,8 @@ body[data-ngw-ui="modern"] #sidenav .dropdown-btn i.fa:first-child {
 
 body[data-ngw-ui="modern"] #sidenav .dropdown-btn .fa-caret-down,
 body[data-ngw-ui="modern"] #sidenav .dropdown-btn .fa-caret-left,
-body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown-chevron {
+body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown-chevron,
+body[data-ngw-ui="modern"] #sidenav #ngw-server-dropdown-chevron {
   margin-left: auto !important;
   float: none !important;
   width: auto !important;
@@ -764,7 +766,8 @@ body[data-ngw-ui="modern"] #sidenav a.menu.ngw-sidenav-mainmenu {
 
 /* Nested Submenus */
 body[data-ngw-ui="modern"] #sidenav .dropdown-container,
-body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown {
+body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown,
+body[data-ngw-ui="modern"] #sidenav #ngw-server-dropdown {
   background: var(--ngw-side-sub-bg) !important;
   border-radius: 10px !important;
   margin: 3px 0 6px 8px !important;
@@ -773,14 +776,16 @@ body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown {
 }
 
 body[data-ngw-ui="modern"] #sidenav .dropdown-container a,
-body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown a {
+body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown a,
+body[data-ngw-ui="modern"] #sidenav #ngw-server-dropdown a {
   padding: 6px 9px !important;
   font-size: 12.5px !important;
   border-radius: 8px !important;
 }
 
 body[data-ngw-ui="modern"] #sidenav .dropdown-container i.fa,
-body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown i.fa {
+body[data-ngw-ui="modern"] #sidenav #ngw-settings-dropdown i.fa,
+body[data-ngw-ui="modern"] #sidenav #ngw-server-dropdown i.fa {
   width: 22px !important;
   height: 22px !important;
   font-size: 11.5px !important;

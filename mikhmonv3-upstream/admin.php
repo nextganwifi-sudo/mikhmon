@@ -334,6 +334,36 @@ if ($isLoginRoute) {
   include_once('./include/menu.php');
   include_once('./settings/ui_settings.php');
   session_write_close();
+} elseif ($id == "server-config") {
+  if (!function_exists('hasServerModuleAccess') || !hasServerModuleAccess()) {
+    session_write_close();
+    http_response_code(403);
+    echo "<script>window.location='./admin.php?id=sessions'</script>";
+    exit;
+  }
+  include_once('./include/menu.php');
+  include_once('./settings/server_config.php');
+  session_write_close();
+} elseif ($id == "server-backup") {
+  if (!function_exists('hasServerModuleAccess') || !hasServerModuleAccess()) {
+    session_write_close();
+    http_response_code(403);
+    echo "<script>window.location='./admin.php?id=sessions'</script>";
+    exit;
+  }
+  include_once('./include/menu.php');
+  include_once('./backup/ui.php');
+  session_write_close();
+} elseif ($id == "server-storage") {
+  if (!function_exists('hasServerModuleAccess') || !hasServerModuleAccess()) {
+    session_write_close();
+    http_response_code(403);
+    echo "<script>window.location='./admin.php?id=sessions'</script>";
+    exit;
+  }
+  include_once('./include/menu.php');
+  include_once('./backup/storage_ui.php');
+  session_write_close();
 } elseif ($id == "vpn") {
   if (!isMikhmonAdmin() || (!isMikhmonAdminStore() && !hasResellerPermission('manage_vpn'))) {
     session_write_close();
