@@ -1776,6 +1776,6 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
 <div class="main-container" style="display:none">
 <?php } ?>
 <?php if (function_exists('ngwResolveActiveUiStyle') && ngwResolveActiveUiStyle() === 'aurora') { ?>
-<script src="js/nextgan-aurora-layout.js?v=20261122f"></script>
+<script src="js/nextgan-aurora-layout.js?v=20261203a"></script>
 <?php } ?>
 

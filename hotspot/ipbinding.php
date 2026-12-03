@@ -171,66 +171,7 @@ if (!isset($_SESSION["mikhmon"])) {
 	width: 1%;
 	position: relative;
 }
-.ngw-ipb-dots-btn {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 26px;
-	height: 26px;
-	border-radius: 4px;
-	background: rgba(148, 163, 184, 0.16);
-	border: 1px solid rgba(148, 163, 184, 0.32);
-	color: #94a3b8;
-	cursor: pointer;
-	padding: 0;
-	font-size: 13px;
-	line-height: 1;
-	transition: background 0.15s ease, color 0.15s ease;
-}
-.ngw-ipb-dots-btn:hover {
-	background: #0ea5e9;
-	color: #fff;
-	border-color: #0ea5e9;
-}
-.ngw-ipb-dropdown-menu {
-	display: none;
-	position: fixed;
-	z-index: 10050;
-	min-width: 145px;
-	background: #1e293b;
-	color: #f8fafc;
-	border: 1px solid rgba(148, 163, 184, 0.35);
-	border-radius: 6px;
-	box-shadow: 0 10px 25px rgba(0,0,0,0.45);
-	padding: 4px 0;
-	text-align: left;
-}
-.ngw-ipb-dropdown-item {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	padding: 7px 12px;
-	font-size: 12px;
-	font-weight: 600;
-	color: #e2e8f0 !important;
-	text-decoration: none !important;
-	cursor: pointer;
-	background: none;
-	border: none;
-	width: 100%;
-	transition: background 0.12s ease;
-}
-.ngw-ipb-dropdown-item:hover {
-	background: rgba(14, 165, 233, 0.22);
-	color: #38bdf8 !important;
-}
-.ngw-ipb-dropdown-item.is-danger {
-	color: #f87171 !important;
-}
-.ngw-ipb-dropdown-item.is-danger:hover {
-	background: rgba(239, 68, 68, 0.18);
-	color: #ef4444 !important;
-}
+/* 3-dot button & floating menu styles loaded globally from css/nextgan-responsive.css */
 .ngw-ipb-type-badge {
 	display: inline-block;
 	padding: 1px 6px;
@@ -666,32 +607,23 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	echo "<tr>";
 	?>
   	<td class="ngw-ipb-action-cell">
-  	<?php if ($canManageBinding || $canEditBinding) { ?>
-		<button type="button" class="ngw-ipb-dots-btn" onclick="ngwToggleIpbDropdown(event, this)" title="<?= $isBn ? 'অ্যাকশন অপশন' : 'Action Options'; ?>"><i class="fa fa-ellipsis-v"></i></button>
-		<div class="ngw-ipb-dropdown-menu">
-			<?php if ($canEditBinding) { ?>
-			<button type="button" class="ngw-ipb-dropdown-item" onclick="ngwCloseAllIpbDropdowns(); ngwOpenIpbModal(<?= $jsBindData; ?>)">
-				<i class="fa fa-edit text-info"></i> <?= $isBn ? 'এডিট' : 'Edit'; ?>
-			</button>
-			<?php } ?>
-			<?php if ($canManageBinding) {
-				if ($bdisabled == "true") {
-					$uriprocess = "'./?enable-ip-binding=" . $id . "&session=" . $session . "'";
-					echo '<button type="button" class="ngw-ipb-dropdown-item text-warning" onclick="ngwCloseAllIpbDropdowns(); loadpage(' . $uriprocess . ')"><i class="fa fa-lock"></i> ' . ($isBn ? 'ইনেবল করুন' : 'Enable') . '</button>';
-				} else {
-					$uriprocess = "'./?disable-ip-binding=" . $id . "&session=" . $session . "'";
-					echo '<button type="button" class="ngw-ipb-dropdown-item" onclick="ngwCloseAllIpbDropdowns(); loadpage(' . $uriprocess . ')"><i class="fa fa-unlock"></i> ' . ($isBn ? 'ডিজেবল করুন' : 'Disable') . '</button>';
-				}
-				$delConfirmMsg = $isBn
-					? ('আপনি কি নিশ্চিত যে এই বাইন্ডিং (' . ($maca !== '' ? $maca : $addr) . ') ডিলিট করতে চান?')
-					: ('Are you sure to delete (' . ($maca !== '' ? $maca : $addr) . ')?');
-				$delUrl = './?remove-ip-binding=' . $id . '&mac=' . rawurlencode($maca) . '&addr=' . rawurlencode($addr) . '&session=' . rawurlencode($session);
-			?>
-			<button type="button" class="ngw-ipb-dropdown-item is-danger" onclick="ngwCloseAllIpbDropdowns(); if(confirm(<?= json_encode($delConfirmMsg); ?>)){loadpage(<?= json_encode($delUrl); ?>)}">
-				<i class="fa fa-trash"></i> <?= $isBn ? 'রিমুভ' : 'Remove'; ?>
-			</button>
-			<?php } ?>
-		</div>
+  	<?php if ($canManageBinding || $canEditBinding) {
+		$toggleUrl = ($bdisabled == "true")
+			? ("./?enable-ip-binding=" . rawurlencode((string)$id) . "&session=" . rawurlencode((string)$session))
+			: ("./?disable-ip-binding=" . rawurlencode((string)$id) . "&session=" . rawurlencode((string)$session));
+		$delConfirmMsg = $isBn
+			? ('আপনি কি নিশ্চিত যে এই বাইন্ডিং (' . ($maca !== '' ? $maca : $addr) . ') ডিলিট করতে চান?')
+			: ('Are you sure to delete (' . ($maca !== '' ? $maca : $addr) . ')?');
+		$delUrl = './?remove-ip-binding=' . rawurlencode((string)$id) . '&mac=' . rawurlencode((string)$maca) . '&addr=' . rawurlencode((string)$addr) . '&session=' . rawurlencode((string)$session);
+	?>
+		<button type="button" class="ngw-ipb-dots-btn ngw-gl-raw<?= ($bdisabled == 'true') ? ' is-disabled-user' : ''; ?>"
+			onclick="ngwToggleIpbDropdown(event, this)"
+			data-bind="<?= $jsBindData; ?>"
+			data-disabled="<?= ($bdisabled == 'true') ? '1' : '0'; ?>"
+			data-toggle-url="<?= $canManageBinding ? htmlspecialchars($toggleUrl, ENT_QUOTES, 'UTF-8') : ''; ?>"
+			data-del-url="<?= $canManageBinding ? htmlspecialchars($delUrl, ENT_QUOTES, 'UTF-8') : ''; ?>"
+			data-del-msg="<?= $canManageBinding ? htmlspecialchars($delConfirmMsg, ENT_QUOTES, 'UTF-8') : ''; ?>"
+			title="<?= $isBn ? 'অ্যাকশন অপশন' : 'Action Options'; ?>"><i class="fa fa-ellipsis-v"></i></button>
   	<?php } else {
 		echo "<span style='opacity:0.4;'>-</span>";
 	} ?>
@@ -745,7 +677,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
           <span class="ngw-ipb-modal-sub"><?= $isBn ? 'ডিভাইসের MAC/IP কনফিগারেশন ও এক্সেস পলিসি সংরক্ষণ করুন' : 'Configure device MAC/IP & access policy'; ?></span>
         </div>
       </div>
-      <button type="button" class="ngw-ipb-modal-close-btn" onclick="ngwCloseIpbModal()" title="<?= $_close ?>">&times;</button>
+      <button type="button" class="ngw-ipb-modal-close-btn ngw-gl-raw" onclick="ngwCloseIpbModal()" title="<?= $_close ?>">&times;</button>
     </div>
 
     <div class="ngw-ipb-modal-body">
@@ -776,7 +708,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
               <label class="ngw-ipb-field-label" style="margin-bottom:0;">
                 <span><?= $isBn ? 'অ্যাড্রেস / আইপি (Address)' : 'Address (IP)'; ?> <small style="opacity:0.65; font-weight:normal;">(<?= $isBn ? 'ফাঁকা = শুধু MAC' : 'Blank = MAC Only'; ?>)</small></span>
               </label>
-              <button type="button" class="ngw-ipb-clear-btn" onclick="document.getElementById('ngwIpbAddr').value=''; document.getElementById('ngwIpbToAddr').value='';" title="<?= $isBn ? 'আইপি মুছে শুধু MAC দিয়ে বাইন্ডিং করুন' : 'Clear IP to bind by MAC only'; ?>">
+              <button type="button" class="ngw-ipb-clear-btn ngw-gl-raw" onclick="document.getElementById('ngwIpbAddr').value=''; document.getElementById('ngwIpbToAddr').value='';" title="<?= $isBn ? 'আইপি মুছে শুধু MAC দিয়ে বাইন্ডিং করুন' : 'Clear IP to bind by MAC only'; ?>">
                 <i class="fa fa-eraser"></i> <?= $isBn ? 'শুধু MAC (IP মুছুন)' : 'MAC Only (Clear IP)'; ?>
               </button>
             </div>
@@ -791,7 +723,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
               <label class="ngw-ipb-field-label" style="margin-bottom:0;">
                 <span><?= $isBn ? 'টু অ্যাড্রেস (To Address)' : 'To Address'; ?> <small style="opacity:0.65; font-weight:normal;">(<?= $isBn ? 'ঐচ্ছিক' : 'Optional'; ?>)</small></span>
               </label>
-              <button type="button" class="ngw-ipb-clear-btn" style="padding:1px 5px; font-size:10px;" onclick="document.getElementById('ngwIpbToAddr').value='';">
+              <button type="button" class="ngw-ipb-clear-btn ngw-gl-raw" style="padding:1px 5px; font-size:10px;" onclick="document.getElementById('ngwIpbToAddr').value='';">
                 <?= $isBn ? 'মুছুন' : 'Clear'; ?>
               </button>
             </div>
@@ -945,29 +877,103 @@ function ngwOpenIpbModal(item) {
     document.getElementById('ngwIpbServer').value = 'all';
     ngwSelectIpbType('bypassed');
   }
-  document.getElementById('ngwIpbModal').style.display = 'flex';
-}
-function ngwCloseIpbModal() {
-  document.getElementById('ngwIpbModal').style.display = 'none';
-}
-function ngwCloseAllIpbDropdowns() {
-  var menus = document.querySelectorAll('.ngw-ipb-dropdown-menu');
-  for (var i = 0; i < menus.length; i++) {
-    menus[i].style.display = 'none';
+  var modal = document.getElementById('ngwIpbModal');
+  if (modal) {
+    if (modal.parentNode !== document.body) document.body.appendChild(modal);
+    modal.style.display = 'flex';
   }
 }
-function ngwToggleIpbDropdown(e, btn) {
-  e.stopPropagation();
-  var menu = btn.nextElementSibling;
-  if (!menu || !menu.classList.contains('ngw-ipb-dropdown-menu')) return;
-  var isOpen = menu.style.display === 'block';
-  ngwCloseAllIpbDropdowns();
-  if (!isOpen) {
-    var rect = btn.getBoundingClientRect();
+function ngwCloseIpbModal() {
+  var modal = document.getElementById('ngwIpbModal');
+  if (modal) modal.style.display = 'none';
+}
+</script>
+<?php } ?>
+
+<?php if ($canManageBinding || $canEditBinding) { ?>
+<div id="ngwIpbFloatingMenu" class="ngw-floating-action-menu" role="menu">
+  <?php if ($canEditBinding) { ?>
+  <button type="button" id="ngwIpbMenuEditBtn" class="ngw-floating-action-item is-info ngw-gl-raw">
+    <i class="fa fa-edit"></i><span><?= $isBn ? 'এডিট' : 'Edit'; ?></span>
+  </button>
+  <?php } ?>
+  <?php if ($canManageBinding) { ?>
+  <button type="button" id="ngwIpbMenuToggleBtn" class="ngw-floating-action-item ngw-gl-raw">
+    <i class="fa fa-unlock" id="ngwIpbMenuToggleIcon"></i><span id="ngwIpbMenuToggleTxt"><?= $isBn ? 'ডিজেবল করুন' : 'Disable'; ?></span>
+  </button>
+  <button type="button" id="ngwIpbMenuDelBtn" class="ngw-floating-action-item is-danger ngw-gl-raw">
+    <i class="fa fa-trash"></i><span><?= $isBn ? 'রিমুভ' : 'Remove'; ?></span>
+  </button>
+  <?php } ?>
+</div>
+<script>
+(function() {
+  var isBn = <?= $isBn ? 'true' : 'false'; ?>;
+  var activeBtn = null;
+  var curBind = null;
+  var curToggleUrl = '';
+  var curDelUrl = '';
+  var curDelMsg = '';
+  var menu = document.getElementById('ngwIpbFloatingMenu');
+  if (menu && menu.parentNode !== document.body) {
+    document.body.appendChild(menu);
+  }
+
+  window.ngwCloseAllIpbDropdowns = function() {
+    if (menu) menu.style.display = 'none';
+    if (activeBtn) {
+      activeBtn.classList.remove('is-open');
+      activeBtn = null;
+    }
+  };
+
+  window.ngwToggleIpbDropdown = function(e, btn) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (!menu || !btn) return;
+    var wasSameOpen = (menu.style.display === 'block' && activeBtn === btn);
+    window.ngwCloseAllIpbDropdowns();
+    if (wasSameOpen) return;
+
+    try {
+      curBind = JSON.parse(btn.getAttribute('data-bind') || 'null');
+    } catch (err) {
+      curBind = null;
+    }
+    var isDisabled = btn.getAttribute('data-disabled') === '1';
+    curToggleUrl = btn.getAttribute('data-toggle-url') || '';
+    curDelUrl = btn.getAttribute('data-del-url') || '';
+    curDelMsg = btn.getAttribute('data-del-msg') || 'Remove?';
+
+    var editBtn = document.getElementById('ngwIpbMenuEditBtn');
+    if (editBtn) editBtn.style.display = curBind ? 'flex' : 'none';
+
+    var togBtn = document.getElementById('ngwIpbMenuToggleBtn');
+    var togIco = document.getElementById('ngwIpbMenuToggleIcon');
+    var togTxt = document.getElementById('ngwIpbMenuToggleTxt');
+    if (togBtn) {
+      togBtn.style.display = curToggleUrl ? 'flex' : 'none';
+      togBtn.classList.toggle('is-warning', isDisabled);
+      if (togIco) togIco.className = 'fa ' + (isDisabled ? 'fa-lock' : 'fa-unlock');
+      if (togTxt) togTxt.textContent = isDisabled ? (isBn ? 'ইনেবল করুন' : 'Enable') : (isBn ? 'ডিজেবল করুন' : 'Disable');
+    }
+
+    var delBtn = document.getElementById('ngwIpbMenuDelBtn');
+    if (delBtn) delBtn.style.display = curDelUrl ? 'flex' : 'none';
+
+    if (menu.parentNode !== document.body) document.body.appendChild(menu);
+    menu.style.visibility = 'hidden';
     menu.style.display = 'block';
-    var menuWidth = menu.offsetWidth || 145;
-    var menuHeight = menu.offsetHeight || 90;
+
+    var rect = btn.getBoundingClientRect();
+    var menuWidth = menu.offsetWidth || 156;
+    var menuHeight = menu.offsetHeight || 110;
     var left = rect.left;
+    if (left + menuWidth > window.innerWidth - 8) {
+      left = Math.max(8, rect.right - menuWidth);
+    }
     if (left + menuWidth > window.innerWidth - 8) {
       left = Math.max(8, window.innerWidth - menuWidth - 8);
     }
@@ -977,14 +983,58 @@ function ngwToggleIpbDropdown(e, btn) {
     }
     menu.style.left = left + 'px';
     menu.style.top = top + 'px';
+    menu.style.visibility = 'visible';
+    activeBtn = btn;
+    btn.classList.add('is-open');
+  };
+
+  var editEl = document.getElementById('ngwIpbMenuEditBtn');
+  if (editEl) {
+    editEl.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var item = curBind;
+      window.ngwCloseAllIpbDropdowns();
+      if (item && typeof ngwOpenIpbModal === 'function') {
+        ngwOpenIpbModal(item);
+      }
+    });
   }
-}
-document.addEventListener('click', function(e) {
-  if (!e.target.closest('.ngw-ipb-dropdown-menu') && !e.target.closest('.ngw-ipb-dots-btn')) {
-    ngwCloseAllIpbDropdowns();
+  var togEl = document.getElementById('ngwIpbMenuToggleBtn');
+  if (togEl) {
+    togEl.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var url = curToggleUrl;
+      window.ngwCloseAllIpbDropdowns();
+      if (url) {
+        if (typeof loadpage === 'function') loadpage(url);
+        else window.location = url;
+      }
+    });
   }
-});
-window.addEventListener('resize', ngwCloseAllIpbDropdowns);
-window.addEventListener('scroll', ngwCloseAllIpbDropdowns, true);
+  var delEl = document.getElementById('ngwIpbMenuDelBtn');
+  if (delEl) {
+    delEl.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var url = curDelUrl;
+      var msg = curDelMsg;
+      window.ngwCloseAllIpbDropdowns();
+      if (url && confirm(msg)) {
+        if (typeof loadpage === 'function') loadpage(url);
+        else window.location = url;
+      }
+    });
+  }
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || (!e.target.closest('#ngwIpbFloatingMenu') && !e.target.closest('.ngw-ipb-dots-btn'))) {
+      window.ngwCloseAllIpbDropdowns();
+    }
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') window.ngwCloseAllIpbDropdowns();
+  });
+  window.addEventListener('resize', window.ngwCloseAllIpbDropdowns);
+  window.addEventListener('scroll', window.ngwCloseAllIpbDropdowns, true);
+})();
 </script>
 <?php } ?>

@@ -130,157 +130,11 @@
     });
   }
 
-  function collectSidenavCommands() {
-    var sidenav = document.getElementById('sidenav');
-    if (!sidenav) return [];
-    var anchors = sidenav.querySelectorAll('a[href]');
-    var seen = {};
-    var items = [];
-    for (var i = 0; i < anchors.length; i++) {
-      var a = anchors[i];
-      var href = (a.getAttribute('href') || '').trim();
-      if (!href || href === '#' || href.indexOf('javascript:') === 0) continue;
-      var label = (a.textContent || '').replace(/\s+/g, ' ').trim();
-      if (!label) continue;
-      var key = href + '|' + label;
-      if (seen[key]) continue;
-      seen[key] = true;
-      var iconEl = a.querySelector('i');
-      var iconCls = iconEl ? iconEl.className : 'fa fa-arrow-right';
-      items.push({
-        label: label,
-        href: href,
-        icon: iconCls,
-        isActive: a.classList.contains('active')
-      });
-    }
-    return items;
-  }
-
-  function initGlassCommandPalette() {
-    var navbarLeft = document.querySelector('#navbar .navbar-left');
-    var sidenav = document.getElementById('sidenav');
-    if (!navbarLeft || !sidenav) return;
-    if (document.getElementById('ngwGlCmdTrigger')) return;
-
-    var isBn = window.NGW_UI_CONFIG && window.NGW_UI_CONFIG.lang === 'bn';
-
-    // Inject Glass Spotlight trigger button into top island
-    var trigger = document.createElement('button');
-    trigger.type = 'button';
-    trigger.id = 'ngwGlCmdTrigger';
-    trigger.className = 'ngw-gl-cmd-trigger ngw-gl-raw';
-    trigger.title = isBn ? 'কুইক মেনু সার্চ (Ctrl+K)' : 'Quick Command Launcher (Ctrl+K)';
-    trigger.innerHTML =
-      '<i class="fa fa-search" aria-hidden="true"></i>' +
-      '<span class="ngw-gl-cmd-label">' + (isBn ? 'কুইক মেনু...' : 'Quick Jump...') + '</span>' +
-      '<span class="ngw-gl-cmd-kbd">Ctrl K</span>';
-
-    var cpage = document.getElementById('cpage');
-    if (cpage && cpage.parentNode === navbarLeft) {
-      navbarLeft.insertBefore(trigger, cpage.nextSibling);
-    } else {
-      navbarLeft.appendChild(trigger);
-    }
-
-    // Create Glass Spotlight Modal
-    var backdrop = document.createElement('div');
-    backdrop.id = 'ngwGlCmdBackdrop';
-    backdrop.className = 'ngw-gl-cmd-backdrop';
-    backdrop.innerHTML =
-      '<div class="ngw-gl-cmd-dialog" role="dialog" aria-modal="true" aria-label="Quick Launcher">' +
-        '<div class="ngw-gl-cmd-head">' +
-          '<i class="fa fa-search" aria-hidden="true"></i>' +
-          '<input type="text" id="ngwGlCmdInput" class="ngw-gl-cmd-input" autocomplete="off" placeholder="' +
-            (isBn ? 'যেকোনো মেনু বা অপশন খুঁজুন...' : 'Jump to any menu or system page...') + '">' +
-          '<button type="button" id="ngwGlCmdClose" class="btn" style="padding:4px 9px;font-size:12px;">ESC</button>' +
-        '</div>' +
-        '<div id="ngwGlCmdList" class="ngw-gl-cmd-list"></div>' +
-      '</div>';
-    document.body.appendChild(backdrop);
-
-    var input = document.getElementById('ngwGlCmdInput');
-    var listEl = document.getElementById('ngwGlCmdList');
-    var closeBtn = document.getElementById('ngwGlCmdClose');
-    var allCommands = [];
-
-    function renderCommands(query) {
-      if (!listEl) return;
-      var q = (query || '').trim().toLowerCase();
-      listEl.innerHTML = '';
-      var shown = 0;
-      for (var i = 0; i < allCommands.length; i++) {
-        var cmd = allCommands[i];
-        if (q !== '' && cmd.label.toLowerCase().indexOf(q) === -1) continue;
-        var a = document.createElement('a');
-        a.href = cmd.href;
-        a.className = 'ngw-gl-cmd-item' + (cmd.isActive ? ' is-focused' : '');
-        a.innerHTML =
-          '<span class="ngw-gl-cmd-item-left">' +
-            '<i class="' + cmd.icon.replace(/"/g, '') + '" aria-hidden="true"></i>' +
-            '<span></span>' +
-          '</span>' +
-          '<i class="fa fa-angle-right" style="opacity:0.55;" aria-hidden="true"></i>';
-        a.querySelector('.ngw-gl-cmd-item-left span').textContent = cmd.label;
-        listEl.appendChild(a);
-        shown++;
-      }
-      if (shown === 0) {
-        var empty = document.createElement('div');
-        empty.style.cssText = 'padding:22px 12px;text-align:center;opacity:0.7;font-size:13px;';
-        empty.textContent = isBn ? 'কোনো মেনু অপশন পাওয়া যায়নি।' : 'No matching menu options found.';
-        listEl.appendChild(empty);
-      }
-    }
-
-    function openPalette() {
-      allCommands = collectSidenavCommands();
-      if (input) input.value = '';
-      renderCommands('');
-      backdrop.classList.add('is-open');
-      if (input) {
-        setTimeout(function () { input.focus(); }, 30);
-      }
-    }
-
-    function closePalette() {
-      backdrop.classList.remove('is-open');
-    }
-
-    trigger.addEventListener('click', openPalette);
-    if (closeBtn) closeBtn.addEventListener('click', closePalette);
-    backdrop.addEventListener('click', function (ev) {
-      if (ev.target === backdrop) closePalette();
-    });
-    if (input) {
-      input.addEventListener('input', function () {
-        renderCommands(input.value);
-      });
-      input.addEventListener('keydown', function (ev) {
-        if (ev.key === 'Enter') {
-          var firstLink = listEl ? listEl.querySelector('a.ngw-gl-cmd-item') : null;
-          if (firstLink) {
-            window.location.href = firstLink.href;
-          }
-        }
-      });
-    }
-
+  function bindEscapeClose() {
     document.addEventListener('keydown', function (ev) {
       if (!isGlassOs()) return;
-      if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'k' || ev.key === 'K')) {
-        ev.preventDefault();
-        if (backdrop.classList.contains('is-open')) {
-          closePalette();
-        } else {
-          openPalette();
-        }
-      } else if (ev.key === 'Escape') {
-        if (backdrop.classList.contains('is-open')) {
-          closePalette();
-        } else if (document.body.classList.contains('ngw-gl-drawer-open')) {
-          document.body.classList.remove('ngw-gl-drawer-open');
-        }
+      if (ev.key === 'Escape' && document.body.classList.contains('ngw-gl-drawer-open')) {
+        document.body.classList.remove('ngw-gl-drawer-open');
       }
     });
   }
@@ -290,7 +144,7 @@
     cleanLegacyInlineLayout();
     neutralizeLegacyResizeHandler();
     bindNavToggle();
-    initGlassCommandPalette();
+    bindEscapeClose();
 
     // Re-clean after delayed legacy scripts finish binding
     setTimeout(cleanLegacyInlineLayout, 80);

@@ -386,6 +386,7 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
 <div class="card">
 <div class="card-header">
     <h3><i class="fa fa-users"></i> <?= $_users ?>
+      <span id="cuser" style="font-size:12px; opacity:0.85; font-weight:normal;">(<?= (int)$counttuser; ?>)</span>
       <span style="font-size: 14px">
          <?php if (hasResellerPermission('add_user')) { ?>
          &nbsp; | &nbsp; <a href="./?hotspot-user=add&session=<?= $session; ?>" title="Add User"><i class="fa fa-user-plus"></i> <?= $_add ?></a>
@@ -405,7 +406,7 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
                ? "কোনো ওয়ার্নিং ইউজার নেই"
                : "No warning users");
          ?>
-         &nbsp; | &nbsp; <button type="button" id="ngwWarnFilterBtn" class="ngw-uwarn-topbtn<?= $warningTotal === 0 ? ' is-zero' : ''; ?><?= ($initialWarnFilter && $warningTotal > 0) ? ' is-active' : ''; ?>" title="<?= htmlspecialchars($warnTopTitle, ENT_QUOTES, 'UTF-8'); ?>" onclick="ngwToggleUserWarnFilter()"><i class="fa fa-exclamation-triangle"></i> <span><?= $warningTotal; ?></span></button>
+         &nbsp; | &nbsp; <button type="button" id="ngwWarnFilterBtn" class="ngw-uwarn-topbtn ngw-gl-raw<?= $warningTotal === 0 ? ' is-zero' : ''; ?><?= ($initialWarnFilter && $warningTotal > 0) ? ' is-active' : ''; ?>" title="<?= htmlspecialchars($warnTopTitle, ENT_QUOTES, 'UTF-8'); ?>" onclick="ngwToggleUserWarnFilter()"><i class="fa fa-exclamation-triangle"></i> <span><?= $warningTotal; ?></span></button>
         </span>  &nbsp;
         <small id="loader" style="display: none;" ><i><i class='fa fa-circle-o-notch fa-spin'></i> <?= $_processing ?> </i></small>
     </h3>
@@ -418,7 +419,7 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
       <i class="fa fa-check-circle" aria-hidden="true"></i>
       <span><?= htmlspecialchars((string)$ngwHotspotUsersNotice['message'], ENT_QUOTES, 'UTF-8'); ?></span>
     </div>
-    <button type="button" class="ngw-user-notice-close" onclick="var n=document.getElementById('ngwUserDeleteNotice');if(n)n.style.display='none';" aria-label="Close">&times;</button>
+    <button type="button" class="ngw-user-notice-close ngw-gl-raw" onclick="var n=document.getElementById('ngwUserDeleteNotice');if(n)n.style.display='none';" aria-label="Close">&times;</button>
   </div>
   <?php } ?>
   <div class="row">
@@ -518,7 +519,7 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
 <table id="dataTable" class="table table-bordered table-hover text-nowrap">
   <thead>
   <tr>
-    <th style="min-width:50px;" class="align-middle text-center" id="cuser"><?= $counttuser; ?></th>
+    <th style="width:1%; text-align:center;" class="align-middle"><?= ($langid === 'bn') ? 'অ্যাকশন' : 'Action'; ?></th>
     <th style="min-width:50px;" class="pointer" title="Click to sort"><i class="fa fa-sort"></i> <?= isset($_server) ? $_server : 'Server'; ?></th>
     <th class="pointer" title="Click to sort"><i class="fa fa-sort"></i> <?= $_name ?></th>
     <th class="pointer" title="Click to sort"><i class="fa fa-sort"></i> <?= $_password ?></th>
@@ -578,25 +579,45 @@ for ($i = 0; $i < $TotalReg; $i++) {
 
   echo "<tr" . $rowWarnAttr . ">";
   ?>
-  <td style='text-align:center;'>
-  <?php if (hasResellerPermission('delete_user')) { 
+  <?php
+  $canDelUser = hasResellerPermission('delete_user');
+  $canToggleUser = hasResellerPermission('enable_disable_user');
+  $canEditUser = hasResellerPermission('edit_user');
+  $canViewDetails = (hasResellerPermission('view_users') || hasResellerPermission('reset_voucher'));
+  ?>
+  <td style='text-align:center; white-space:nowrap; width:1%;'>
+  <?php if ($canDelUser || $canToggleUser || $canEditUser || $canViewDetails) {
     $delUserMsg = ($langid === 'bn') ? 'আপনি কি নিশ্চিত যে এই ইউজার (' . $uname . ') ডিলিট করতে চান?' : 'Are you sure to delete username (' . $uname . ')?';
     $delSingleUrl = './?remove-hotspot-user=' . urlencode($uid) . '&session=' . urlencode($session);
     $delSingleStatus = ($langid === 'bn') ? 'ডিলিট হচ্ছে...' : 'Deleting...';
+    $toggleSingleUrl = ($udisabled == "true")
+      ? ('./?enable-hotspot-user=' . urlencode($uid) . '&session=' . urlencode($session))
+      : ('./?disable-hotspot-user=' . urlencode($uid) . '&session=' . urlencode($session));
+    $editSingleUrl = './?hotspot-user=' . rawurlencode((string)$uid) . '&session=' . rawurlencode((string)$session);
+    $dotsClass = 'ngw-dots-btn ngw-gl-raw' . ($udisabled == "true" ? ' is-disabled-user' : '');
   ?>
-  <i class='fa fa-minus-square text-danger pointer' onclick='if(confirm(<?= json_encode($delUserMsg); ?>)){ngwRunHotspotDelete(<?= json_encode($delSingleUrl); ?>, <?= json_encode($delSingleStatus); ?>, this);}' title='Remove <?= htmlspecialchars($uname, ENT_QUOTES); ?>'></i>&nbsp;&nbsp;&nbsp;
+  <button type="button" class="<?= $dotsClass; ?>" onclick="ngwToggleUserDropdown(event, this)"
+    data-uid="<?= htmlspecialchars((string)$uid, ENT_QUOTES, 'UTF-8'); ?>"
+    data-uname="<?= htmlspecialchars((string)$uname, ENT_QUOTES, 'UTF-8'); ?>"
+    <?php if ($canDelUser) { ?>
+    data-del-url="<?= htmlspecialchars($delSingleUrl, ENT_QUOTES, 'UTF-8'); ?>"
+    data-del-msg="<?= htmlspecialchars($delUserMsg, ENT_QUOTES, 'UTF-8'); ?>"
+    data-del-status="<?= htmlspecialchars($delSingleStatus, ENT_QUOTES, 'UTF-8'); ?>"
+    <?php } ?>
+    <?php if ($canToggleUser) { ?>
+    data-toggle-url="<?= htmlspecialchars($toggleSingleUrl, ENT_QUOTES, 'UTF-8'); ?>"
+    data-disabled="<?= ($udisabled == "true") ? '1' : '0'; ?>"
+    <?php } ?>
+    <?php if ($canEditUser) { ?>
+    data-edit-url="<?= htmlspecialchars($editSingleUrl, ENT_QUOTES, 'UTF-8'); ?>"
+    <?php } ?>
+    title="<?= ($langid === 'bn') ? 'অ্যাকশন অপশন' : 'Action Options'; ?>"
+    aria-haspopup="menu" aria-expanded="false"><i class="fa fa-ellipsis-v"></i></button>
+  <?php } else { ?>
+  <span style="opacity:0.4;">-</span>
   <?php } ?>
+  </td>
   <?php
-  if (hasResellerPermission('enable_disable_user')) {
-    if ($udisabled == "true") {
-      $uriprocess = "'./?enable-hotspot-user=" . $uid . "&session=" . $session."'";
-      echo '<span class="text-warning pointer" title="Enable User ' . $uname . '"  onclick="loadpage('.$uriprocess.')"><i class="fa fa-lock "></i></span>';
-    } else {
-      $uriprocess = "'./?disable-hotspot-user=" . $uid . "&session=" . $session."'";
-      echo '<span class="pointer" title="Disable User ' . $uname . '"  onclick="loadpage('.$uriprocess.')"><i class="fa fa-unlock "></i></span>';
-    }
-  }
-  echo '</td>';
   echo "<td>" . $userver . "</td>";
   
   // Resolve user mode & handle SSL/ROS7 empty password
@@ -624,7 +645,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
       ? ('./?hotspot-user=' . rawurlencode($uid) . '&session=' . rawurlencode($session))
       : '';
     $wCommentCleanDisp = normalizeActivatedVoucherComment($ucomment);
-    $warnBtnHtml = ' <button type="button" class="ngw-uwarn-btn"'
+    $warnBtnHtml = ' <button type="button" class="ngw-uwarn-btn ngw-gl-raw"'
       . ' title="' . htmlspecialchars($uWarn['reason'], ENT_QUOTES, 'UTF-8') . '"'
       . ' data-w-user="' . htmlspecialchars($uname, ENT_QUOTES, 'UTF-8') . '"'
       . ' data-w-label="' . htmlspecialchars($uWarn['short_label'], ENT_QUOTES, 'UTF-8') . '"'
@@ -640,17 +661,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
       . '<i class="fa fa-exclamation-triangle"></i></button>';
   }
 
-  if (hasResellerPermission('edit_user')) {
-    echo "<td><a title='Open User " . $uname . "' href=./?hotspot-user=" . $uid . "&session=" . $session . "><i class='fa fa-edit'></i> " . $uname . " </a></td>";
-  } else {
-    echo "<td>";
-    if (hasResellerPermission('reset_voucher') && $uname !== 'default-trial') {
-      echo "<a title='" . htmlspecialchars($_check_voucher, ENT_QUOTES) . "' href='./?hotspot=reset-voucher&voucher=" . rawurlencode($uname) . "&session=" . rawurlencode($session) . "'>" . htmlspecialchars($uname) . "</a>";
-    } else {
-      echo htmlspecialchars($uname);
-    }
-    echo "</td>";
-  }
+  echo "<td>" . htmlspecialchars((string)$uname, ENT_QUOTES, 'UTF-8') . "</td>";
   // Password column
   if ($usermode == "vc") {
     echo "<td style='font-family:monospace; color:#888;' title='Voucher Code (Password equals Username)'>= " . htmlspecialchars($uname) . "</td>";
@@ -658,11 +669,8 @@ for ($i = 0; $i < $TotalReg; $i++) {
     echo "<td style='font-family:monospace; font-weight:bold;'>" . htmlspecialchars($upass !== '' ? $upass : '-') . "</td>";
   }
 
-  // Warning column (Check Voucher + Yellow Warning button)
+  // Warning column (Only Warning button)
   echo '<td class="text-center" style="white-space:nowrap;">';
-  if (hasResellerPermission('reset_voucher') && $uname !== 'default-trial') {
-    echo "<a title='" . htmlspecialchars($_check_voucher, ENT_QUOTES) . "' href='./?hotspot=reset-voucher&voucher=" . rawurlencode($uname) . "&session=" . rawurlencode($session) . "' style='opacity:0.85;'><i class='fa fa-search'></i></a>";
-  }
   echo $warnBtnHtml;
   echo '</td>';
   echo "<td>" . $uprofile . "</td>";
@@ -706,7 +714,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
         <span id="ngwUwUser">-</span>
         <span class="ngw-uwarn-pill" id="ngwUwBadge">-</span>
       </h3>
-      <button type="button" class="ngw-uwarn-close" onclick="ngwCloseUserWarnModal()" aria-label="Close">&times;</button>
+      <button type="button" class="ngw-uwarn-close ngw-gl-raw" onclick="ngwCloseUserWarnModal()" aria-label="Close">&times;</button>
     </div>
     <div class="card-body">
       <div class="ngw-uwarn-reason" id="ngwUwReason"></div>
@@ -746,7 +754,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
         <i class="fa fa-exclamation-triangle" style="color:#f59e0b;"></i>
         <span><?= ($langid === 'bn') ? 'আপনি কি নিশ্চিত?' : 'Are you sure?'; ?></span>
       </h3>
-      <button type="button" class="ngw-uwarn-close" onclick="ngwCloseResetMacModal()" aria-label="Close">&times;</button>
+      <button type="button" class="ngw-uwarn-close ngw-gl-raw" onclick="ngwCloseResetMacModal()" aria-label="Close">&times;</button>
     </div>
     <div class="card-body">
       <div class="ngw-rmac-options" role="radiogroup" aria-label="<?= ($langid === 'bn') ? 'ম্যাক রিসেট অপশন' : 'Reset MAC option'; ?>">
@@ -796,7 +804,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
     }
     var cntEl = document.getElementById('cuser');
     if (cntEl) {
-      cntEl.textContent = (warnOnly || q !== '') ? (shown + '/' + totalUsers) : String(totalUsers);
+      cntEl.textContent = (warnOnly || q !== '') ? ('(' + shown + '/' + totalUsers + ')') : ('(' + totalUsers + ')');
     }
   }
 
@@ -811,6 +819,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
   window.ngwOpenUserWarnModal = function(btn) {
     var modal = document.getElementById('ngwUserWarnModal');
     if (!modal || !btn) return;
+    if (modal.parentNode !== document.body) document.body.appendChild(modal);
     document.getElementById('ngwUwUser').textContent = btn.getAttribute('data-w-user') || '-';
     document.getElementById('ngwUwBadge').textContent = btn.getAttribute('data-w-label') || 'Warning';
     document.getElementById('ngwUwReason').textContent = btn.getAttribute('data-w-reason') || '';
@@ -915,6 +924,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
   window.ngwOpenResetMacModal = function() {
     var modal = document.getElementById('ngwResetMacModal');
     if (!modal) return;
+    if (modal.parentNode !== document.body) document.body.appendChild(modal);
     var allRadio = document.querySelector('input[name="ngw_reset_mac_scope"][value="all"]');
     if (allRadio) allRadio.checked = true;
     ngwSyncResetMacOptUI();
@@ -978,5 +988,336 @@ for ($i = 0; $i < $TotalReg; $i++) {
   }
 })();
 </script>
+
+<?php
+$canViewDetailsGlobal = (hasResellerPermission('view_users') || hasResellerPermission('reset_voucher'));
+$canAnyUserAction = (hasResellerPermission('delete_user') || hasResellerPermission('enable_disable_user') || hasResellerPermission('edit_user') || $canViewDetailsGlobal);
+if ($canAnyUserAction) {
+?>
+<?php if ($canViewDetailsGlobal) { ?>
+<div class="ngw-uwarn-backdrop" id="ngwUserDetailsModal">
+  <div class="card ngw-uwarn-modal" style="max-width:580px;">
+    <div class="card-header">
+      <h3 style="margin:0; font-size:14px; display:flex; align-items:center; gap:7px;">
+        <i class="fa fa-id-card-o text-info"></i>
+        <span><?= htmlspecialchars(isset($_voucher_details) ? $_voucher_details : 'Voucher Details', ENT_QUOTES, 'UTF-8'); ?></span>
+        <span id="ngwUdTitleName" style="font-size:12px; opacity:0.8; font-weight:600;"></span>
+      </h3>
+      <button type="button" class="ngw-uwarn-close ngw-gl-raw" onclick="ngwCloseUserDetailsModal()" aria-label="Close">&times;</button>
+    </div>
+    <div class="card-body" style="max-height:80vh; overflow-y:auto;">
+      <div id="ngwUdBody" style="font-size:13px;"></div>
+      <div class="ngw-uwarn-foot">
+        <button type="button" class="btn bg-secondary" style="padding:4px 12px; font-size:12px;" onclick="ngwCloseUserDetailsModal()"><?= ($langid === 'bn') ? 'বন্ধ' : 'Close'; ?></button>
+      </div>
+    </div>
+  </div>
+</div>
+<?php } ?>
+
+<div id="ngwUsersFloatingMenu" class="ngw-floating-action-menu" role="menu">
+  <?php if (hasResellerPermission('delete_user')) { ?>
+  <button type="button" id="ngwUserMenuDelBtn" class="ngw-floating-action-item is-danger ngw-gl-raw" role="menuitem">
+    <i class="fa fa-trash"></i><span><?= ($langid === 'bn') ? 'রিমুভ' : 'Remove'; ?></span>
+  </button>
+  <?php } ?>
+  <?php if (hasResellerPermission('enable_disable_user')) { ?>
+  <button type="button" id="ngwUserMenuToggleBtn" class="ngw-floating-action-item is-warning ngw-gl-raw" role="menuitem">
+    <i class="fa fa-lock"></i><span id="ngwUserMenuToggleTxt"><?= ($langid === 'bn') ? 'ডিজিবল' : 'Disable'; ?></span>
+  </button>
+  <?php } ?>
+  <?php if (hasResellerPermission('edit_user')) { ?>
+  <a href="#" id="ngwUserMenuEditBtn" class="ngw-floating-action-item is-info ngw-gl-raw" role="menuitem">
+    <i class="fa fa-edit"></i><span><?= ($langid === 'bn') ? 'এডিট' : 'Edit'; ?></span>
+  </a>
+  <?php } ?>
+  <?php if ($canViewDetailsGlobal) { ?>
+  <button type="button" id="ngwUserMenuDetailsBtn" class="ngw-floating-action-item ngw-gl-raw" role="menuitem">
+    <i class="fa fa-id-card-o"></i><span>Details</span>
+  </button>
+  <?php } ?>
+</div>
+<script>
+(function() {
+  var isBn = <?= ($langid === 'bn') ? 'true' : 'false'; ?>;
+  var sessionId = <?= json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+  var activeBtn = null;
+  var curDelUrl = '';
+  var curDelMsg = '';
+  var curDelStatus = '';
+  var curToggleUrl = '';
+  var curUid = '';
+  var curUname = '';
+  var activeDetailUid = '';
+  var activeDetailUname = '';
+  var udCsrf = '';
+  var udMutated = false;
+
+  var menu = document.getElementById('ngwUsersFloatingMenu');
+  if (menu && menu.parentNode !== document.body) {
+    document.body.appendChild(menu);
+  }
+  var detailsModal = document.getElementById('ngwUserDetailsModal');
+  if (detailsModal && detailsModal.parentNode !== document.body) {
+    document.body.appendChild(detailsModal);
+  }
+
+  window.ngwCloseUserDropdowns = function() {
+    if (menu) menu.style.display = 'none';
+    if (activeBtn) {
+      activeBtn.classList.remove('is-open');
+      activeBtn.setAttribute('aria-expanded', 'false');
+      activeBtn = null;
+    }
+  };
+
+  window.ngwCloseUserDetailsModal = function() {
+    if (detailsModal) detailsModal.classList.remove('open');
+    if (udMutated) {
+      udMutated = false;
+      window.location.reload();
+    }
+  };
+
+  function setDetailsLoading() {
+    var body = document.getElementById('ngwUdBody');
+    if (!body) return;
+    body.innerHTML = '<div style="padding:24px 12px; text-align:center; opacity:0.85;"><i class="fa fa-circle-o-notch fa-spin fa-2x"></i><div style="margin-top:8px;">' + (isBn ? 'তথ্য লোড হচ্ছে...' : 'Loading details...') + '</div></div>';
+  }
+
+  function showDetailsError(msg) {
+    var body = document.getElementById('ngwUdBody');
+    if (!body) return;
+    body.innerHTML = '';
+    var div = document.createElement('div');
+    div.className = 'bg-danger pd-10 radius-3';
+    var ico = document.createElement('i');
+    ico.className = 'fa fa-exclamation-triangle';
+    div.appendChild(ico);
+    div.appendChild(document.createTextNode(' ' + (msg || (isBn ? 'তথ্য লোড করা যায়নি।' : 'Failed to load details.'))));
+    body.appendChild(div);
+  }
+
+  function loadUserDetails(uid, uname) {
+    if (!detailsModal) return;
+    if (detailsModal.parentNode !== document.body) document.body.appendChild(detailsModal);
+    activeDetailUid = uid || '';
+    activeDetailUname = uname || '';
+    var titleEl = document.getElementById('ngwUdTitleName');
+    if (titleEl) titleEl.textContent = activeDetailUname ? ('(' + activeDetailUname + ')') : '';
+    setDetailsLoading();
+    detailsModal.classList.add('open');
+
+    var url = './hotspot/user_details_ajax.php?session=' + encodeURIComponent(sessionId) +
+      '&uid=' + encodeURIComponent(activeDetailUid) +
+      '&uname=' + encodeURIComponent(activeDetailUname);
+
+    fetch(url, { credentials: 'same-origin' })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (!data || !data.ok) {
+          showDetailsError(data && data.error ? data.error : '');
+          return;
+        }
+        if (data.csrf_token) udCsrf = data.csrf_token;
+        var body = document.getElementById('ngwUdBody');
+        if (body) body.innerHTML = data.html || '';
+      })
+      .catch(function() {
+        showDetailsError('');
+      });
+  }
+
+  window.ngwRunUserDetailAction = function(actionName) {
+    if (!actionName || (!activeDetailUname && !activeDetailUid)) return;
+    setDetailsLoading();
+    var form = new URLSearchParams();
+    form.set('session', sessionId);
+    form.set('uid', activeDetailUid);
+    form.set('uname', activeDetailUname);
+    form.set('ud_action', actionName);
+    form.set('csrf_token', udCsrf || '');
+
+    fetch('./hotspot/user_details_ajax.php', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
+      body: form.toString()
+    })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (!data || !data.ok) {
+          showDetailsError(data && data.error ? data.error : '');
+          return;
+        }
+        if (data.csrf_token) udCsrf = data.csrf_token;
+        if (data.mutated) udMutated = true;
+        var body = document.getElementById('ngwUdBody');
+        if (body) body.innerHTML = data.html || '';
+      })
+      .catch(function() {
+        showDetailsError('');
+      });
+  };
+
+  window.ngwToggleUserDropdown = function(e, btn) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (!menu || !btn) return;
+    var wasSame = (menu.style.display === 'block' && activeBtn === btn);
+    window.ngwCloseUserDropdowns();
+    if (wasSame) return;
+
+    curDelUrl = btn.getAttribute('data-del-url') || '';
+    curDelMsg = btn.getAttribute('data-del-msg') || 'Delete user?';
+    curDelStatus = btn.getAttribute('data-del-status') || '';
+    curToggleUrl = btn.getAttribute('data-toggle-url') || '';
+    curUid = btn.getAttribute('data-uid') || '';
+    curUname = btn.getAttribute('data-uname') || '';
+    var isDisabled = (btn.getAttribute('data-disabled') === '1');
+    var editUrl = btn.getAttribute('data-edit-url') || '';
+
+    var delEl = document.getElementById('ngwUserMenuDelBtn');
+    if (delEl) delEl.style.display = curDelUrl ? 'flex' : 'none';
+
+    var toggleEl = document.getElementById('ngwUserMenuToggleBtn');
+    var toggleTxt = document.getElementById('ngwUserMenuToggleTxt');
+    if (toggleEl) {
+      if (curToggleUrl) {
+        toggleEl.style.display = 'flex';
+        var ico = toggleEl.querySelector('i');
+        if (isDisabled) {
+          toggleEl.className = 'ngw-floating-action-item is-info ngw-gl-raw';
+          if (ico) ico.className = 'fa fa-unlock';
+          if (toggleTxt) toggleTxt.textContent = isBn ? 'ইনেবল' : 'Enable';
+        } else {
+          toggleEl.className = 'ngw-floating-action-item is-warning ngw-gl-raw';
+          if (ico) ico.className = 'fa fa-lock';
+          if (toggleTxt) toggleTxt.textContent = isBn ? 'ডিজিবল' : 'Disable';
+        }
+      } else {
+        toggleEl.style.display = 'none';
+      }
+    }
+
+    var editEl = document.getElementById('ngwUserMenuEditBtn');
+    if (editEl) {
+      if (editUrl) {
+        editEl.href = editUrl;
+        editEl.style.display = 'flex';
+      } else {
+        editEl.style.display = 'none';
+      }
+    }
+
+    var detailsEl = document.getElementById('ngwUserMenuDetailsBtn');
+    if (detailsEl) {
+      detailsEl.style.display = (curUname || curUid) ? 'flex' : 'none';
+    }
+
+    if (menu.parentNode !== document.body) document.body.appendChild(menu);
+    menu.style.visibility = 'hidden';
+    menu.style.display = 'block';
+
+    var rect = btn.getBoundingClientRect();
+    var menuW = menu.offsetWidth || 156;
+    var menuH = menu.offsetHeight || 148;
+    var left = rect.left;
+    if (left + menuW > window.innerWidth - 8) {
+      left = Math.max(8, rect.right - menuW);
+    }
+    if (left + menuW > window.innerWidth - 8) {
+      left = Math.max(8, window.innerWidth - menuW - 8);
+    }
+    var top = rect.bottom + 4;
+    if (top + menuH > window.innerHeight - 8) {
+      top = Math.max(8, rect.top - menuH - 4);
+    }
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    menu.style.visibility = 'visible';
+    activeBtn = btn;
+    btn.classList.add('is-open');
+    btn.setAttribute('aria-expanded', 'true');
+  };
+
+  var delBtnEl = document.getElementById('ngwUserMenuDelBtn');
+  if (delBtnEl) {
+    delBtnEl.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var url = curDelUrl;
+      var msg = curDelMsg;
+      var st = curDelStatus;
+      var trig = activeBtn;
+      window.ngwCloseUserDropdowns();
+      if (url && confirm(msg)) {
+        if (typeof ngwRunHotspotDelete === 'function') {
+          ngwRunHotspotDelete(url, st, trig);
+        } else if (typeof loadpage === 'function') {
+          loadpage(url);
+        } else {
+          window.location = url;
+        }
+      }
+    });
+  }
+
+  var toggleBtnEl = document.getElementById('ngwUserMenuToggleBtn');
+  if (toggleBtnEl) {
+    toggleBtnEl.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var url = curToggleUrl;
+      window.ngwCloseUserDropdowns();
+      if (url) {
+        if (typeof loadpage === 'function') loadpage(url);
+        else window.location = url;
+      }
+    });
+  }
+
+  var editBtnEl = document.getElementById('ngwUserMenuEditBtn');
+  if (editBtnEl) {
+    editBtnEl.addEventListener('click', function() {
+      window.ngwCloseUserDropdowns();
+    });
+  }
+
+  var detailsBtnEl = document.getElementById('ngwUserMenuDetailsBtn');
+  if (detailsBtnEl) {
+    detailsBtnEl.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var targetUid = curUid;
+      var targetUname = curUname;
+      window.ngwCloseUserDropdowns();
+      loadUserDetails(targetUid, targetUname);
+    });
+  }
+
+  if (detailsModal) {
+    detailsModal.addEventListener('click', function(e) {
+      if (e.target === detailsModal) window.ngwCloseUserDetailsModal();
+    });
+  }
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || (!e.target.closest('#ngwUsersFloatingMenu') && !e.target.closest('.ngw-dots-btn'))) {
+      window.ngwCloseUserDropdowns();
+    }
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      window.ngwCloseUserDropdowns();
+      window.ngwCloseUserDetailsModal();
+    }
+  });
+  window.addEventListener('resize', window.ngwCloseUserDropdowns);
+  window.addEventListener('scroll', window.ngwCloseUserDropdowns, true);
+})();
+</script>
+<?php } ?>
+
+
 	
 	

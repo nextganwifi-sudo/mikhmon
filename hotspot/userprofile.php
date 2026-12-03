@@ -81,7 +81,14 @@ if (!isset($_SESSION["mikhmon"])) {
 <div class="col-12">
 <div class="card">
 <div class="card-header align-middle">
-    <h3><i class=" fa fa-pie-chart"></i> <?= $_user_profile ?> 
+    <h3><i class=" fa fa-pie-chart"></i> <?= $_user_profile ?>
+    <span style="font-size:12px; opacity:0.85; font-weight:normal;">(<?php
+      if ($countprofile < 2) {
+        echo (int)$countprofile . ($langid === 'bn' ? ' টি আইটেম' : ' item');
+      } else {
+        echo (int)$countprofile . ($langid === 'bn' ? ' টি আইটেম' : ' items');
+      }
+    ?>)</span>
     <?php if (hasResellerPermission('add_profile')) { ?>
     &nbsp; | &nbsp; <a href="./?user-profile=add&session=<?= $session; ?>" title="<?= $_add ?>"><i class="fa fa-user-plus"></i> <?= $_add ?></a>
     <?php } ?>
@@ -96,14 +103,7 @@ if (!isset($_SESSION["mikhmon"])) {
 <table id="tFilter" class="table table-bordered table-hover text-nowrap">
   <thead>
   <tr> 
-		<th style="min-width:50px;" class="text-center" >
-		<?php
-	if ($countprofile < 2) {
-		echo $countprofile . ($langid === 'bn' ? " টি আইটেম  " : " item  ");
-	} elseif ($countprofile > 1) {
-		echo $countprofile . ($langid === 'bn' ? " টি আইটেম   " : " items   ");
-	}
-	?></th>
+		<th style="width:1%; text-align:center;" class="align-middle"><?= ($langid === 'bn') ? 'অ্যাকশন' : 'Action'; ?></th>
 		<th class="align-middle"><?= $_name ?></th>
 		<th class="align-middle"><?= ($langid === 'bn') ? 'শেয়ার্ড<br>ইউজার' : 'Shared<br>Users'; ?></th>
 		<th class="align-middle"><?= ($langid === 'bn') ? 'রেট<br>লিমিট' : 'Rate<br>Limit'; ?></th>
@@ -137,8 +137,13 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	if(empty($pmon) || $chkpmon == "true"){$moncolor = "text-orange";}else{$moncolor = "text-green";}
 	echo "<tr>";
 	?>
-  <td style='text-align:center;'>
-  <?php if (hasResellerPermission('delete_profile')) { 
+  <?php
+  $canDelProf = hasResellerPermission('delete_profile');
+  $canViewProfUsers = hasResellerPermission('view_users');
+  $canEditProf = hasResellerPermission('edit_profile');
+  ?>
+  <td style='text-align:center; white-space:nowrap; width:1%;'>
+  <?php if ($canDelProf || $canViewProfUsers || $canEditProf) {
     if ($profUserCount > 0) {
       $delProfMsg = ($langid === 'bn')
         ? ('আপনি কি প্রোফাইলটি ডিলিট করতে নিশ্চিত (' . $pname . ')? সতর্কতা: এই প্রোফাইলে বর্তমানে ' . $profUserCount . ' জন ইউজার রয়েছে!')
@@ -146,19 +151,29 @@ for ($i = 0; $i < $TotalReg; $i++) {
     } else {
       $delProfMsg = ($langid === 'bn' ? 'আপনি কি প্রোফাইলটি ডিলিট করতে নিশ্চিত' : 'Are you sure to delete profile') . ' (' . $pname . ')?';
     }
+    $delProfUrl = './?remove-user-profile=' . urlencode($pid) . '&pname=' . urlencode($pname) . '&session=' . urlencode($session);
+    $profUsersUrl = './?hotspot=users&profile=' . rawurlencode($pname) . '&session=' . rawurlencode((string)$session);
+    $profEditUrl = './?user-profile=' . rawurlencode((string)$pid) . '&session=' . rawurlencode((string)$session);
   ?>
-  <i class='fa fa-minus-square text-danger pointer' onclick='if(confirm(<?= json_encode($delProfMsg); ?>)){loadpage("./?remove-user-profile=<?= urlencode($pid); ?>&pname=<?= urlencode($pname); ?>&session=<?= urlencode($session); ?>")}else{}' title='<?= htmlspecialchars($_remove . ' ' . $pname, ENT_QUOTES); ?>'></i>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+  <button type="button" class="ngw-dots-btn ngw-gl-raw" onclick="ngwToggleProfDropdown(event, this)"
+    <?php if ($canDelProf) { ?>
+    data-del-url="<?= htmlspecialchars($delProfUrl, ENT_QUOTES, 'UTF-8'); ?>"
+    data-del-msg="<?= htmlspecialchars($delProfMsg, ENT_QUOTES, 'UTF-8'); ?>"
+    <?php } ?>
+    <?php if ($canViewProfUsers) { ?>
+    data-users-url="<?= htmlspecialchars($profUsersUrl, ENT_QUOTES, 'UTF-8'); ?>"
+    <?php } ?>
+    <?php if ($canEditProf) { ?>
+    data-edit-url="<?= htmlspecialchars($profEditUrl, ENT_QUOTES, 'UTF-8'); ?>"
+    <?php } ?>
+    title="<?= ($langid === 'bn') ? 'অ্যাকশন অপশন' : 'Action Options'; ?>"
+    aria-haspopup="menu" aria-expanded="false"><i class="fa fa-ellipsis-v"></i></button>
+  <?php } else { ?>
+  <span style="opacity:0.4;">-</span>
   <?php } ?>
-  <?php
-	if (hasResellerPermission('view_users')) {
-		echo "<a title='" . ($langid === 'bn' ? 'প্রোফাইল অনুযায়ী ইউজার খুলুন ' : 'Open User by profile ') . htmlspecialchars($pname, ENT_QUOTES, 'UTF-8') . "'  href='./?hotspot=users&profile=" . rawurlencode($pname) . "&session=" . rawurlencode((string)$session) . "'><i class='fa fa-users'></i></a>";
-	}
-	echo "</td>";
-	if (hasResellerPermission('edit_profile')) {
-		echo "<td><a title='" . ($langid === 'bn' ? 'ইউজার প্রোফাইল খুলুন ' : 'Open User Profile ') . htmlspecialchars($pname, ENT_QUOTES, 'UTF-8') . "' href='./?user-profile=" . rawurlencode((string)$pid) . "&session=" . rawurlencode((string)$session) . "'><i class='fa fa-edit'></i> <i class='fa fa-ci fa-circle ".$moncolor."'></i> " . htmlspecialchars($pname, ENT_QUOTES, 'UTF-8') . "</a></td>";
-	} else {
-		echo "<td><i class='fa fa-ci fa-circle ".$moncolor."'></i> " . htmlspecialchars($pname, ENT_QUOTES, 'UTF-8') . "</td>";
-	}
+  </td>
+	<?php
+	echo "<td><i class='fa fa-ci fa-circle ".$moncolor."'></i> " . htmlspecialchars($pname, ENT_QUOTES, 'UTF-8') . "</td>";
 //$profiledetalis = $ARRAY[$i];echo "<td>" . $profiledetalis['name'];echo "</td>";
 	echo "<td>" . htmlspecialchars((string)$psharedu, ENT_QUOTES, 'UTF-8');
 	echo "</td>";
@@ -246,3 +261,150 @@ for ($i = 0; $i < $TotalReg; $i++) {
 </div>
 </div>
 </div>
+
+<?php
+$canAnyProfAction = (hasResellerPermission('delete_profile') || hasResellerPermission('view_users') || hasResellerPermission('edit_profile'));
+if ($canAnyProfAction) {
+?>
+<div id="ngwProfFloatingMenu" class="ngw-floating-action-menu" role="menu">
+  <?php if (hasResellerPermission('delete_profile')) { ?>
+  <button type="button" id="ngwProfMenuDelBtn" class="ngw-floating-action-item is-danger ngw-gl-raw" role="menuitem">
+    <i class="fa fa-trash"></i><span><?= ($langid === 'bn') ? 'রিমুভ' : 'Remove'; ?></span>
+  </button>
+  <?php } ?>
+  <?php if (hasResellerPermission('view_users')) { ?>
+  <a href="#" id="ngwProfMenuUsersBtn" class="ngw-floating-action-item ngw-gl-raw" role="menuitem">
+    <i class="fa fa-users"></i><span><?= ($langid === 'bn') ? 'ইউজার' : 'Users'; ?></span>
+  </a>
+  <?php } ?>
+  <?php if (hasResellerPermission('edit_profile')) { ?>
+  <a href="#" id="ngwProfMenuEditBtn" class="ngw-floating-action-item is-info ngw-gl-raw" role="menuitem">
+    <i class="fa fa-edit"></i><span><?= ($langid === 'bn') ? 'এডিট' : 'Edit'; ?></span>
+  </a>
+  <?php } ?>
+</div>
+<script>
+(function() {
+  var activeBtn = null;
+  var curDelUrl = '';
+  var curDelMsg = '';
+  var menu = document.getElementById('ngwProfFloatingMenu');
+  if (menu && menu.parentNode !== document.body) {
+    document.body.appendChild(menu);
+  }
+
+  window.ngwCloseProfDropdowns = function() {
+    if (menu) menu.style.display = 'none';
+    if (activeBtn) {
+      activeBtn.classList.remove('is-open');
+      activeBtn.setAttribute('aria-expanded', 'false');
+      activeBtn = null;
+    }
+  };
+
+  window.ngwToggleProfDropdown = function(e, btn) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (!menu || !btn) return;
+    var wasSame = (menu.style.display === 'block' && activeBtn === btn);
+    window.ngwCloseProfDropdowns();
+    if (wasSame) return;
+
+    curDelUrl = btn.getAttribute('data-del-url') || '';
+    curDelMsg = btn.getAttribute('data-del-msg') || 'Delete profile?';
+    var usersUrl = btn.getAttribute('data-users-url') || '';
+    var editUrl = btn.getAttribute('data-edit-url') || '';
+
+    var delEl = document.getElementById('ngwProfMenuDelBtn');
+    if (delEl) delEl.style.display = curDelUrl ? 'flex' : 'none';
+
+    var usersEl = document.getElementById('ngwProfMenuUsersBtn');
+    if (usersEl) {
+      if (usersUrl) {
+        usersEl.href = usersUrl;
+        usersEl.style.display = 'flex';
+      } else {
+        usersEl.style.display = 'none';
+      }
+    }
+
+    var editEl = document.getElementById('ngwProfMenuEditBtn');
+    if (editEl) {
+      if (editUrl) {
+        editEl.href = editUrl;
+        editEl.style.display = 'flex';
+      } else {
+        editEl.style.display = 'none';
+      }
+    }
+
+    if (menu.parentNode !== document.body) document.body.appendChild(menu);
+    menu.style.visibility = 'hidden';
+    menu.style.display = 'block';
+
+    var rect = btn.getBoundingClientRect();
+    var menuW = menu.offsetWidth || 156;
+    var menuH = menu.offsetHeight || 114;
+    var left = rect.left;
+    if (left + menuW > window.innerWidth - 8) {
+      left = Math.max(8, rect.right - menuW);
+    }
+    if (left + menuW > window.innerWidth - 8) {
+      left = Math.max(8, window.innerWidth - menuW - 8);
+    }
+    var top = rect.bottom + 4;
+    if (top + menuH > window.innerHeight - 8) {
+      top = Math.max(8, rect.top - menuH - 4);
+    }
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    menu.style.visibility = 'visible';
+    activeBtn = btn;
+    btn.classList.add('is-open');
+    btn.setAttribute('aria-expanded', 'true');
+  };
+
+  var delBtnEl = document.getElementById('ngwProfMenuDelBtn');
+  if (delBtnEl) {
+    delBtnEl.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var url = curDelUrl;
+      var msg = curDelMsg;
+      window.ngwCloseProfDropdowns();
+      if (url && confirm(msg)) {
+        if (typeof loadpage === 'function') loadpage(url);
+        else window.location = url;
+      }
+    });
+  }
+
+  var usersBtnEl = document.getElementById('ngwProfMenuUsersBtn');
+  if (usersBtnEl) {
+    usersBtnEl.addEventListener('click', function() {
+      window.ngwCloseProfDropdowns();
+    });
+  }
+
+  var editBtnEl = document.getElementById('ngwProfMenuEditBtn');
+  if (editBtnEl) {
+    editBtnEl.addEventListener('click', function() {
+      window.ngwCloseProfDropdowns();
+    });
+  }
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest || (!e.target.closest('#ngwProfFloatingMenu') && !e.target.closest('.ngw-dots-btn'))) {
+      window.ngwCloseProfDropdowns();
+    }
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') window.ngwCloseProfDropdowns();
+  });
+  window.addEventListener('resize', window.ngwCloseProfDropdowns);
+  window.addEventListener('scroll', window.ngwCloseProfDropdowns, true);
+})();
+</script>
+<?php } ?>
+

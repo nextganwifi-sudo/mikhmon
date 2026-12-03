@@ -167,20 +167,43 @@ class VirtualRouterOS {
 
         // 5. Traffic Monitor
         if (strpos($normCmd, '/interface/monitor-traffic') !== false) {
-            $rx = rand(1500000, 8500000); // 1.5 - 8.5 Mbps
-            $tx = rand(3000000, 18000000); // 3 - 18 Mbps
-            return array(array(
-                'name' => isset($params['interface']) ? $params['interface'] : 'ether1-WAN',
-                'rx-bits-per-second' => (string)$rx,
-                'tx-bits-per-second' => (string)$tx,
-                'rx-packets-per-second' => (string)rand(300, 1200),
-                'tx-packets-per-second' => (string)rand(500, 2400)
-            ));
+            $rawIface = isset($params['interface']) ? (string)$params['interface'] : 'ether1-WAN';
+            $ifaces = array_values(array_filter(array_map('trim', explode(',', $rawIface)), function($v) { return $v !== ''; }));
+            if (empty($ifaces)) $ifaces = array('ether1-WAN');
+            $rows = array();
+            foreach ($ifaces as $idx => $ifName) {
+                $scale = max(0.2, 1 - ($idx * 0.18));
+                $rx = (int)round(rand(1800000, 12500000) * $scale);
+                $tx = (int)round(rand(900000, 6500000) * $scale);
+                $rows[] = array(
+                    'name' => $ifName,
+                    'rx-bits-per-second' => (string)$rx,
+                    'tx-bits-per-second' => (string)$tx,
+                    'rx-packets-per-second' => (string)max(50, (int)round(rand(300, 1400) * $scale)),
+                    'tx-packets-per-second' => (string)max(40, (int)round(rand(220, 980) * $scale))
+                );
+            }
+            return $rows;
         }
 
         // 6. Interfaces
         if ($normCmd === '/interface/print') {
-            return $this->data['interfaces'];
+            $now = microtime(true);
+            $out = array();
+            foreach ($this->data['interfaces'] as $idx => $ifRow) {
+                $isUp = isset($ifRow['running']) && ($ifRow['running'] === 'true' || $ifRow['running'] === true);
+                if ($isUp) {
+                    $baseRateRx = max(250000, 1800000 - ($idx * 320000)); // bytes/sec
+                    $baseRateTx = max(120000, 750000 - ($idx * 140000));
+                    $ifRow['rx-byte'] = (string)round($now * $baseRateRx);
+                    $ifRow['tx-byte'] = (string)round($now * $baseRateTx);
+                } else {
+                    $ifRow['rx-byte'] = '0';
+                    $ifRow['tx-byte'] = '0';
+                }
+                $out[] = $ifRow;
+            }
+            return $out;
         }
 
         // 7. IP Pools
@@ -558,7 +581,35 @@ class VirtualRouterOS {
 
         // 10. Queue / Simple
         if ($normCmd === '/queue/simple/print') {
-            return $this->filterArray($this->data['simple_queues'], $params);
+            $queues = isset($this->data['simple_queues']) && is_array($this->data['simple_queues'])
+                ? $this->data['simple_queues']
+                : array();
+            if (!empty($this->data['hotspot_active']) && is_array($this->data['hotspot_active'])) {
+                $nowF = microtime(true);
+                foreach ($this->data['hotspot_active'] as $aIdx => $actRow) {
+                    if (!is_array($actRow) || empty($actRow['user'])) continue;
+                    $aUser = (string)$actRow['user'];
+                    $aIp = isset($actRow['address']) ? (string)$actRow['address'] : '';
+                    $wave = 0.55 + 0.45 * sin($nowF * 0.9 + ($aIdx * 1.3));
+                    $dlBps = (int)round((1800000 + (($aIdx % 3) * 950000)) * $wave + rand(120000, 680000));
+                    $ulBps = (int)round((520000 + (($aIdx % 3) * 260000)) * $wave + rand(45000, 210000));
+                    $dlPps = max(18, (int)round($dlBps / 9500));
+                    $ulPps = max(10, (int)round($ulBps / 8200));
+                    $baseIn = isset($actRow['bytes-in']) ? (int)$actRow['bytes-in'] : 0;
+                    $baseOut = isset($actRow['bytes-out']) ? (int)$actRow['bytes-out'] : 0;
+                    $queues[] = array(
+                        '.id' => '*FF' . ($aIdx + 1),
+                        'name' => '<hotspot-' . $aUser . '>',
+                        'target' => ($aIp !== '' ? ($aIp . '/32') : ''),
+                        'max-limit' => '10M/10M',
+                        'rate' => $ulBps . '/' . $dlBps,
+                        'packet-rate' => $ulPps . '/' . $dlPps,
+                        'bytes' => $baseIn . '/' . $baseOut,
+                        'dynamic' => 'true',
+                    );
+                }
+            }
+            return $this->filterArray($queues, $params);
         }
 
         // 11. Schedulers & Scripts

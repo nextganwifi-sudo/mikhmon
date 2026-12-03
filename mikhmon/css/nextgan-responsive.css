@@ -996,5 +996,133 @@
   height: 22px;
 }
 
+/* ---------- Shared Three-Dot Action Button & Body-Portaled Floating Menu (All 4 UIs & 5 Themes) ---------- */
+.ngw-dots-btn,
+.ngw-ipb-dots-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 6px !important;
+  background: rgba(148, 163, 184, 0.16) !important;
+  border: 1px solid rgba(148, 163, 184, 0.34) !important;
+  color: inherit !important;
+  cursor: pointer !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+  box-shadow: none !important;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;
+}
+.ngw-dots-btn:hover,
+.ngw-ipb-dots-btn:hover,
+.ngw-dots-btn.is-open,
+.ngw-ipb-dots-btn.is-open {
+  background: #0ea5e9 !important;
+  border-color: #0ea5e9 !important;
+  color: #ffffff !important;
+}
+.ngw-dots-btn.is-disabled-user {
+  border-color: rgba(245, 158, 11, 0.55) !important;
+  color: #f59e0b !important;
+}
+@media screen and (max-width: 767px) {
+  .ngw-dots-btn,
+  .ngw-ipb-dots-btn {
+    width: 32px !important;
+    height: 32px !important;
+    min-width: 32px !important;
+    min-height: 32px !important;
+  }
+}
+.ngw-floating-action-menu {
+  display: none;
+  position: fixed !important;
+  z-index: 10050 !important;
+  min-width: 156px;
+  max-width: min(240px, calc(100vw - 16px));
+  background: #0f172a;
+  color: #f8fafc;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: 9px;
+  box-shadow: 0 14px 34px rgba(2, 6, 23, 0.55);
+  padding: 5px;
+  text-align: left;
+  box-sizing: border-box;
+}
+body[data-ngw-theme="light"] .ngw-floating-action-menu {
+  background: #ffffff;
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.15);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-menu {
+  backdrop-filter: blur(18px) saturate(180%);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+}
+.ngw-floating-action-item {
+  display: flex !important;
+  align-items: center !important;
+  gap: 9px !important;
+  width: 100% !important;
+  padding: 8px 11px !important;
+  margin: 0 !important;
+  border: none !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: inherit !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+  line-height: 1.25 !important;
+  text-align: left !important;
+  text-decoration: none !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
+  transition: background 0.12s ease, color 0.12s ease !important;
+}
+.ngw-floating-action-item i {
+  width: 15px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.ngw-floating-action-item:hover {
+  background: rgba(14, 165, 233, 0.16) !important;
+  color: #38bdf8 !important;
+}
+body[data-ngw-theme="light"] .ngw-floating-action-item:hover {
+  background: rgba(37, 99, 235, 0.1) !important;
+  color: #2563eb !important;
+}
+.ngw-floating-action-item.is-danger {
+  color: #f87171 !important;
+}
+body[data-ngw-theme="light"] .ngw-floating-action-item.is-danger {
+  color: #dc2626 !important;
+}
+.ngw-floating-action-item.is-danger:hover {
+  background: rgba(239, 68, 68, 0.16) !important;
+  color: #ef4444 !important;
+}
+.ngw-floating-action-item.is-warning {
+  color: #fbbf24 !important;
+}
+body[data-ngw-theme="light"] .ngw-floating-action-item.is-warning {
+  color: #d97706 !important;
+}
+.ngw-floating-action-item.is-warning:hover {
+  background: rgba(245, 158, 11, 0.16) !important;
+}
+.ngw-floating-action-item.is-info {
+  color: #38bdf8 !important;
+}
+body[data-ngw-theme="light"] .ngw-floating-action-item.is-info {
+  color: #0284c7 !important;
+}
+
 
 

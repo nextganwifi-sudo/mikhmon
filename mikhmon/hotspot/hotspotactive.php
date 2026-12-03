@@ -100,7 +100,318 @@ if ($TotalReg > 0 && !empty($API->connected)) {
 	}
 }
 $API->disconnect();
+
+$isBnAct = (isset($langid) && $langid === 'bn');
+$canDiscActive = hasResellerPermission('disconnect_active');
 ?>
+<style>
+.ngw-ut-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 10065;
+	background: rgba(2, 6, 23, 0.72);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+	display: none;
+	align-items: center;
+	justify-content: center;
+	padding: 14px;
+}
+.ngw-ut-backdrop.open {
+	display: flex;
+}
+.ngw-ut-modal {
+	--ut-bg: linear-gradient(155deg, rgba(15, 23, 42, 0.96) 0%, rgba(17, 24, 39, 0.98) 100%);
+	--ut-card-bg: rgba(30, 41, 59, 0.56);
+	--ut-card-bd: rgba(148, 163, 184, 0.22);
+	--ut-text: #f1f5f9;
+	--ut-muted: rgba(203, 213, 225, 0.72);
+	--ut-track: rgba(148, 163, 184, 0.18);
+	--ut-dl: #10b981;
+	--ut-ul: #38bdf8;
+	width: 100%;
+	max-width: 560px;
+	background: var(--ut-bg);
+	color: var(--ut-text);
+	border: 1px solid rgba(56, 189, 248, 0.28);
+	border-radius: 16px;
+	box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+	overflow: hidden;
+	animation: ngwUtFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+body[data-ngw-theme="light"] .ngw-ut-modal {
+	--ut-bg: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
+	--ut-card-bg: #ffffff;
+	--ut-card-bd: rgba(15, 23, 42, 0.12);
+	--ut-text: #0f172a;
+	--ut-muted: #64748b;
+	--ut-track: rgba(15, 23, 42, 0.09);
+	--ut-dl: #059669;
+	--ut-ul: #2563eb;
+	border-color: rgba(37, 99, 235, 0.22);
+	box-shadow: 0 22px 50px rgba(15, 23, 42, 0.18);
+}
+@keyframes ngwUtFadeIn {
+	from { opacity: 0; transform: scale(0.96) translateY(6px); }
+	to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.ngw-ut-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	padding: 13px 16px;
+	border-bottom: 1px solid var(--ut-card-bd);
+	background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.14), transparent 55%);
+}
+.ngw-ut-title-wrap {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+.ngw-ut-pulse {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--ut-dl);
+	box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65);
+	animation: ngwUtPulse 1.8s infinite;
+	flex-shrink: 0;
+}
+.ngw-ut-pulse.is-paused {
+	background: #f59e0b;
+	animation: none;
+	box-shadow: none;
+}
+.ngw-ut-pulse.is-offline {
+	background: #ef4444;
+	animation: none;
+	box-shadow: none;
+}
+@keyframes ngwUtPulse {
+	0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.65); }
+	70% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+	100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+.ngw-ut-title-txt {
+	min-width: 0;
+}
+.ngw-ut-title-main {
+	font-size: 14.5px;
+	font-weight: 800;
+	letter-spacing: -0.01em;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ngw-ut-title-sub {
+	font-size: 11.5px;
+	color: var(--ut-muted);
+	font-family: 'JetBrains Mono', ui-monospace, monospace;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ngw-ut-head-ctrls {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+.ngw-ut-icon-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 5px;
+	height: 30px;
+	padding: 0 10px;
+	border-radius: 8px;
+	border: 1px solid var(--ut-card-bd);
+	background: var(--ut-card-bg);
+	color: var(--ut-text);
+	font-size: 12px;
+	font-weight: 700;
+	cursor: pointer;
+	transition: border-color 0.15s ease, opacity 0.15s ease;
+}
+.ngw-ut-icon-btn:hover {
+	border-color: var(--ut-ul);
+}
+.ngw-ut-icon-btn.is-live { color: var(--ut-dl); }
+.ngw-ut-icon-btn.is-paused { color: #f59e0b; }
+.ngw-ut-close {
+	width: 30px;
+	padding: 0;
+	font-size: 18px;
+	line-height: 1;
+}
+.ngw-ut-body {
+	padding: 15px 16px 16px;
+}
+.ngw-ut-hero-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 11px;
+	margin-bottom: 12px;
+}
+.ngw-ut-card {
+	position: relative;
+	background: var(--ut-card-bg);
+	border: 1px solid var(--ut-card-bd);
+	border-radius: 13px;
+	padding: 14px 15px;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	gap: 9px;
+}
+.ngw-ut-card::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	left: 0;
+	right: 0;
+	height: 2px;
+}
+.ngw-ut-card.is-dl::before {
+	background: linear-gradient(90deg, transparent, var(--ut-dl), transparent);
+}
+.ngw-ut-card.is-ul::before {
+	background: linear-gradient(90deg, transparent, var(--ut-ul), transparent);
+}
+.ngw-ut-card-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+}
+.ngw-ut-dir {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 12.5px;
+	font-weight: 700;
+}
+.ngw-ut-card.is-dl .ngw-ut-dir { color: var(--ut-dl); }
+.ngw-ut-card.is-ul .ngw-ut-dir { color: var(--ut-ul); }
+.ngw-ut-code {
+	font-size: 10.5px;
+	font-weight: 700;
+	letter-spacing: 0.06em;
+	color: var(--ut-muted);
+	font-family: 'JetBrains Mono', ui-monospace, monospace;
+}
+.ngw-ut-val {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-variant-numeric: tabular-nums;
+	line-height: 1.05;
+}
+.ngw-ut-num {
+	font-size: clamp(1.55rem, 4.5vw, 2.2rem);
+	font-weight: 800;
+	letter-spacing: -0.025em;
+}
+.ngw-ut-unit {
+	font-size: 0.95rem;
+	font-weight: 700;
+	color: var(--ut-muted);
+}
+.ngw-ut-bar {
+	height: 5px;
+	border-radius: 99px;
+	background: var(--ut-track);
+	overflow: hidden;
+}
+.ngw-ut-fill {
+	height: 100%;
+	width: 100%;
+	border-radius: 99px;
+	transform-origin: left center;
+	transform: scaleX(0);
+	transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.ngw-ut-card.is-dl .ngw-ut-fill {
+	background: linear-gradient(90deg, #059669, #34d399);
+	box-shadow: 0 0 10px rgba(16, 185, 129, 0.45);
+}
+.ngw-ut-card.is-ul .ngw-ut-fill {
+	background: linear-gradient(90deg, #0284c7, #38bdf8);
+	box-shadow: 0 0 10px rgba(56, 189, 248, 0.45);
+}
+.ngw-ut-meta {
+	font-size: 11.5px;
+	color: var(--ut-muted);
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ngw-ut-stats {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+}
+.ngw-ut-stat {
+	background: var(--ut-card-bg);
+	border: 1px solid var(--ut-card-bd);
+	border-radius: 10px;
+	padding: 8px 10px;
+	min-width: 0;
+}
+.ngw-ut-stat-lbl {
+	font-size: 10.5px;
+	color: var(--ut-muted);
+	margin-bottom: 2px;
+	white-space: nowrap;
+}
+.ngw-ut-stat-val {
+	font-size: 12.5px;
+	font-weight: 700;
+	font-family: 'JetBrains Mono', ui-monospace, monospace;
+	font-variant-numeric: tabular-nums;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.ngw-ut-foot {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	margin-top: 11px;
+	font-size: 11.5px;
+	color: var(--ut-muted);
+}
+.ngw-ut-offline-banner {
+	display: none;
+	margin-bottom: 10px;
+	padding: 8px 11px;
+	border-radius: 8px;
+	background: rgba(239, 68, 68, 0.16);
+	border: 1px solid rgba(239, 68, 68, 0.45);
+	color: #f87171;
+	font-size: 12px;
+	font-weight: 600;
+}
+.ngw-ut-offline-banner.is-shown {
+	display: flex;
+	align-items: center;
+	gap: 7px;
+}
+@media (max-width: 560px) {
+	.ngw-ut-hero-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+	.ngw-ut-card { padding: 11px 11px; }
+	.ngw-ut-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 340px) {
+	.ngw-ut-hero-grid, .ngw-ut-stats { grid-template-columns: 1fr; }
+}
+</style>
+
 <div class="row">
 <div id="reloadHotspotActive">
 <div class="col-12">
@@ -111,29 +422,25 @@ $API->disconnect();
 					echo htmlspecialchars($serveractive, ENT_QUOTES, 'UTF-8') . " ";
 				}
 				if ($counthotspotactive < 2) {
-					echo $counthotspotactive . ($langid === 'bn' ? " টি আইটেম" : " item");
+					echo "(" . (int)$counthotspotactive . ($isBnAct ? " টি আইটেম" : " item") . ")";
 				} elseif ($counthotspotactive > 1) {
-					echo $counthotspotactive . ($langid === 'bn' ? " টি আইটেম" : " items");
-				};
-				if ($serveractive != "") {
-					echo " | <a href='./?hotspot=active&session=" . rawurlencode($session) . "'> <i class='fa fa-search'></i> " . ($langid === 'bn' ? 'সব দেখুন' : 'Show all') . "</a>";
+					echo "(" . (int)$counthotspotactive . ($isBnAct ? " টি আইটেম" : " items") . ")";
 				}
-				?>			</h3>
+				if ($serveractive != "") {
+					echo " | <a href='./?hotspot=active&session=" . rawurlencode($session) . "'> <i class='fa fa-search'></i> " . ($isBnAct ? 'সব দেখুন' : 'Show all') . "</a>";
+				}
+				?></h3>
         </div>
          <div class="card-body overflow">
 <table id="tFilter" class="table table-bordered table-hover text-nowrap">
   <thead>
   <tr>
-    <th></th>
-    <th><?= ($langid === 'bn') ? 'সার্ভার' : 'Server'; ?></th>
-    <th><?= ($langid === 'bn') ? 'ইউজার' : 'User'; ?></th>
-    <th><?= ($langid === 'bn') ? 'অ্যাড্রেস' : 'Address'; ?></th>
-    <th><?= ($langid === 'bn') ? 'ম্যাক অ্যাড্রেস' : 'Mac Address'; ?></th>
+    <th style="width:1%; text-align:center;" class="align-middle"><?= $isBnAct ? 'অ্যাকশন' : 'Action'; ?></th>
+    <th><?= $isBnAct ? 'ইউজার' : 'User'; ?></th>
+    <th><?= $isBnAct ? 'অ্যাড্রেস' : 'Address'; ?></th>
+    <th><?= $isBnAct ? 'ম্যাক অ্যাড্রেস' : 'Mac Address'; ?></th>
     <th class="text-right"><?= $_uptime ?></th>
-    <th class="text-right"><?= ($langid === 'bn') ? 'বাইটস ইন' : 'Bytes In'; ?></th>
-    <th class="text-right"><?= ($langid === 'bn') ? 'বাইটস আউট' : 'Bytes Out'; ?></th>
-    <th class="text-right"><?= ($langid === 'bn') ? 'বাকি সময়' : 'Time Left'; ?></th>
-    <th><?= ($langid === 'bn') ? 'লগইন মাধ্যম' : 'Login By'; ?></th>
+    <th class="text-right"><?= $isBnAct ? 'বাকি সময়' : 'Time Left'; ?></th>
     <th><?= $_comment ?></th>
   </tr>
   </thead>
@@ -142,15 +449,11 @@ $API->disconnect();
 for ($i = 0; $i < $TotalReg; $i++) {
 	$hotspotactive = $gethotspotactive[$i];
 	$id = isset($hotspotactive['.id']) ? (string)$hotspotactive['.id'] : '';
-	$server = isset($hotspotactive['server']) ? (string)$hotspotactive['server'] : '';
 	$user = isset($hotspotactive['user']) ? (string)$hotspotactive['user'] : '';
 	$address = isset($hotspotactive['address']) ? (string)$hotspotactive['address'] : '';
 	$mac = isset($hotspotactive['mac-address']) ? (string)$hotspotactive['mac-address'] : '';
 	$uptime = formatDTM(isset($hotspotactive['uptime']) ? $hotspotactive['uptime'] : '');
 	$usesstime = formatDTM(isset($hotspotactive['session-time-left']) ? $hotspotactive['session-time-left'] : '');
-	$bytesi = formatBytes(isset($hotspotactive['bytes-in']) ? $hotspotactive['bytes-in'] : 0, 2);
-	$byteso = formatBytes(isset($hotspotactive['bytes-out']) ? $hotspotactive['bytes-out'] : 0, 2);
-	$loginby = isset($hotspotactive['login-by']) ? (string)$hotspotactive['login-by'] : '';
 	$comment = isset($hotspotactive['comment']) ? trim((string)$hotspotactive['comment']) : '';
 	if (isset($userCommentMap[$user]) && $userCommentMap[$user] !== '') {
 		$mappedClean = normalizeActivatedVoucherComment($userCommentMap[$user]);
@@ -161,20 +464,25 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	} else {
 		$comment = normalizeActivatedVoucherComment($comment);
 	}
-	$safeServer = htmlspecialchars($server, ENT_QUOTES, 'UTF-8');
 	$safeUser = htmlspecialchars($user, ENT_QUOTES, 'UTF-8');
 	$safeAddr = htmlspecialchars($address, ENT_QUOTES, 'UTF-8');
 	$safeMac = htmlspecialchars($mac, ENT_QUOTES, 'UTF-8');
-	$safeLoginBy = htmlspecialchars($loginby, ENT_QUOTES, 'UTF-8');
 	$safeSessionUrl = rawurlencode($session);
-	$uriprocessJs = htmlspecialchars(json_encode('./?remove-user-active=' . rawurlencode($id) . '&session=' . $safeSessionUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8');
+	$discUrl = './?remove-user-active=' . rawurlencode($id) . '&session=' . $safeSessionUrl;
+	$discMsg = $isBnAct
+		? ('আপনি কি নিশ্চিত যে ইউজার (' . $user . ') ডিসকানেক্ট করতে চান?')
+		: ('Are you sure you want to disconnect user (' . $user . ')?');
 	echo "<tr>";
-	echo "<td style='text-align:center;'>";
-	if (hasResellerPermission('disconnect_active')) {
-		echo "<span class='pointer' title='Remove " . $safeUser . "' onclick='loadpage(" . $uriprocessJs . ")'><i class='fa fa-minus-square text-danger'></i></span>";
-	}
+	echo "<td style='text-align:center; white-space:nowrap; width:1%;'>";
+	echo "<button type='button' class='ngw-dots-btn ngw-gl-raw' onclick='ngwToggleActiveDropdown(event, this)'"
+		. " data-uid='" . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . "'"
+		. " data-user='" . $safeUser . "'"
+		. " data-addr='" . $safeAddr . "'"
+		. " data-mac='" . $safeMac . "'"
+		. ($canDiscActive ? (" data-disc-url='" . htmlspecialchars($discUrl, ENT_QUOTES, 'UTF-8') . "' data-disc-msg='" . htmlspecialchars($discMsg, ENT_QUOTES, 'UTF-8') . "'") : "")
+		. " title='" . ($isBnAct ? 'অ্যাকশন অপশন' : 'Action Options') . "'"
+		. " aria-haspopup='menu' aria-expanded='false'><i class='fa fa-ellipsis-v'></i></button>";
 	echo "</td>";
-	echo "<td><a title='filter " . $safeServer . "' href='./?hotspot=active&server=" . rawurlencode($server) . "&session=" . $safeSessionUrl . "'><i class='fa fa-server'></i> " . $safeServer . "</a></td>";
 	if (hasResellerPermission('edit_user')) {
 		echo "<td><a title='Open User " . $safeUser . "' href='./?hotspot-user=" . rawurlencode($user) . "&session=" . $safeSessionUrl . "'><i class='fa fa-edit'></i> " . $safeUser . "</a></td>";
 	} else {
@@ -183,10 +491,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	echo "<td>" . $safeAddr . "</td>";
 	echo "<td>" . $safeMac . "</td>";
 	echo "<td style='text-align:right;'>" . htmlspecialchars((string)$uptime, ENT_QUOTES, 'UTF-8') . "</td>";
-	echo "<td style='text-align:right;'>" . htmlspecialchars((string)$bytesi, ENT_QUOTES, 'UTF-8') . "</td>";
-	echo "<td style='text-align:right;'>" . htmlspecialchars((string)$byteso, ENT_QUOTES, 'UTF-8') . "</td>";
 	echo "<td style='text-align:right;'>" . htmlspecialchars((string)$usesstime, ENT_QUOTES, 'UTF-8') . "</td>";
-	echo "<td>" . $safeLoginBy . "</td>";
 	echo "<td>" . htmlspecialchars($comment, ENT_QUOTES, 'UTF-8') . "</td>";
 	echo "</tr>";
 }
@@ -198,3 +503,406 @@ for ($i = 0; $i < $TotalReg; $i++) {
 </div>
 </div>
 </div>
+
+<div id="ngwActiveFloatingMenu" class="ngw-floating-action-menu" role="menu">
+  <?php if ($canDiscActive) { ?>
+  <button type="button" id="ngwActMenuDiscBtn" class="ngw-floating-action-item is-danger ngw-gl-raw" role="menuitem">
+    <i class="fa fa-plug"></i><span><?= $isBnAct ? 'ডিসকানেক্ট' : 'Disconnect'; ?></span>
+  </button>
+  <?php } ?>
+  <button type="button" id="ngwActMenuTrafficBtn" class="ngw-floating-action-item is-info ngw-gl-raw" role="menuitem">
+    <i class="fa fa-tachometer"></i><span><?= $isBnAct ? 'লাইভ ট্রাফিক' : 'Live Traffic'; ?></span>
+  </button>
+</div>
+
+<div id="ngwActiveTrafficModal" class="ngw-ut-backdrop" role="dialog" aria-modal="true" aria-labelledby="ngwUtTitleMain">
+  <div class="ngw-ut-modal">
+    <div class="ngw-ut-head">
+      <div class="ngw-ut-title-wrap">
+        <span id="ngwUtPulse" class="ngw-ut-pulse"></span>
+        <div class="ngw-ut-title-txt">
+          <div class="ngw-ut-title-main" id="ngwUtTitleMain"><?= $isBnAct ? 'লাইভ ট্রাফিক মনিটর' : 'Live Traffic'; ?></div>
+          <div class="ngw-ut-title-sub" id="ngwUtTitleSub">-</div>
+        </div>
+      </div>
+      <div class="ngw-ut-head-ctrls">
+        <button type="button" id="ngwUtToggleBtn" class="ngw-ut-icon-btn is-live ngw-gl-raw">
+          <i class="fa fa-pause" id="ngwUtToggleIcon"></i>
+          <span id="ngwUtToggleTxt"><?= $isBnAct ? 'লাইভ' : 'Live'; ?></span>
+        </button>
+        <button type="button" id="ngwUtRefreshBtn" class="ngw-ut-icon-btn ngw-gl-raw" title="<?= $isBnAct ? 'রিফ্রেশ' : 'Refresh'; ?>" aria-label="<?= $isBnAct ? 'রিফ্রেশ' : 'Refresh'; ?>">
+          <i class="fa fa-refresh"></i>
+        </button>
+        <button type="button" id="ngwUtCloseBtn" class="ngw-ut-icon-btn ngw-ut-close ngw-gl-raw" aria-label="Close">&times;</button>
+      </div>
+    </div>
+
+    <div class="ngw-ut-body">
+      <div id="ngwUtOfflineBanner" class="ngw-ut-offline-banner">
+        <i class="fa fa-exclamation-triangle"></i>
+        <span id="ngwUtOfflineTxt"><?= $isBnAct ? 'ইউজারটি বর্তমানে ডিসকানেক্ট হয়ে গেছে।' : 'User session is no longer online.'; ?></span>
+      </div>
+
+      <div class="ngw-ut-hero-grid">
+        <div class="ngw-ut-card is-dl">
+          <div class="ngw-ut-card-top">
+            <span class="ngw-ut-dir"><i class="fa fa-arrow-down"></i> <?= $isBnAct ? 'ডাউনলোড' : 'Download'; ?></span>
+            <span class="ngw-ut-code">RX</span>
+          </div>
+          <div class="ngw-ut-val">
+            <span class="ngw-ut-num" id="ngwUtRxNum">0</span>
+            <span class="ngw-ut-unit" id="ngwUtRxUnit">bps</span>
+          </div>
+          <div class="ngw-ut-bar"><div class="ngw-ut-fill" id="ngwUtRxBar"></div></div>
+          <div class="ngw-ut-meta" id="ngwUtRxMeta"><?= $isBnAct ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+        </div>
+
+        <div class="ngw-ut-card is-ul">
+          <div class="ngw-ut-card-top">
+            <span class="ngw-ut-dir"><i class="fa fa-arrow-up"></i> <?= $isBnAct ? 'আপলোড' : 'Upload'; ?></span>
+            <span class="ngw-ut-code">TX</span>
+          </div>
+          <div class="ngw-ut-val">
+            <span class="ngw-ut-num" id="ngwUtTxNum">0</span>
+            <span class="ngw-ut-unit" id="ngwUtTxUnit">bps</span>
+          </div>
+          <div class="ngw-ut-bar"><div class="ngw-ut-fill" id="ngwUtTxBar"></div></div>
+          <div class="ngw-ut-meta" id="ngwUtTxMeta"><?= $isBnAct ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+        </div>
+      </div>
+
+      <div class="ngw-ut-stats">
+        <div class="ngw-ut-stat">
+          <div class="ngw-ut-stat-lbl"><?= $isBnAct ? 'মোট ডাউনলোড' : 'Downloaded'; ?></div>
+          <div class="ngw-ut-stat-val" id="ngwUtTotDl">0 B</div>
+        </div>
+        <div class="ngw-ut-stat">
+          <div class="ngw-ut-stat-lbl"><?= $isBnAct ? 'মোট আপলোড' : 'Uploaded'; ?></div>
+          <div class="ngw-ut-stat-val" id="ngwUtTotUl">0 B</div>
+        </div>
+        <div class="ngw-ut-stat">
+          <div class="ngw-ut-stat-lbl"><?= $isBnAct ? 'আপটাইম' : 'Uptime'; ?></div>
+          <div class="ngw-ut-stat-val" id="ngwUtUptime">-</div>
+        </div>
+      </div>
+
+      <div class="ngw-ut-foot">
+        <span id="ngwUtLimit"><?= $isBnAct ? 'লিমিট: -' : 'Limit: -'; ?></span>
+        <span id="ngwUtUpdated">--:--:--</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  if (typeof window._ngwActCleanup === 'function') {
+    try { window._ngwActCleanup(); } catch (e) {}
+  }
+
+  var isBn = <?= $isBnAct ? 'true' : 'false'; ?>;
+  var sessionId = <?= json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+
+  var freshMenu = document.getElementById('ngwActiveFloatingMenu');
+  var existingBodyMenu = document.body.querySelector(':scope > #ngwActiveFloatingMenu');
+  if (existingBodyMenu && existingBodyMenu !== freshMenu && existingBodyMenu.parentNode) {
+    existingBodyMenu.parentNode.removeChild(existingBodyMenu);
+  }
+  if (freshMenu && freshMenu.parentNode !== document.body) {
+    document.body.appendChild(freshMenu);
+  }
+  var menu = freshMenu || document.getElementById('ngwActiveFloatingMenu');
+
+  var freshModal = document.getElementById('ngwActiveTrafficModal');
+  var existingBodyModal = document.body.querySelector(':scope > #ngwActiveTrafficModal');
+  var modal = existingBodyModal || freshModal;
+  if (existingBodyModal && freshModal && existingBodyModal !== freshModal && freshModal.parentNode) {
+    freshModal.parentNode.removeChild(freshModal);
+  } else if (modal && modal.parentNode !== document.body) {
+    document.body.appendChild(modal);
+  }
+
+  var activeBtn = null;
+  var curRow = null;
+
+  window.ngwCloseActiveDropdowns = function() {
+    if (menu) menu.style.display = 'none';
+    if (activeBtn) {
+      activeBtn.classList.remove('is-open');
+      activeBtn.setAttribute('aria-expanded', 'false');
+      activeBtn = null;
+    }
+  };
+
+  window.ngwToggleActiveDropdown = function(e, btn) {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (!menu || !btn) return;
+    var wasSame = (menu.style.display === 'block' && activeBtn === btn);
+    window.ngwCloseActiveDropdowns();
+    if (wasSame) return;
+
+    curRow = {
+      uid: btn.getAttribute('data-uid') || '',
+      user: btn.getAttribute('data-user') || '',
+      addr: btn.getAttribute('data-addr') || '',
+      mac: btn.getAttribute('data-mac') || '',
+      discUrl: btn.getAttribute('data-disc-url') || '',
+      discMsg: btn.getAttribute('data-disc-msg') || 'Disconnect user?'
+    };
+
+    var discEl = document.getElementById('ngwActMenuDiscBtn');
+    if (discEl) discEl.style.display = curRow.discUrl ? 'flex' : 'none';
+
+    if (menu.parentNode !== document.body) document.body.appendChild(menu);
+    menu.style.visibility = 'hidden';
+    menu.style.display = 'block';
+
+    var rect = btn.getBoundingClientRect();
+    var menuW = menu.offsetWidth || 156;
+    var menuH = menu.offsetHeight || 84;
+    var left = rect.left;
+    if (left + menuW > window.innerWidth - 8) left = Math.max(8, rect.right - menuW);
+    if (left + menuW > window.innerWidth - 8) left = Math.max(8, window.innerWidth - menuW - 8);
+    var top = rect.bottom + 4;
+    if (top + menuH > window.innerHeight - 8) top = Math.max(8, rect.top - menuH - 4);
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    menu.style.visibility = 'visible';
+    activeBtn = btn;
+    btn.classList.add('is-open');
+    btn.setAttribute('aria-expanded', 'true');
+  };
+
+  if (!window._ngwActTrafficState) {
+    window._ngwActTrafficState = {
+      target: null,
+      timer: null,
+      xhr: null,
+      inFlight: false,
+      paused: false,
+      peakRx: 0,
+      peakTx: 0
+    };
+  }
+  var st = window._ngwActTrafficState;
+
+  function fmtParts(bits) {
+    bits = Math.max(0, Number(bits) || 0);
+    var sizes = ['bps', 'kbps', 'Mbps', 'Gbps', 'Tbps'];
+    if (bits < 1) return { num: '0', unit: 'bps' };
+    var i = Math.min(sizes.length - 1, Math.floor(Math.log(bits) / Math.log(1024)));
+    var val = bits / Math.pow(1024, i);
+    var str = (i === 0) ? String(Math.round(val)) : (val >= 100 ? val.toFixed(1) : val.toFixed(2));
+    return { num: str.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1'), unit: sizes[i] };
+  }
+  function fmtSpeed(bits) {
+    var p = fmtParts(bits);
+    return p.num + ' ' + p.unit;
+  }
+  function barRatio(bits, peak) {
+    bits = Math.max(0, Number(bits) || 0);
+    if (bits <= 0) return 0;
+    var ceil = Math.max(5000000, peak * 1.15);
+    var r = Math.log10(bits + 1000) / Math.log10(ceil + 1000);
+    return Math.max(0.05, Math.min(1, r));
+  }
+
+  function renderTraffic(d) {
+    var pulseEl = document.getElementById('ngwUtPulse');
+    var offBanner = document.getElementById('ngwUtOfflineBanner');
+    if (!d || !d.online) {
+      if (pulseEl) pulseEl.className = 'ngw-ut-pulse is-offline';
+      if (offBanner) offBanner.classList.add('is-shown');
+    } else {
+      if (pulseEl) pulseEl.className = 'ngw-ut-pulse' + (st.paused ? ' is-paused' : '');
+      if (offBanner) offBanner.classList.remove('is-shown');
+    }
+
+    var rx = d ? (parseFloat(d.rxBps) || 0) : 0;
+    var tx = d ? (parseFloat(d.txBps) || 0) : 0;
+    if (rx > st.peakRx) st.peakRx = rx;
+    if (tx > st.peakTx) st.peakTx = tx;
+
+    var rxP = fmtParts(rx);
+    var txP = fmtParts(tx);
+    var elRxNum = document.getElementById('ngwUtRxNum');
+    var elRxUnit = document.getElementById('ngwUtRxUnit');
+    var elTxNum = document.getElementById('ngwUtTxNum');
+    var elTxUnit = document.getElementById('ngwUtTxUnit');
+    if (elRxNum) elRxNum.textContent = rxP.num;
+    if (elRxUnit) elRxUnit.textContent = rxP.unit;
+    if (elTxNum) elTxNum.textContent = txP.num;
+    if (elTxUnit) elTxUnit.textContent = txP.unit;
+
+    var elRxBar = document.getElementById('ngwUtRxBar');
+    var elTxBar = document.getElementById('ngwUtTxBar');
+    if (elRxBar) elRxBar.style.transform = 'scaleX(' + barRatio(rx, st.peakRx).toFixed(3) + ')';
+    if (elTxBar) elTxBar.style.transform = 'scaleX(' + barRatio(tx, st.peakTx).toFixed(3) + ')';
+
+    var peakLbl = isBn ? 'পিক' : 'Peak';
+    var elRxMeta = document.getElementById('ngwUtRxMeta');
+    var elTxMeta = document.getElementById('ngwUtTxMeta');
+    if (elRxMeta) elRxMeta.textContent = peakLbl + ': ' + fmtSpeed(st.peakRx) + ' · ' + ((d && d.rxPps) || 0) + ' pps';
+    if (elTxMeta) elTxMeta.textContent = peakLbl + ': ' + fmtSpeed(st.peakTx) + ' · ' + ((d && d.txPps) || 0) + ' pps';
+
+    var elDl = document.getElementById('ngwUtTotDl');
+    var elUl = document.getElementById('ngwUtTotUl');
+    var elUp = document.getElementById('ngwUtUptime');
+    var elLim = document.getElementById('ngwUtLimit');
+    var elUpd = document.getElementById('ngwUtUpdated');
+    if (elDl) elDl.textContent = (d && d.totalDownload) ? d.totalDownload : '0 B';
+    if (elUl) elUl.textContent = (d && d.totalUpload) ? d.totalUpload : '0 B';
+    if (elUp) elUp.textContent = (d && d.uptime) ? d.uptime : '-';
+    if (elLim) {
+      var limStr = (d && d.maxLimit) ? d.maxLimit : (isBn ? 'আনলিমিটেড' : 'Unlimited');
+      elLim.textContent = (isBn ? 'লিমিট: ' : 'Limit: ') + limStr;
+    }
+    if (elUpd) {
+      var now = new Date();
+      elUpd.textContent = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ':' + String(now.getSeconds()).padStart(2, '0');
+    }
+  }
+
+  function pollUserTraffic(force) {
+    if (!modal || !modal.classList.contains('open') || !st.target || st.inFlight) return;
+    if (!force && (st.paused || document.hidden)) return;
+    st.inFlight = true;
+    var url = './hotspot/active_traffic_ajax.php?session=' + encodeURIComponent(sessionId) +
+      '&user=' + encodeURIComponent(st.target.user || '') +
+      '&uid=' + encodeURIComponent(st.target.uid || '') +
+      '&addr=' + encodeURIComponent(st.target.addr || '');
+
+    var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    st.xhr = ctrl;
+    fetch(url, { credentials: 'same-origin', signal: ctrl ? ctrl.signal : undefined })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data && data.ok) {
+          renderTraffic(data);
+        }
+      })
+      .catch(function() {})
+      .finally(function() {
+        st.inFlight = false;
+        st.xhr = null;
+      });
+  }
+
+  function stopTrafficModal() {
+    if (st.timer) { clearInterval(st.timer); st.timer = null; }
+    if (st.xhr) { try { st.xhr.abort(); } catch (e) {} st.xhr = null; }
+    st.inFlight = false;
+    st.target = null;
+    if (modal) modal.classList.remove('open');
+  }
+
+  function openTrafficModal(row) {
+    if (!modal || !row) return;
+    stopTrafficModal();
+    if (modal.parentNode !== document.body) document.body.appendChild(modal);
+    st.target = row;
+    st.paused = false;
+    st.peakRx = 0;
+    st.peakTx = 0;
+
+    var tMain = document.getElementById('ngwUtTitleMain');
+    var tSub = document.getElementById('ngwUtTitleSub');
+    if (tMain) tMain.textContent = (row.user || '-') + ' · ' + (isBn ? 'লাইভ ট্রাফিক' : 'Live Traffic');
+    if (tSub) {
+      var parts = [];
+      if (row.addr) parts.push(row.addr);
+      if (row.mac) parts.push(row.mac);
+      tSub.textContent = parts.length ? parts.join(' · ') : '-';
+    }
+
+    var tglBtn = document.getElementById('ngwUtToggleBtn');
+    var tglIco = document.getElementById('ngwUtToggleIcon');
+    var tglTxt = document.getElementById('ngwUtToggleTxt');
+    if (tglBtn) tglBtn.className = 'ngw-ut-icon-btn is-live ngw-gl-raw';
+    if (tglIco) tglIco.className = 'fa fa-pause';
+    if (tglTxt) tglTxt.textContent = isBn ? 'লাইভ' : 'Live';
+
+    renderTraffic({ online: true, rxBps: 0, txBps: 0, rxPps: 0, txPps: 0, totalDownload: '0 B', totalUpload: '0 B', uptime: '-', maxLimit: '' });
+    modal.classList.add('open');
+    pollUserTraffic(true);
+    st.timer = setInterval(function() { pollUserTraffic(false); }, 2000);
+  }
+
+  var discBtnEl = document.getElementById('ngwActMenuDiscBtn');
+  if (discBtnEl) {
+    discBtnEl.onclick = function(ev) {
+      ev.stopPropagation();
+      var r = curRow;
+      window.ngwCloseActiveDropdowns();
+      if (r && r.discUrl && confirm(r.discMsg)) {
+        if (typeof loadpage === 'function') loadpage(r.discUrl);
+        else window.location = r.discUrl;
+      }
+    };
+  }
+
+  var trafBtnEl = document.getElementById('ngwActMenuTrafficBtn');
+  if (trafBtnEl) {
+    trafBtnEl.onclick = function(ev) {
+      ev.stopPropagation();
+      var r = curRow;
+      window.ngwCloseActiveDropdowns();
+      if (r) openTrafficModal(r);
+    };
+  }
+
+  var utToggle = document.getElementById('ngwUtToggleBtn');
+  if (utToggle) {
+    utToggle.onclick = function() {
+      st.paused = !st.paused;
+      var tglIco = document.getElementById('ngwUtToggleIcon');
+      var tglTxt = document.getElementById('ngwUtToggleTxt');
+      var pulseEl = document.getElementById('ngwUtPulse');
+      utToggle.className = 'ngw-ut-icon-btn ngw-gl-raw ' + (st.paused ? 'is-paused' : 'is-live');
+      if (tglIco) tglIco.className = 'fa ' + (st.paused ? 'fa-play' : 'fa-pause');
+      if (tglTxt) tglTxt.textContent = st.paused ? (isBn ? 'বিরতি' : 'Paused') : (isBn ? 'লাইভ' : 'Live');
+      if (pulseEl) pulseEl.className = 'ngw-ut-pulse' + (st.paused ? ' is-paused' : '');
+      if (!st.paused) pollUserTraffic(true);
+    };
+  }
+  var utRefresh = document.getElementById('ngwUtRefreshBtn');
+  if (utRefresh) {
+    utRefresh.onclick = function() { pollUserTraffic(true); };
+  }
+  var utClose = document.getElementById('ngwUtCloseBtn');
+  if (utClose) {
+    utClose.onclick = stopTrafficModal;
+  }
+  if (modal) {
+    modal.onclick = function(e) {
+      if (e.target === modal) stopTrafficModal();
+    };
+  }
+
+  function onDocClick(e) {
+    if (!e.target.closest || (!e.target.closest('#ngwActiveFloatingMenu') && !e.target.closest('.ngw-dots-btn'))) {
+      window.ngwCloseActiveDropdowns();
+    }
+  }
+  function onDocKey(e) {
+    if (e.key === 'Escape') {
+      window.ngwCloseActiveDropdowns();
+      stopTrafficModal();
+    }
+  }
+  document.addEventListener('click', onDocClick);
+  document.addEventListener('keydown', onDocKey);
+  window.addEventListener('resize', window.ngwCloseActiveDropdowns);
+  window.addEventListener('scroll', window.ngwCloseActiveDropdowns, true);
+
+  window._ngwActCleanup = function() {
+    document.removeEventListener('click', onDocClick);
+    document.removeEventListener('keydown', onDocKey);
+    window.removeEventListener('resize', window.ngwCloseActiveDropdowns);
+    window.removeEventListener('scroll', window.ngwCloseActiveDropdowns, true);
+  };
+})();
+</script>

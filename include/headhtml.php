@@ -69,7 +69,7 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 		<!-- NextGen UI -->
 		<link rel="stylesheet" href="css/mikhmon-ui.<?= $theme; ?>.min.css">
 		<!-- Shared theme-aware responsive refinements for VPN and Reseller modules -->
-		<link rel="stylesheet" href="css/nextgan-responsive.css?v=20261122j">
+		<link rel="stylesheet" href="css/nextgan-responsive.css?v=20261203a">
 		<?php if ($ngwIsModernFamily) { ?>
 		<!-- NextGan Modern Studio / Nova Command UI -->
 		<link rel="stylesheet" href="css/nextgan-modern-ui.css?v=20261130b">
