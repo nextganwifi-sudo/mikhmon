@@ -64,13 +64,17 @@ header('Content-Type: application/json; charset=utf-8');
     $rows = array();
     $rows2 = array();
 
-    $ftx = isset($getinterfacetraffic[0]['tx-bits-per-second']) ? $getinterfacetraffic[0]['tx-bits-per-second'] : 0;
-    $frx = isset($getinterfacetraffic[0]['rx-bits-per-second']) ? $getinterfacetraffic[0]['rx-bits-per-second'] : 0;
+    $ftx = isset($getinterfacetraffic[0]['tx-bits-per-second']) ? (float)$getinterfacetraffic[0]['tx-bits-per-second'] : 0;
+    $frx = isset($getinterfacetraffic[0]['rx-bits-per-second']) ? (float)$getinterfacetraffic[0]['rx-bits-per-second'] : 0;
+    $txPps = isset($getinterfacetraffic[0]['tx-packets-per-second']) ? (int)$getinterfacetraffic[0]['tx-packets-per-second'] : 0;
+    $rxPps = isset($getinterfacetraffic[0]['rx-packets-per-second']) ? (int)$getinterfacetraffic[0]['rx-packets-per-second'] : 0;
 
     $rows['name'] = 'Tx';
     $rows['data'][] = $ftx;
+    $rows['pps'] = $txPps;
     $rows2['name'] = 'Rx';
     $rows2['data'][] = $frx;
+    $rows2['pps'] = $rxPps;
 
     $API->disconnect();
 

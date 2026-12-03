@@ -298,152 +298,278 @@ if (!isset($_SESSION["mikhmon"])) {
           </div>
           <?php } ?>
           </div>
-            <?php if (hasResellerPermission('view_traffic')) { ?>
-            <div class="card">
-              <div class="card-header"><h3><i class="fa fa-area-chart"></i> <?= $_traffic ?> </h3></div>
+            <?php if (hasResellerPermission('view_traffic')) {
+              $getinterface = $API->comm("/interface/print");
+              $getinterface = is_array($getinterface) ? $getinterface : array();
+              $interface = (isset($iface) && isset($getinterface[$iface - 1]['name'])) ? (string)$getinterface[$iface - 1]['name'] : '';
+              if ($interface === '' && !empty($getinterface)) {
+                foreach ($getinterface as $giRow) {
+                  if (isset($giRow['running']) && ($giRow['running'] === 'true' || $giRow['running'] === true) && !empty($giRow['name'])) {
+                    $interface = (string)$giRow['name'];
+                    break;
+                  }
+                }
+                if ($interface === '' && !empty($getinterface[0]['name'])) {
+                  $interface = (string)$getinterface[0]['name'];
+                }
+              }
+              $isBnTraffic = (isset($langid) && $langid === 'bn');
+            ?>
+            <style>
+              .ngw-tm-dash{--tm-card-bg:rgba(15,23,42,.34);--tm-card-bd:rgba(148,163,184,.22);--tm-muted:rgba(226,232,240,.72);--tm-track:rgba(148,163,184,.20);--tm-dl:#10b981;--tm-ul:#38bdf8;--tm-btn-bg:rgba(148,163,184,.14);--tm-btn-bd:rgba(148,163,184,.28);}
+              body[data-ngw-theme="light"] .ngw-tm-dash{--tm-card-bg:#f8fafc;--tm-card-bd:rgba(15,23,42,.12);--tm-muted:#64748b;--tm-track:rgba(15,23,42,.10);--tm-dl:#059669;--tm-ul:#2563eb;--tm-btn-bg:#f1f5f9;--tm-btn-bd:rgba(15,23,42,.14);}
+              .ngw-tm-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;width:100%;}
+              .ngw-tm-hd-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;}
+              .ngw-tm-hd-left h3{margin:0;white-space:nowrap;}
+              .ngw-tm-if-sel{max-width:190px;min-width:110px;padding:4px 8px;border-radius:7px;border:1px solid var(--tm-btn-bd);background:var(--tm-btn-bg);color:inherit;font-size:12px;font-weight:600;height:32px;cursor:pointer;}
+              .ngw-tm-hd-acts{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+              .ngw-tm-ctl-btn{border:1px solid var(--tm-btn-bd);background:var(--tm-btn-bg);color:inherit;border-radius:7px;padding:0 10px;height:32px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;text-decoration:none !important;transition:opacity .15s ease,transform .15s ease;}
+              .ngw-tm-ctl-btn:hover{opacity:.88;}
+              .ngw-tm-ctl-btn.is-live{color:var(--tm-dl);}
+              .ngw-tm-ctl-btn.is-paused{color:#f59e0b;}
+              .ngw-tm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+              .ngw-tm-card{background:var(--tm-card-bg);border:1px solid var(--tm-card-bd);border-radius:10px;padding:13px 15px;min-width:0;display:flex;flex-direction:column;gap:8px;}
+              .ngw-tm-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+              .ngw-tm-dir{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;letter-spacing:.01em;white-space:nowrap;}
+              .ngw-tm-dl .ngw-tm-dir{color:var(--tm-dl);}
+              .ngw-tm-ul .ngw-tm-dir{color:var(--tm-ul);}
+              .ngw-tm-dir-code{font-size:11px;font-weight:600;color:var(--tm-muted);font-family:'JetBrains Mono',ui-monospace,monospace;}
+              .ngw-tm-speed{display:flex;align-items:baseline;gap:5px;font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;line-height:1.1;min-width:0;}
+              .ngw-tm-num{font-size:clamp(1.32rem,3.4vw,1.95rem);font-weight:800;letter-spacing:-.02em;}
+              .ngw-tm-unit{font-size:clamp(.78rem,1.8vw,.95rem);font-weight:700;color:var(--tm-muted);}
+              .ngw-tm-bar{height:4px;border-radius:99px;background:var(--tm-track);overflow:hidden;}
+              .ngw-tm-bar-fill{height:100%;width:100%;border-radius:99px;transform-origin:left center;transform:scaleX(0);transition:transform .28s cubic-bezier(.16,1,.3,1);}
+              .ngw-tm-dl .ngw-tm-bar-fill{background:var(--tm-dl);}
+              .ngw-tm-ul .ngw-tm-bar-fill{background:var(--tm-ul);}
+              .ngw-tm-meta{font-size:11.5px;color:var(--tm-muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+              .ngw-tm-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;padding-top:8px;border-top:1px solid var(--tm-card-bd);font-size:11.5px;color:var(--tm-muted);font-variant-numeric:tabular-nums;}
+              .ngw-tm-foot-link{color:inherit;text-decoration:none;font-weight:600;cursor:pointer;background:none;border:none;padding:0;font-size:11.5px;}
+              .ngw-tm-foot-link:hover{text-decoration:underline;}
+              @media (max-width:640px){
+                .ngw-tm-if-sel{max-width:140px;height:36px;font-size:12px;}
+                .ngw-tm-ctl-btn{height:36px;padding:0 9px;}
+                .ngw-tm-grid{gap:8px;}
+                .ngw-tm-card{padding:11px 11px;gap:6px;}
+                .ngw-tm-dir{font-size:12px;}
+                .ngw-tm-meta{font-size:10.5px;}
+              }
+              @media (max-width:319px){
+                .ngw-tm-grid{grid-template-columns:1fr;}
+              }
+              @media (prefers-reduced-motion:reduce){
+                .ngw-tm-bar-fill,.ngw-tm-ctl-btn{transition:none !important;}
+              }
+            </style>
+            <div class="card ngw-tm-dash">
+              <div class="card-header">
+                <div class="ngw-tm-hd">
+                  <div class="ngw-tm-hd-left">
+                    <h3><i class="fa fa-tachometer"></i> <?= $_traffic ?></h3>
+                    <select id="ngwDashIface" class="ngw-tm-if-sel" aria-label="<?= htmlspecialchars($_interface, ENT_QUOTES, 'UTF-8'); ?>">
+                      <?php if (empty($getinterface)) { ?>
+                        <option value="">--</option>
+                      <?php } else {
+                        foreach ($getinterface as $giRow) {
+                          if (empty($giRow['name'])) continue;
+                          $ifName = (string)$giRow['name'];
+                          $selAttr = ($ifName === $interface) ? ' selected' : '';
+                          echo '<option value="' . htmlspecialchars($ifName, ENT_QUOTES, 'UTF-8') . '"' . $selAttr . '>' . htmlspecialchars($ifName, ENT_QUOTES, 'UTF-8') . '</option>';
+                        }
+                      } ?>
+                    </select>
+                  </div>
+                  <div class="ngw-tm-hd-acts">
+                    <button type="button" id="ngwDashToggleBtn" class="ngw-tm-ctl-btn is-live" title="<?= $isBnTraffic ? 'লাইভ চালু/বিরতি' : 'Pause / Resume'; ?>">
+                      <i class="fa fa-pause" id="ngwDashToggleIcon"></i>
+                      <span id="ngwDashToggleTxt"><?= $isBnTraffic ? 'লাইভ' : 'Live'; ?></span>
+                    </button>
+                    <button type="button" id="ngwDashRefreshBtn" class="ngw-tm-ctl-btn" title="<?= $isBnTraffic ? 'রিফ্রেশ' : 'Refresh Now'; ?>">
+                      <i class="fa fa-refresh"></i>
+                    </button>
+                    <a onclick="cancelPage()" href="./?interface=traffic-monitor&session=<?= urlencode($session); ?>" class="ngw-tm-ctl-btn" title="<?= htmlspecialchars($_traffic_monitor, ENT_QUOTES, 'UTF-8'); ?>">
+                      <i class="fa fa-sliders"></i>
+                    </a>
+                  </div>
+                </div>
+              </div>
 
               <div class="card-body">
-  
-                  <?php $getinterface = $API->comm("/interface/print");
-                  $interface = (is_array($getinterface) && isset($iface) && isset($getinterface[$iface - 1]['name'])) ? $getinterface[$iface - 1]['name'] : ''; 
-                  /*$TotalReg = count($getinterface);
-                  for ($i = 0; $i < $TotalReg; $i++) {
-                    echo $getinterface[$i]['name'].'<br>';
-                  }*/
-                  ?>
-                  
-                  <script type="text/javascript"> 
-                    var chart;
-                    var sessiondata = <?= json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
-                    var interface = <?= json_encode((string)$interface, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
-                    var trafficInFlight = false;
-                    var trafficDead = false;
-                    var trafficTimer = null;
-                    var trafficXhr = null;
-                    window.ngwStopDashTraffic = function() {
-                      trafficDead = true;
-                      if (trafficTimer) { clearInterval(trafficTimer); trafficTimer = null; }
-                      if (trafficXhr && trafficXhr.readyState !== 4) {
-                        try { trafficXhr.abort(); } catch (e) {}
-                      }
-                    };
-                    window.addEventListener('beforeunload', window.ngwStopDashTraffic);
-                    function requestDatta(session, iface) {
-                      if (trafficDead || document.hidden || trafficInFlight || !iface) return;
-                      trafficInFlight = true;
-                      trafficXhr = $.ajax({
-                        url: './traffic/traffic.php?session=' + encodeURIComponent(session) + '&iface=' + encodeURIComponent(iface),
-                        dataType: 'text',
-                        timeout: 6000,
-                        success: function(data) {
-                          if (trafficDead || !data) return;
-                          try {
-                            var midata = JSON.parse(data);
-                            if (Array.isArray(midata) && midata.length >= 2 && midata[0] && midata[1] && midata[0].data && midata[1].data) {
-                              var TX = parseInt(midata[0].data[0], 10) || 0;
-                              var RX = parseInt(midata[1].data[0], 10) || 0;
-                              var x = (new Date()).getTime();
-                              var shift = chart.series[0].data.length > 19;
-                              chart.series[0].addPoint([x, TX], true, shift);
-                              chart.series[1].addPoint([x, RX], true, shift);
-                            }
-                          } catch (e) {}
-                        },
-                        statusCode: {
-                          401: function() { window.ngwStopDashTraffic(); },
-                          403: function() { window.ngwStopDashTraffic(); }
-                        },
-                        complete: function() {
-                          trafficInFlight = false;
-                          trafficXhr = null;
-                        }
-                      });
-                    }	
+                <div class="ngw-tm-grid">
+                  <div class="ngw-tm-card ngw-tm-dl">
+                    <div class="ngw-tm-card-top">
+                      <span class="ngw-tm-dir"><i class="fa fa-arrow-down"></i> <?= $isBnTraffic ? 'ডাউনলোড' : 'Download'; ?></span>
+                      <span class="ngw-tm-dir-code">RX</span>
+                    </div>
+                    <div class="ngw-tm-speed">
+                      <span class="ngw-tm-num" id="ngwDashRxNum">0</span>
+                      <span class="ngw-tm-unit" id="ngwDashRxUnit">bps</span>
+                    </div>
+                    <div class="ngw-tm-bar"><div class="ngw-tm-bar-fill" id="ngwDashRxBar"></div></div>
+                    <div class="ngw-tm-meta" id="ngwDashRxMeta"><?= $isBnTraffic ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+                  </div>
 
-                    $(document).ready(function() {
-                        Highcharts.setOptions({
-                          global: {
-                            useUTC: false
-                          }
-                        });
+                  <div class="ngw-tm-card ngw-tm-ul">
+                    <div class="ngw-tm-card-top">
+                      <span class="ngw-tm-dir"><i class="fa fa-arrow-up"></i> <?= $isBnTraffic ? 'আপলোড' : 'Upload'; ?></span>
+                      <span class="ngw-tm-dir-code">TX</span>
+                    </div>
+                    <div class="ngw-tm-speed">
+                      <span class="ngw-tm-num" id="ngwDashTxNum">0</span>
+                      <span class="ngw-tm-unit" id="ngwDashTxUnit">bps</span>
+                    </div>
+                    <div class="ngw-tm-bar"><div class="ngw-tm-bar-fill" id="ngwDashTxBar"></div></div>
+                    <div class="ngw-tm-meta" id="ngwDashTxMeta"><?= $isBnTraffic ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+                  </div>
+                </div>
 
-                        Highcharts.addEvent(Highcharts.Series, 'afterInit', function () {
-	                        this.symbolUnicode = {
-    	                    circle: '●',
-                          diamond: '♦',
-                          square: '■',
-                          triangle: '▲',
-                          'triangle-down': '▼'
-                          }[this.symbol] || '●';
-                        });
-
-                          chart = new Highcharts.Chart({
-                          chart: {
-                          renderTo: 'trafficMonitor',
-                          animation: Highcharts.svg,
-                          type: 'areaspline',
-                          events: {
-                            load: function () {
-                              if (interface) {
-                                trafficTimer = setInterval(function () {
-                                  requestDatta(sessiondata, interface);
-                                }, 10000);
-                              }
-                            }				
-                          }
-                        },
-                        title: {
-                          text: '<?= $_interface ?> ' + interface
-                        },
-                        
-                        xAxis: {
-                          type: 'datetime',
-                          tickPixelInterval: 150,
-                          maxZoom: 20 * 1000,
-                        },
-                        yAxis: {
-                            minPadding: 0.2,
-                            maxPadding: 0.2,
-                            title: {
-                              text: null
-                            },
-                            labels: {
-                              formatter: function () {      
-                                var bytes = this.value;                          
-                                var sizes = ['bps', 'kbps', 'Mbps', 'Gbps', 'Tbps'];
-                                if (bytes == 0) return '0 bps';
-                                var i = parseInt(Math.floor(Math.log(bytes) / Math.log(1024)));
-                                return parseFloat((bytes / Math.pow(1024, i)).toFixed(2)) + ' ' + sizes[i];                    
-                              },
-                            },       
-                        },
-                        
-                        series: [{
-                          name: 'Tx',
-                          data: [],
-                          marker: {
-                            symbol: 'circle'
-                          }
-                        }, {
-                          name: 'Rx',
-                          data: [],
-                          marker: {
-                            symbol: 'circle'
-                          }
-                        }],
-
-                        tooltip: {
-                          formatter: function () { 
-                            var _0x2f7f=["\x70\x6F\x69\x6E\x74\x73","\x79","\x62\x70\x73","\x6B\x62\x70\x73","\x4D\x62\x70\x73","\x47\x62\x70\x73","\x54\x62\x70\x73","\x3C\x73\x70\x61\x6E\x20\x73\x74\x79\x6C\x65\x3D\x22\x63\x6F\x6C\x6F\x72\x3A","\x63\x6F\x6C\x6F\x72","\x73\x65\x72\x69\x65\x73","\x3B\x20\x66\x6F\x6E\x74\x2D\x73\x69\x7A\x65\x3A\x20\x31\x2E\x35\x65\x6D\x3B\x22\x3E","\x73\x79\x6D\x62\x6F\x6C\x55\x6E\x69\x63\x6F\x64\x65","\x3C\x2F\x73\x70\x61\x6E\x3E\x3C\x62\x3E","\x6E\x61\x6D\x65","\x3A\x3C\x2F\x62\x3E\x20\x30\x20\x62\x70\x73","\x70\x75\x73\x68","\x6C\x6F\x67","\x66\x6C\x6F\x6F\x72","\x3A\x3C\x2F\x62\x3E\x20","\x74\x6F\x46\x69\x78\x65\x64","\x70\x6F\x77","\x20","\x65\x61\x63\x68","<b>NextGan WiFi Solution Traffic Monitor</b><br /><b>Time: </b>","\x25\x48\x3A\x25\x4D\x3A\x25\x53","\x78","\x64\x61\x74\x65\x46\x6F\x72\x6D\x61\x74","\x3C\x62\x72\x20\x2F\x3E","\x20\x3C\x62\x72\x2F\x3E\x20","\x6A\x6F\x69\x6E"];var s=[];$[_0x2f7f[22]](this[_0x2f7f[0]],function(_0x3735x2,_0x3735x3){var _0x3735x4=_0x3735x3[_0x2f7f[1]];var _0x3735x5=[_0x2f7f[2],_0x2f7f[3],_0x2f7f[4],_0x2f7f[5],_0x2f7f[6]];if(_0x3735x4== 0){s[_0x2f7f[15]](_0x2f7f[7]+ this[_0x2f7f[9]][_0x2f7f[8]]+ _0x2f7f[10]+ this[_0x2f7f[9]][_0x2f7f[11]]+ _0x2f7f[12]+ this[_0x2f7f[9]][_0x2f7f[13]]+ _0x2f7f[14])};var _0x3735x2=parseInt(Math[_0x2f7f[17]](Math[_0x2f7f[16]](_0x3735x4)/ Math[_0x2f7f[16]](1024)));s[_0x2f7f[15]](_0x2f7f[7]+ this[_0x2f7f[9]][_0x2f7f[8]]+ _0x2f7f[10]+ this[_0x2f7f[9]][_0x2f7f[11]]+ _0x2f7f[12]+ this[_0x2f7f[9]][_0x2f7f[13]]+ _0x2f7f[18]+ parseFloat((_0x3735x4/ Math[_0x2f7f[20]](1024,_0x3735x2))[_0x2f7f[19]](2))+ _0x2f7f[21]+ _0x3735x5[_0x3735x2])});return _0x2f7f[23]+ Highcharts[_0x2f7f[26]](_0x2f7f[24], new Date(this[_0x2f7f[25]]))+ _0x2f7f[27]+ s[_0x2f7f[29]](_0x2f7f[28])
-                          },
-                          shared: true                                                      
-                        },
-                      });
-                    });
-                  </script>
-                  <div id="trafficMonitor"></div>
-                </div> 
+                <div class="ngw-tm-foot">
+                  <span id="ngwDashSummary"><?= $isBnTraffic ? 'মোট স্পিড: 0 bps' : 'Total Speed: 0 bps'; ?></span>
+                  <div style="display:flex;align-items:center;gap:12px;">
+                    <span id="ngwDashUpdated">--:--:--</span>
+                    <button type="button" id="ngwDashResetPeak" class="ngw-tm-foot-link"><?= $isBnTraffic ? 'পিক রিসেট' : 'Reset Peak'; ?></button>
+                  </div>
+                </div>
               </div>
+            </div>
+
+            <script type="text/javascript">
+            (function(){
+              var sessiondata = <?= json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+              var IS_BN = <?= $isBnTraffic ? 'true' : 'false'; ?>;
+              var ifaceEl = document.getElementById('ngwDashIface');
+              var toggleBtn = document.getElementById('ngwDashToggleBtn');
+              var toggleIcon = document.getElementById('ngwDashToggleIcon');
+              var toggleTxt = document.getElementById('ngwDashToggleTxt');
+              var refreshBtn = document.getElementById('ngwDashRefreshBtn');
+              var resetBtn = document.getElementById('ngwDashResetPeak');
+              var curIface = ifaceEl ? ifaceEl.value : <?= json_encode((string)$interface, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+
+              var trafficInFlight = false;
+              var trafficDead = false;
+              var trafficPaused = false;
+              var trafficTimer = null;
+              var trafficXhr = null;
+              var peakRx = 0;
+              var peakTx = 0;
+
+              function fmtSpeedParts(bits) {
+                bits = Math.max(0, Number(bits) || 0);
+                var sizes = ['bps', 'kbps', 'Mbps', 'Gbps', 'Tbps'];
+                if (bits < 1) return { num: '0', unit: 'bps' };
+                var i = Math.min(sizes.length - 1, Math.floor(Math.log(bits) / Math.log(1024)));
+                var val = bits / Math.pow(1024, i);
+                var str = (i === 0) ? String(Math.round(val)) : (val >= 100 ? val.toFixed(1) : val.toFixed(2));
+                return { num: str.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1'), unit: sizes[i] };
+              }
+              function fmtSpeed(bits) {
+                var p = fmtSpeedParts(bits);
+                return p.num + ' ' + p.unit;
+              }
+              function barRatio(bits, peakBits) {
+                bits = Math.max(0, Number(bits) || 0);
+                if (bits <= 0) return 0;
+                var ceil = Math.max(10000000, peakBits * 1.15);
+                var ratio = Math.log10(bits + 1000) / Math.log10(ceil + 1000);
+                return Math.max(0.04, Math.min(1, ratio));
+              }
+
+              function renderTraffic(rx, tx, rxPps, txPps) {
+                if (rx > peakRx) peakRx = rx;
+                if (tx > peakTx) peakTx = tx;
+
+                var rxP = fmtSpeedParts(rx);
+                var txP = fmtSpeedParts(tx);
+                document.getElementById('ngwDashRxNum').textContent = rxP.num;
+                document.getElementById('ngwDashRxUnit').textContent = rxP.unit;
+                document.getElementById('ngwDashTxNum').textContent = txP.num;
+                document.getElementById('ngwDashTxUnit').textContent = txP.unit;
+
+                document.getElementById('ngwDashRxBar').style.transform = 'scaleX(' + barRatio(rx, peakRx).toFixed(3) + ')';
+                document.getElementById('ngwDashTxBar').style.transform = 'scaleX(' + barRatio(tx, peakTx).toFixed(3) + ')';
+
+                var peakLbl = IS_BN ? 'পিক' : 'Peak';
+                document.getElementById('ngwDashRxMeta').textContent = peakLbl + ': ' + fmtSpeed(peakRx) + ' · ' + (rxPps || 0) + ' pps';
+                document.getElementById('ngwDashTxMeta').textContent = peakLbl + ': ' + fmtSpeed(peakTx) + ' · ' + (txPps || 0) + ' pps';
+
+                var totLbl = IS_BN ? 'মোট স্পিড: ' : 'Total Speed: ';
+                document.getElementById('ngwDashSummary').textContent = totLbl + fmtSpeed(rx + tx);
+
+                var now = new Date();
+                var hh = String(now.getHours()).padStart(2, '0');
+                var mm = String(now.getMinutes()).padStart(2, '0');
+                var ss = String(now.getSeconds()).padStart(2, '0');
+                document.getElementById('ngwDashUpdated').textContent = hh + ':' + mm + ':' + ss;
+              }
+
+              window.ngwStopDashTraffic = function() {
+                trafficDead = true;
+                if (trafficTimer) { clearInterval(trafficTimer); trafficTimer = null; }
+                if (trafficXhr && trafficXhr.readyState !== 4) {
+                  try { trafficXhr.abort(); } catch (e) {}
+                }
+              };
+              window.addEventListener('beforeunload', window.ngwStopDashTraffic);
+
+              function requestDashTraffic(force) {
+                if (trafficDead || !curIface || trafficInFlight) return;
+                if (!force && (trafficPaused || document.hidden)) return;
+                trafficInFlight = true;
+                trafficXhr = $.ajax({
+                  url: './traffic/traffic.php?session=' + encodeURIComponent(sessiondata) + '&iface=' + encodeURIComponent(curIface),
+                  dataType: 'json',
+                  timeout: 6000,
+                  success: function(midata) {
+                    if (trafficDead || !Array.isArray(midata) || midata.length < 2) return;
+                    var tx = parseFloat(midata[0] && midata[0].data ? midata[0].data[0] : 0) || 0;
+                    var rx = parseFloat(midata[1] && midata[1].data ? midata[1].data[0] : 0) || 0;
+                    var txPps = parseInt(midata[0] && midata[0].pps ? midata[0].pps : 0, 10) || 0;
+                    var rxPps = parseInt(midata[1] && midata[1].pps ? midata[1].pps : 0, 10) || 0;
+                    renderTraffic(rx, tx, rxPps, txPps);
+                  },
+                  statusCode: {
+                    401: function() { window.ngwStopDashTraffic(); },
+                    403: function() { window.ngwStopDashTraffic(); }
+                  },
+                  complete: function() {
+                    trafficInFlight = false;
+                    trafficXhr = null;
+                  }
+                });
+              }
+
+              if (ifaceEl) {
+                ifaceEl.addEventListener('change', function(){
+                  curIface = this.value;
+                  peakRx = 0; peakTx = 0;
+                  if (trafficXhr && trafficXhr.readyState !== 4) { try { trafficXhr.abort(); } catch (e) {} trafficInFlight = false; }
+                  requestDashTraffic(true);
+                });
+              }
+              if (toggleBtn) {
+                toggleBtn.addEventListener('click', function(){
+                  trafficPaused = !trafficPaused;
+                  toggleBtn.className = 'ngw-tm-ctl-btn ' + (trafficPaused ? 'is-paused' : 'is-live');
+                  toggleIcon.className = 'fa ' + (trafficPaused ? 'fa-play' : 'fa-pause');
+                  toggleTxt.textContent = trafficPaused ? (IS_BN ? 'বিরতি' : 'Paused') : (IS_BN ? 'লাইভ' : 'Live');
+                  if (!trafficPaused) requestDashTraffic(true);
+                });
+              }
+              if (refreshBtn) {
+                refreshBtn.addEventListener('click', function(){ requestDashTraffic(true); });
+              }
+              if (resetBtn) {
+                resetBtn.addEventListener('click', function(){
+                  peakRx = 0; peakTx = 0;
+                  requestDashTraffic(true);
+                });
+              }
+
+              if (curIface) {
+                requestDashTraffic(true);
+                trafficTimer = setInterval(function(){ requestDashTraffic(false); }, 5000);
+              }
+            })();
+            </script>
             <?php } ?>
             </div>  
             <div class="col-4">

@@ -147,160 +147,147 @@ $totalActive = count($pppoeActives);
   </div>
 </div>
 
-<!-- Live Traffic Modal -->
-<div id="pppoeTrafficModal" style="display:none; position:fixed; z-index:99999; left:0; top:0; width:100%; height:100%; background:rgba(0,0,0,0.7); align-items:center; justify-content:center; padding:15px; box-sizing:border-box;">
-  <div class="card box-bordered" style="width:100%; max-width:820px; margin:auto; background:inherit; background-color:#1e293b; color:#f8fafc; box-shadow:0 12px 36px rgba(0,0,0,0.6); border-radius:6px; overflow:hidden;">
-    <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; background:#0f172a; padding:12px 16px; border-bottom:1px solid rgba(255,255,255,0.1);">
-      <h3 style="margin:0; font-size:15px; color:#fff; display:flex; align-items:center; gap:8px;">
-        <i class="fa fa-area-chart" style="color:#22c55e;"></i>
-        <span>Live Traffic Monitor &mdash; <b id="ptmUsername" style="color:#38bdf8;">-</b></span>
+<!-- Live Traffic Speed Shortcut Modal -->
+<style>
+  #pppoeTrafficModal{display:none;position:fixed;z-index:99999;inset:0;background:rgba(2,6,23,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:14px;box-sizing:border-box;--ptm-bg:#0f172a;--ptm-hdr:#0b1220;--ptm-card:#162033;--ptm-bd:rgba(148,163,184,.2);--ptm-fg:#f8fafc;--ptm-muted:#94a3b8;--ptm-track:rgba(148,163,184,.22);--ptm-dl:#10b981;--ptm-ul:#38bdf8;}
+  body[data-ngw-theme="light"] #pppoeTrafficModal{background:rgba(15,23,42,.45);--ptm-bg:#ffffff;--ptm-hdr:#f8fafc;--ptm-card:#f1f5f9;--ptm-bd:rgba(15,23,42,.12);--ptm-fg:#0f172a;--ptm-muted:#64748b;--ptm-track:rgba(15,23,42,.12);--ptm-dl:#059669;--ptm-ul:#2563eb;}
+  .ptm-dialog{width:100%;max-width:560px;background:var(--ptm-bg);color:var(--ptm-fg);border:1px solid var(--ptm-bd);border-radius:14px;overflow:hidden;box-shadow:0 20px 44px rgba(0,0,0,.45);}
+  .ptm-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;background:var(--ptm-hdr);border-bottom:1px solid var(--ptm-bd);}
+  .ptm-title{margin:0;font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:8px;min-width:0;color:var(--ptm-fg);}
+  .ptm-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ptm-close{background:transparent;border:1px solid var(--ptm-bd);color:var(--ptm-muted);width:34px;height:34px;border-radius:8px;font-size:18px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .ptm-body{padding:14px 16px;}
+  .ptm-info-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;font-size:12px;color:var(--ptm-muted);}
+  .ptm-info-meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;}
+  .ptm-code{color:var(--ptm-fg);background:var(--ptm-card);border:1px solid var(--ptm-bd);padding:2px 7px;border-radius:6px;font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11.5px;}
+  .ptm-state{font-size:11.5px;font-weight:700;color:var(--ptm-dl);display:inline-flex;align-items:center;gap:5px;white-space:nowrap;}
+  .ptm-state.is-wait{color:#f59e0b;}
+  .ptm-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .ptm-card{background:var(--ptm-card);border:1px solid var(--ptm-bd);border-radius:11px;padding:12px 14px;display:flex;flex-direction:column;gap:7px;min-width:0;}
+  .ptm-card-top{display:flex;align-items:center;justify-content:space-between;gap:6px;}
+  .ptm-dir{font-size:12px;font-weight:700;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;}
+  .ptm-dl .ptm-dir{color:var(--ptm-dl);}
+  .ptm-ul .ptm-dir{color:var(--ptm-ul);}
+  .ptm-tag{font-size:10.5px;font-weight:700;color:var(--ptm-muted);font-family:'JetBrains Mono',ui-monospace,monospace;}
+  .ptm-val{display:flex;align-items:baseline;gap:5px;font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;line-height:1.1;}
+  .ptm-num{font-size:clamp(1.3rem,4.5vw,1.85rem);font-weight:800;letter-spacing:-.02em;}
+  .ptm-unit{font-size:clamp(.78rem,2vw,.92rem);font-weight:700;color:var(--ptm-muted);}
+  .ptm-bar{height:4px;border-radius:99px;background:var(--ptm-track);overflow:hidden;}
+  .ptm-fill{height:100%;width:100%;border-radius:99px;transform-origin:left center;transform:scaleX(0);transition:transform .28s cubic-bezier(.16,1,.3,1);}
+  .ptm-dl .ptm-fill{background:var(--ptm-dl);}
+  .ptm-ul .ptm-fill{background:var(--ptm-ul);}
+  .ptm-meta{font-size:11px;color:var(--ptm-muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .ptm-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding-top:10px;border-top:1px solid var(--ptm-bd);font-size:12px;color:var(--ptm-muted);font-variant-numeric:tabular-nums;}
+  .ptm-btn-row{display:flex;align-items:center;gap:8px;}
+  .ptm-btn{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--ptm-bd);background:var(--ptm-card);color:var(--ptm-fg);font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;}
+  @media (max-width:480px){
+    .ptm-body{padding:12px;}
+    .ptm-grid{gap:8px;}
+    .ptm-card{padding:10px 11px;}
+    .ptm-btn{height:38px;}
+  }
+  @media (max-width:320px){
+    .ptm-grid{grid-template-columns:1fr;}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .ptm-fill{transition:none !important;}
+  }
+</style>
+
+<div id="pppoeTrafficModal">
+  <div class="ptm-dialog">
+    <div class="ptm-hdr">
+      <h3 class="ptm-title">
+        <i class="fa fa-tachometer" style="color:var(--ptm-dl);"></i>
+        <span><?= ($langid === 'bn') ? 'লাইভ স্পিড' : 'Live Speed'; ?> &mdash; <b id="ptmUsername" style="color:var(--ptm-ul);">-</b></span>
       </h3>
-      <button type="button" onclick="closePppoeLiveTraffic()" style="background:transparent; border:none; color:#94a3b8; font-size:20px; line-height:1; cursor:pointer; padding:2px 8px;" title="Close">&times;</button>
+      <button type="button" class="ptm-close" onclick="closePppoeLiveTraffic()" aria-label="Close">&times;</button>
     </div>
 
-    <div class="card-body" style="padding:16px;">
-      <!-- Details & Status Bar -->
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; font-size:12px; color:#94a3b8;">
-        <div>
-          <span>Interface: <code id="ptmInterface" style="color:#e2e8f0; background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:3px;">-</code></span>
-          &nbsp;&bull;&nbsp;
-          <span>IP: <code id="ptmIp" style="color:#e2e8f0; background:rgba(255,255,255,0.08); padding:2px 6px; border-radius:3px;">-</code></span>
+    <div class="ptm-body">
+      <div class="ptm-info-row">
+        <div class="ptm-info-meta">
+          <span><?= ($langid === 'bn') ? 'ইন্টারফেস' : 'Interface'; ?>: <code id="ptmInterface" class="ptm-code">-</code></span>
+          <span>IP: <code id="ptmIp" class="ptm-code">-</code></span>
         </div>
-        <div>
-          <span id="ptmStatusBadge" class="badge bg-green" style="font-size:10px; padding:3px 7px;">
-            <i class="fa fa-circle text-white"></i> LIVE POLLING (2s)
-          </span>
-        </div>
-      </div>
-
-      <!-- Live Speed Cards -->
-      <div class="row mr-b-10" style="margin-left:-5px; margin-right:-5px;">
-        <div class="col-6" style="padding-left:5px; padding-right:5px;">
-          <div style="background:#0f172a; border:1px solid #166534; border-radius:6px; padding:12px; text-align:center;">
-            <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:#4ade80; font-weight:600;">
-              <i class="fa fa-arrow-circle-down"></i> Download (Rx)
-            </div>
-            <div id="ptmRxSpeed" style="font-size:24px; font-weight:700; color:#22c55e; margin:4px 0; font-family:monospace;">
-              0 bps
-            </div>
-            <div style="font-size:10px; color:#64748b;">Incoming bits/sec</div>
-          </div>
-        </div>
-        <div class="col-6" style="padding-left:5px; padding-right:5px;">
-          <div style="background:#0f172a; border:1px solid #1e40af; border-radius:6px; padding:12px; text-align:center;">
-            <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:#60a5fa; font-weight:600;">
-              <i class="fa fa-arrow-circle-up"></i> Upload (Tx)
-            </div>
-            <div id="ptmTxSpeed" style="font-size:24px; font-weight:700; color:#38bdf8; margin:4px 0; font-family:monospace;">
-              0 bps
-            </div>
-            <div style="font-size:10px; color:#64748b;">Outgoing bits/sec</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Highcharts Real-time Traffic Graph -->
-      <div id="trafficChartContainer" style="width:100%; height:260px; background:#0f172a; border-radius:6px; border:1px solid rgba(255,255,255,0.08); overflow:hidden;"></div>
-      
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:14px;">
-        <span style="font-size:11px; color:#64748b;">
-          <i class="fa fa-info-circle"></i> Monitoring RouterOS dynamic interface traffic live via API
+        <span id="ptmStatusBadge" class="ptm-state">
+          <i class="fa fa-circle" style="font-size:8px;"></i> <?= ($langid === 'bn') ? 'লাইভ (৩সে)' : 'Live (3s)'; ?>
         </span>
-        <button type="button" class="btn bg-secondary pd-5 radius-3 text-white" onclick="closePppoeLiveTraffic()" style="font-size:12px; cursor:pointer;">
-          <i class="fa fa-times"></i> Close Monitor
-        </button>
+      </div>
+
+      <div class="ptm-grid">
+        <div class="ptm-card ptm-dl">
+          <div class="ptm-card-top">
+            <span class="ptm-dir"><i class="fa fa-arrow-down"></i> <?= ($langid === 'bn') ? 'ডাউনলোড' : 'Download'; ?></span>
+            <span class="ptm-tag">RX</span>
+          </div>
+          <div class="ptm-val">
+            <span id="ptmRxNum" class="ptm-num">0</span>
+            <span id="ptmRxUnit" class="ptm-unit">bps</span>
+          </div>
+          <div class="ptm-bar"><div id="ptmRxBar" class="ptm-fill"></div></div>
+          <div id="ptmRxMeta" class="ptm-meta"><?= ($langid === 'bn') ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+        </div>
+
+        <div class="ptm-card ptm-ul">
+          <div class="ptm-card-top">
+            <span class="ptm-dir"><i class="fa fa-arrow-up"></i> <?= ($langid === 'bn') ? 'আপলোড' : 'Upload'; ?></span>
+            <span class="ptm-tag">TX</span>
+          </div>
+          <div class="ptm-val">
+            <span id="ptmTxNum" class="ptm-num">0</span>
+            <span id="ptmTxUnit" class="ptm-unit">bps</span>
+          </div>
+          <div class="ptm-bar"><div id="ptmTxBar" class="ptm-fill"></div></div>
+          <div id="ptmTxMeta" class="ptm-meta"><?= ($langid === 'bn') ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+        </div>
+      </div>
+
+      <div class="ptm-foot">
+        <span id="ptmTotalSpeed"><?= ($langid === 'bn') ? 'মোট স্পিড: 0 bps' : 'Total Speed: 0 bps'; ?></span>
+        <div class="ptm-btn-row">
+          <button type="button" class="ptm-btn" onclick="fetchPtmTraffic()">
+            <i class="fa fa-refresh"></i> <?= ($langid === 'bn') ? 'রিফ্রেশ' : 'Refresh'; ?>
+          </button>
+          <button type="button" class="ptm-btn" onclick="closePppoeLiveTraffic()">
+            <i class="fa fa-times"></i> <?= ($langid === 'bn') ? 'বন্ধ করুন' : 'Close'; ?>
+          </button>
+        </div>
       </div>
     </div>
   </div>
 </div>
 
-<!-- Load Highcharts if not present -->
-<script src="js/highcharts/highcharts.js"></script>
-
 <script>
 var ptmTimer = null;
-var ptmChart = null;
-var ptmSession = "<?= htmlspecialchars($session, ENT_QUOTES); ?>";
+var ptmSession = <?= json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+var ptmIsBn = <?= ($langid === 'bn') ? 'true' : 'false'; ?>;
 var ptmCurrentIface = "";
-
-function formatBandwidth(bits) {
-  bits = parseInt(bits) || 0;
-  var sizes = ['bps', 'kbps', 'Mbps', 'Gbps'];
-  if (bits === 0) return '0 bps';
-  var i = parseInt(Math.floor(Math.log(bits) / Math.log(1024)));
-  if (i >= sizes.length) i = sizes.length - 1;
-  return parseFloat((bits / Math.pow(1024, i)).toFixed(2)) + ' ' + sizes[i];
-}
-
-function initPtmChart() {
-  if (typeof Highcharts === 'undefined') return;
-
-  Highcharts.setOptions({
-    global: { useUTC: false }
-  });
-
-  ptmChart = new Highcharts.Chart({
-    chart: {
-      renderTo: 'trafficChartContainer',
-      backgroundColor: '#0f172a',
-      type: 'areaspline',
-      animation: Highcharts.svg,
-      spacing: [10, 10, 15, 10]
-    },
-    title: { text: null },
-    credits: { enabled: false },
-    xAxis: {
-      type: 'datetime',
-      tickPixelInterval: 120,
-      labels: { style: { color: '#94a3b8', fontSize: '10px' } },
-      lineColor: 'rgba(255,255,255,0.1)',
-      tickColor: 'rgba(255,255,255,0.1)'
-    },
-    yAxis: {
-      title: { text: null },
-      min: 0,
-      gridLineColor: 'rgba(255,255,255,0.06)',
-      labels: {
-        style: { color: '#94a3b8', fontSize: '10px' },
-        formatter: function () {
-          return formatBandwidth(this.value);
-        }
-      }
-    },
-    tooltip: {
-      shared: true,
-      backgroundColor: '#1e293b',
-      borderColor: 'rgba(255,255,255,0.2)',
-      style: { color: '#f8fafc' },
-      formatter: function () {
-        var s = '<b>Time: ' + Highcharts.dateFormat('%H:%M:%S', this.x) + '</b><br/>';
-        $.each(this.points, function () {
-          s += '<span style="color:' + this.series.color + '">\u25CF</span> ' + this.series.name + ': <b>' + formatBandwidth(this.y) + '</b><br/>';
-        });
-        return s;
-      }
-    },
-    plotOptions: {
-      areaspline: {
-        fillOpacity: 0.25,
-        lineWidth: 2,
-        marker: { enabled: false }
-      }
-    },
-    series: [{
-      name: 'Tx (Upload)',
-      color: '#38bdf8',
-      data: []
-    }, {
-      name: 'Rx (Download)',
-      color: '#22c55e',
-      data: []
-    }]
-  });
-}
-
+var ptmPeakRx = 0;
+var ptmPeakTx = 0;
 var ptmInFlight = false;
 var ptmXhr = null;
+
+function ptmFmtParts(bits) {
+  bits = Math.max(0, Number(bits) || 0);
+  var sizes = ['bps', 'kbps', 'Mbps', 'Gbps', 'Tbps'];
+  if (bits < 1) return { num: '0', unit: 'bps' };
+  var i = Math.min(sizes.length - 1, Math.floor(Math.log(bits) / Math.log(1024)));
+  var val = bits / Math.pow(1024, i);
+  var str = (i === 0) ? String(Math.round(val)) : (val >= 100 ? val.toFixed(1) : val.toFixed(2));
+  return { num: str.replace(/\.0+$/, '').replace(/(\.\d*[1-9])0+$/, '$1'), unit: sizes[i] };
+}
+function ptmFmtSpeed(bits) {
+  var p = ptmFmtParts(bits);
+  return p.num + ' ' + p.unit;
+}
+function ptmBarRatio(bits, peak) {
+  bits = Math.max(0, Number(bits) || 0);
+  if (bits <= 0) return 0;
+  var ceil = Math.max(5000000, peak * 1.15);
+  return Math.max(0.04, Math.min(1, Math.log10(bits + 1000) / Math.log10(ceil + 1000)));
+}
+
 function fetchPtmTraffic() {
   if (!ptmCurrentIface || document.hidden || ptmInFlight) return;
   ptmInFlight = true;
@@ -311,23 +298,38 @@ function fetchPtmTraffic() {
     timeout: 5000,
     success: function(data) {
       if (Array.isArray(data) && data.length >= 2) {
-        var tx = parseInt(data[0].data[0]) || 0;
-        var rx = parseInt(data[1].data[0]) || 0;
+        var tx = parseFloat(data[0] && data[0].data ? data[0].data[0] : 0) || 0;
+        var rx = parseFloat(data[1] && data[1].data ? data[1].data[0] : 0) || 0;
+        var txPps = parseInt(data[0] && data[0].pps ? data[0].pps : 0, 10) || 0;
+        var rxPps = parseInt(data[1] && data[1].pps ? data[1].pps : 0, 10) || 0;
 
-        document.getElementById('ptmTxSpeed').innerText = formatBandwidth(tx);
-        document.getElementById('ptmRxSpeed').innerText = formatBandwidth(rx);
+        if (rx > ptmPeakRx) ptmPeakRx = rx;
+        if (tx > ptmPeakTx) ptmPeakTx = tx;
 
-        if (ptmChart && ptmChart.series && ptmChart.series.length >= 2) {
-          var now = (new Date()).getTime();
-          var shift = ptmChart.series[0].data.length > 25;
-          ptmChart.series[0].addPoint([now, tx], true, shift);
-          ptmChart.series[1].addPoint([now, rx], true, shift);
-        }
+        var rxP = ptmFmtParts(rx);
+        var txP = ptmFmtParts(tx);
+        document.getElementById('ptmRxNum').textContent = rxP.num;
+        document.getElementById('ptmRxUnit').textContent = rxP.unit;
+        document.getElementById('ptmTxNum').textContent = txP.num;
+        document.getElementById('ptmTxUnit').textContent = txP.unit;
+
+        document.getElementById('ptmRxBar').style.transform = 'scaleX(' + ptmBarRatio(rx, ptmPeakRx).toFixed(3) + ')';
+        document.getElementById('ptmTxBar').style.transform = 'scaleX(' + ptmBarRatio(tx, ptmPeakTx).toFixed(3) + ')';
+
+        var peakLbl = ptmIsBn ? 'পিক' : 'Peak';
+        document.getElementById('ptmRxMeta').textContent = peakLbl + ': ' + ptmFmtSpeed(ptmPeakRx) + ' · ' + rxPps + ' pps';
+        document.getElementById('ptmTxMeta').textContent = peakLbl + ': ' + ptmFmtSpeed(ptmPeakTx) + ' · ' + txPps + ' pps';
+        document.getElementById('ptmTotalSpeed').textContent = (ptmIsBn ? 'মোট স্পিড: ' : 'Total Speed: ') + ptmFmtSpeed(rx + tx);
+
+        var badge = document.getElementById('ptmStatusBadge');
+        badge.className = 'ptm-state';
+        badge.innerHTML = '<i class="fa fa-circle" style="font-size:8px;"></i> ' + (ptmIsBn ? 'লাইভ (৩সে)' : 'Live (3s)');
       }
     },
     error: function() {
-      document.getElementById('ptmStatusBadge').className = 'badge bg-red';
-      document.getElementById('ptmStatusBadge').innerHTML = '<i class="fa fa-warning"></i> Connecting...';
+      var badge = document.getElementById('ptmStatusBadge');
+      badge.className = 'ptm-state is-wait';
+      badge.innerHTML = '<i class="fa fa-spinner fa-spin"></i> ' + (ptmIsBn ? 'সংযোগ হচ্ছে...' : 'Connecting...');
     },
     complete: function() {
       ptmInFlight = false;
@@ -338,32 +340,31 @@ function fetchPtmTraffic() {
 
 function openPppoeLiveTraffic(uname, iface, ip) {
   ptmCurrentIface = iface;
+  ptmPeakRx = 0;
+  ptmPeakTx = 0;
 
-  document.getElementById('ptmUsername').innerText = uname;
-  document.getElementById('ptmInterface').innerText = iface;
-  document.getElementById('ptmIp').innerText = ip;
-  document.getElementById('ptmTxSpeed').innerText = '0 bps';
-  document.getElementById('ptmRxSpeed').innerText = '0 bps';
-  document.getElementById('ptmStatusBadge').className = 'badge bg-green';
-  document.getElementById('ptmStatusBadge').innerHTML = '<i class="fa fa-circle text-white"></i> LIVE POLLING (3s)';
+  document.getElementById('ptmUsername').textContent = uname;
+  document.getElementById('ptmInterface').textContent = iface;
+  document.getElementById('ptmIp').textContent = ip;
+  document.getElementById('ptmRxNum').textContent = '0';
+  document.getElementById('ptmRxUnit').textContent = 'bps';
+  document.getElementById('ptmTxNum').textContent = '0';
+  document.getElementById('ptmTxUnit').textContent = 'bps';
+  document.getElementById('ptmRxBar').style.transform = 'scaleX(0)';
+  document.getElementById('ptmTxBar').style.transform = 'scaleX(0)';
+  document.getElementById('ptmRxMeta').textContent = ptmIsBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps';
+  document.getElementById('ptmTxMeta').textContent = ptmIsBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps';
+  document.getElementById('ptmTotalSpeed').textContent = ptmIsBn ? 'মোট স্পিড: 0 bps' : 'Total Speed: 0 bps';
+
+  var badge = document.getElementById('ptmStatusBadge');
+  badge.className = 'ptm-state';
+  badge.innerHTML = '<i class="fa fa-circle" style="font-size:8px;"></i> ' + (ptmIsBn ? 'লাইভ (৩সে)' : 'Live (3s)');
 
   var modal = document.getElementById('pppoeTrafficModal');
   modal.style.display = 'flex';
 
-  if (!ptmChart) {
-    initPtmChart();
-  } else {
-    // Reset points
-    ptmChart.series[0].setData([], true);
-    ptmChart.series[1].setData([], true);
-  }
-
-  // Clear existing interval if any
   if (ptmTimer) clearInterval(ptmTimer);
-
-  // Initial fetch
   fetchPtmTraffic();
-  // Poll every 3 seconds
   ptmTimer = setInterval(fetchPtmTraffic, 3000);
 }
 
