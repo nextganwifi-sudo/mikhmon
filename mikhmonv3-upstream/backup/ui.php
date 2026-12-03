@@ -14,6 +14,7 @@ require_once __DIR__ . '/core.php';
 ngwVaultEnsureInit();
 $vaultCsrf = ngwCsrfToken('ngw_backup_csrf');
 $isBn = (isset($langid) && $langid === 'bn');
+$isSuperAdminBackup = function_exists('isMikhmonAdminStore') && isMikhmonAdminStore();
 $cfgInit = ngwVaultLoadConfig();
 $baseUrlInit = ngwVaultBaseUrl();
 $diskInit = ngwVaultDiskStats();
@@ -138,7 +139,9 @@ body[data-ngw-theme="light"] .ngw-bk-modal{background:#ffffff;color:#0f172a;}
         <div class="ngw-bk-btnrow">
           <input type="text" class="ngw-bk-input" id="ngw-bk-search" style="width:185px;" placeholder="<?= $isBn ? 'ফাইল / রাউটার খুঁজুন...' : 'Search router / file...'; ?>" />
           <a class="ngw-bk-btn ngw-bk-btn-primary" id="ngw-bk-zip-curr" href="#"><i class="fa fa-file-archive-o"></i> <?= $isBn ? 'ZIP ডাউনলোড' : 'ZIP'; ?></a>
+          <?php if ($isSuperAdminBackup) { ?>
           <button type="button" class="ngw-bk-btn" id="ngw-bk-prune-btn" title="<?= $isBn ? 'পুরানো ব্যাকআপ ডিলিট' : 'Clean Expired Backups'; ?>"><i class="fa fa-eraser"></i> <?= $isBn ? 'পুরানো মুছুন' : 'Clean Old'; ?></button>
+          <?php } ?>
           <button type="button" class="ngw-bk-btn ngw-bk-btn-danger" id="ngw-bk-del-sel-btn" style="display:none;"><i class="fa fa-trash"></i> <?= $isBn ? 'ডিলিট' : 'Delete'; ?></button>
           <button type="button" class="ngw-bk-btn" id="ngw-bk-refresh-btn"><i class="fa fa-refresh"></i></button>
         </div>
@@ -174,7 +177,7 @@ body[data-ngw-theme="light"] .ngw-bk-modal{background:#ffffff;color:#0f172a;}
         </div>
         <div class="ngw-bk-field">
           <label><?= $isBn ? 'ব্যাকআপ সংরক্ষণ (দিন)' : 'Keep Backups (Days)'; ?></label>
-          <input type="number" min="0" max="3650" class="ngw-bk-input" id="ngw-ab-retention" value="<?= (int)$cfgInit['retention_days']; ?>" title="0 = Keep Forever" />
+          <input type="number" min="0" max="3650" class="ngw-bk-input" id="ngw-ab-retention" value="<?= (int)$cfgInit['retention_days']; ?>" <?= !$isSuperAdminBackup ? 'readonly' : ''; ?> title="0 = Keep Forever" />
         </div>
         <div class="ngw-bk-field">
           <label>RouterOS</label>
@@ -199,11 +202,15 @@ body[data-ngw-theme="light"] .ngw-bk-modal{background:#ffffff;color:#0f172a;}
           <div class="ngw-bk-copyrow">
             <input type="text" class="ngw-bk-input" id="ngw-ab-token" readonly value="<?= htmlspecialchars($cfgInit['push_token'], ENT_QUOTES, 'UTF-8'); ?>" />
             <button type="button" class="ngw-bk-btn ngw-bk-btn-sm" id="ngw-ab-copy-token" title="Copy"><i class="fa fa-copy"></i></button>
+            <?php if ($isSuperAdminBackup) { ?>
             <button type="button" class="ngw-bk-btn ngw-bk-btn-sm" id="ngw-ab-rotate-token" title="Rotate"><i class="fa fa-refresh"></i></button>
+            <?php } ?>
           </div>
         </div>
         <div class="ngw-bk-btnrow">
+          <?php if ($isSuperAdminBackup) { ?>
           <button type="button" class="ngw-bk-btn ngw-bk-btn-primary" id="ngw-ab-save-btn"><i class="fa fa-save"></i> <?= $isBn ? 'সেভ' : 'Save'; ?></button>
+          <?php } ?>
           <button type="button" class="ngw-bk-btn" id="ngw-ab-open-script"><i class="fa fa-terminal"></i> <?= $isBn ? 'স্ক্রিপ্ট' : 'Script'; ?></button>
         </div>
       </div>
@@ -602,7 +609,8 @@ body[data-ngw-theme="light"] .ngw-bk-modal{background:#ffffff;color:#0f172a;}
   document.getElementById('ngw-bk-refresh-btn').addEventListener('click', function(){
     loadDir(currentPath, document.getElementById('ngw-bk-search').value.trim());
   });
-  document.getElementById('ngw-bk-prune-btn').addEventListener('click', function(){
+  var pruneBtn = document.getElementById('ngw-bk-prune-btn');
+  if (pruneBtn) pruneBtn.addEventListener('click', function(){
     apiPost('prune_now', {}).then(function(res){
       if (res && res.ok) {
         if (res.disk) updateDiskMeter(res.disk);
@@ -975,7 +983,8 @@ body[data-ngw-theme="light"] .ngw-bk-modal{background:#ffffff;color:#0f172a;}
     runSequentialBatch(list, 'pull');
   });
 
-  document.getElementById('ngw-ab-save-btn').addEventListener('click', function(){
+  var abSaveBtn = document.getElementById('ngw-ab-save-btn');
+  if (abSaveBtn) abSaveBtn.addEventListener('click', function(){
     apiPost('save_config', collectAutoBackupPayload()).then(function(res){
       if (res && res.ok) {
         showToast(IS_BN ? 'সেটিংস সেভ হয়েছে।' : 'Settings saved.');
@@ -989,7 +998,8 @@ body[data-ngw-theme="light"] .ngw-bk-modal{background:#ffffff;color:#0f172a;}
   document.getElementById('ngw-ab-copy-token').addEventListener('click', function(){
     copyText(document.getElementById('ngw-ab-token').value);
   });
-  document.getElementById('ngw-ab-rotate-token').addEventListener('click', function(){
+  var abRotBtn = document.getElementById('ngw-ab-rotate-token');
+  if (abRotBtn) abRotBtn.addEventListener('click', function(){
     openModal(
       IS_BN ? 'টোকেন বদলান' : 'Rotate Token',
       '<p style="margin:4px 0;">' + (IS_BN ? 'নতুন টোকেন তৈরি করবেন?' : 'Generate a new push token?') + '</p>',

@@ -78,6 +78,8 @@ if (!function_exists('ngwVpnNormalizeRouter')) {
         $vr['winbox_int_port'] = $winboxInt;
         $vr['api_int_port'] = $apiInt;
         $vr['web_int_port'] = $webInt;
+        $vr['voice_tcp_ports'] = isset($vr['voice_tcp_ports']) ? trim((string)$vr['voice_tcp_ports']) : '';
+        $vr['voice_udp_ports'] = isset($vr['voice_udp_ports']) ? trim((string)$vr['voice_udp_ports']) : '';
         $vr['created_at'] = isset($vr['created_at']) ? (string)$vr['created_at'] : '';
         return $vr;
     }

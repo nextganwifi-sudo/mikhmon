@@ -22,16 +22,21 @@ if (session_status() !== PHP_SESSION_ACTIVE && !isset($_SESSION)) {
 error_reporting(0);
 if (!isset($_SESSION["mikhmon"])) {
 	header("Location:../admin.php?id=login");
+	exit;
 } else {
 	$isBn = (isset($langid) && $langid === 'bn');
 	$canBindHost = (hasResellerPermission('bind_host_ip') || hasResellerPermission('manage_hosts') || hasResellerPermission('manage_ipbinding'));
 	$canRemoveHost = hasResellerPermission('manage_hosts');
+	$hostsCsrfToken = function_exists('ngwCsrfToken') ? ngwCsrfToken('ngw_csrf_token') : '';
 
 	$bindAlertMsg = '';
 	$bindAlertType = '';
 
 	if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ngw_host_to_binding'])) {
-		if (!$canBindHost) {
+		if (!function_exists('ngwValidateCsrf') || !ngwValidateCsrf(isset($_POST['csrf_token']) ? (string)$_POST['csrf_token'] : '', 'ngw_csrf_token')) {
+			$bindAlertType = 'danger';
+			$bindAlertMsg = $isBn ? 'সিকিউরিটি টোকেনের মেয়াদ শেষ বা অবৈধ। পেজটি রিলোড করে আবার চেষ্টা করুন।' : 'Security token expired or invalid. Reload the page and try again.';
+		} elseif (!$canBindHost) {
 			$bindAlertType = 'danger';
 			$bindAlertMsg = $isBn ? 'আপনার হোস্ট থেকে IP বাইন্ডিং করার অনুমতি নেই।' : 'You do not have permission to create IP Bindings from Hosts.';
 		} else {
@@ -686,6 +691,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 
     <div class="ngw-bind-modal-body">
       <form method="post" action="">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($hostsCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
         <input type="hidden" name="ngw_host_to_binding" value="1">
         <input type="hidden" name="host_id" id="ngwBindHostId" value="">
         <input type="hidden" name="binding_type" id="ngwBindTypeInput" value="bypassed">

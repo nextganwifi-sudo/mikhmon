@@ -41,6 +41,7 @@ if (isset($_GET['set-theme']) && $_GET['set-theme'] !== '') {
 
 if (!isset($_SESSION["mikhmon"])) {
   header("Location:./admin.php?id=login");
+  exit;
 } elseif (empty($session)) {
   if (isset($_GET['hotspot']) && $_GET['hotspot'] === 'about') {
     echo "<script>window.location='./admin.php?id=about'</script>";
@@ -151,7 +152,9 @@ if (!isset($_SESSION["mikhmon"])) {
   $minterface = $_GET['interface'];
 
   // Pre-update navigation session state before releasing the session file lock
-  if ($hotspot == "dashboard" || substr(explode("=", $url)[0], -9) == "/?session") {
+  $ngwUrlLeft = explode("=", $url)[0];
+  $ngwIsRootSessionUrl = (substr($ngwUrlLeft, -9) == "/?session" || substr($ngwUrlLeft, -18) == "/index.php?session");
+  if ($hotspot == "dashboard" || $ngwIsRootSessionUrl) {
     $_SESSION['ubn'] = "";
   } elseif ($hotspot == "add-user") {
     $_SESSION['hua'] = "";
@@ -199,6 +202,11 @@ if (!isset($_SESSION["mikhmon"])) {
   if ($hotspot == "users" && !empty($_SESSION['ngw_hotspot_users_notice']) && is_array($_SESSION['ngw_hotspot_users_notice'])) {
     $ngwHotspotUsersNotice = $_SESSION['ngw_hotspot_users_notice'];
     unset($_SESSION['ngw_hotspot_users_notice']);
+  }
+
+  if (function_exists('ngwCsrfToken')) {
+    ngwCsrfToken('ngw_csrf_token');
+    ngwCsrfToken('ngw_resellers_csrf');
   }
 
   // CRITICAL FOR FAST NAVIGATION: Release PHP session file lock before connecting
@@ -336,7 +344,7 @@ if (!isset($_SESSION["mikhmon"])) {
     include_once('./settings/admin_settings.php');
   }
 // redirect to home
-  elseif (substr(explode("=", $url)[0],-9) == "/?session") {
+  elseif ($ngwIsRootSessionUrl) {
     requireResellerPermission('view_dashboard', './admin.php?id=sessions');
     include_once('./dashboard/home.php');
     $_SESSION['ubn'] = "";
@@ -437,6 +445,7 @@ if (!isset($_SESSION["mikhmon"])) {
   }
 // same-router hotspot profile transfer
   elseif ($hotspot == "profile-transfer") {
+    requireResellerPermission('same_router_profile_transfer', $defRedirect);
     echo "<script>window.location='./hotspot/profiletransfer.php?session=" . rawurlencode($session) . "'</script>";
     exit;
   }
@@ -796,11 +805,11 @@ elseif ($report == "export") {
     exit;
   }
 
-// Reset PPPoE User & Session Recovery Tool
+// Legacy Reset PPPoE User route redirects to PPPoE Users list (Recharge lives in row action menu)
   elseif ($pppoe == "reset") {
-    requireResellerPermission('reset_pppoe', $defRedirect);
-    include_once('./include/pppoe_helper.php');
-    include_once('./pppoe/reset_pppoe.php');
+    requireResellerPermission('view_pppoe_users', $defRedirect);
+    echo "<script>window.location='./?pppoe=users&session=" . urlencode((string)$session) . "';</script>";
+    exit;
   }
 
 // sys scheduler
@@ -843,9 +852,10 @@ elseif ($report == "export") {
 </script>
 
 <?php
-if ($hotspot == "dashboard" || substr(end(explode("/", $url)), 0, 8) == "?session") {
+if ($hotspot == "dashboard" || !empty($ngwIsRootSessionUrl) || substr(end(explode("/", $url)), 0, 8) == "?session") {
   $canSeeLogs = hasResellerPermission('view_logs');
   $canSeeHotspotBox = (hasResellerPermission('view_active') || hasResellerPermission('view_users') || hasResellerPermission('add_user') || hasResellerPermission('generate_voucher'));
+  $canSeePppoeBox = hasResellerPermission('view_pppoe_dashboard');
   $canSeeReport = hasResellerPermission('view_report');
   $safeReloadSec = max(15, (int)$areload);
   $safeSessionJs = json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
@@ -899,6 +909,10 @@ if ($hotspot == "dashboard" || substr(end(explode("/", $url)), 0, 8) == "?sessio
   if ($canSeeHotspotBox) {
     echo '
       ngwLoadFragment("r2", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=hotspot", "#r_2");';
+  }
+  if ($canSeePppoeBox) {
+    echo '
+      ngwLoadFragment("rpppoe", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=pppoe", "#r_pppoe");';
   }
   if ($canSeeLogs) {
     echo '

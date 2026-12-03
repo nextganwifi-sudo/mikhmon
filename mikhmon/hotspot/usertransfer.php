@@ -342,7 +342,9 @@ header('Cache-Control: no-store');
 <div class="card"><div class="card-header page-bar">
   <h3><i class="fa fa-exchange"></i> <?= transferHtml('User Transfer') ?></h3>
   <div style="display:flex;gap:6px;flex-wrap:wrap;">
+    <?php if (hasResellerPermission('same_router_profile_transfer')) { ?>
     <a class="btn bg-primary" href="./profiletransfer.php?session=<?=htmlspecialchars(rawurlencode($session),ENT_QUOTES)?>"><i class="fa fa-random"></i> <?= transferHtml('Same-Router Profile Transfer') ?></a>
+    <?php } ?>
     <a class="btn bg-secondary" href="../?session=<?=htmlspecialchars(rawurlencode($session),ENT_QUOTES)?>"><i class="fa fa-arrow-left"></i> <?= transferHtml('Back to router') ?></a>
   </div>
 </div></div>

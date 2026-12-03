@@ -1,7 +1,8 @@
 <?php
 /*
  *  NextGan WiFi Solution — PPPoE Active Sessions
- *  Real-time connected PPPoE sessions with 1-click disconnect and live traffic monitor
+ *  Left-side 3-dot Action column, body-portaled menu & live traffic modal,
+ *  and first-login activation / MAC lock sync on load.
  */
 error_reporting(0);
 
@@ -25,6 +26,12 @@ if ($session === '' || !canAccessRouterSession($session)) {
 }
 
 $isRouterConnected = (isset($API) && is_object($API) && !empty($API->connected));
+$isBn = (isset($langid) && $langid === 'bn');
+
+// Sync first-login activations, MAC locks & expiry on connected router
+if ($isRouterConnected) {
+  @ngwSyncPppoeLifecycle($API);
+}
 
 // Fetch active sessions from MikroTik
 $actives = $isRouterConnected ? $API->comm("/ppp/active/print") : array();
@@ -38,6 +45,7 @@ if (is_array($actives)) {
   }
 }
 $totalActive = count($pppoeActives);
+$canDisconnectActive = hasResellerPermission('disconnect_pppoe_active');
 ?>
 
 <div class="row">
@@ -46,26 +54,26 @@ $totalActive = count($pppoeActives);
       <div class="card-header">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <h3 style="margin:0;">
-            <i class="fa fa-wifi text-green"></i> <?= ($langid === 'bn') ? 'অনলাইন ইউজার' : 'Online Users'; ?> (<?= $totalActive; ?>)
+            <i class="fa fa-wifi text-green"></i> <?= $isBn ? 'অনলাইন ইউজার' : 'Online Users'; ?> (<?= $totalActive; ?>)
             <span style="font-size: 14px">
-              &nbsp; | &nbsp; <a href="./?pppoe=active&session=<?= urlencode($session); ?>" title="<?= ($langid === 'bn') ? 'রিলোড' : 'Reload'; ?>"><i class="fa fa-refresh"></i> <?= ($langid === 'bn') ? 'রিলোড' : 'Reload'; ?></a>
+              &nbsp; | &nbsp; <a href="./?pppoe=active&session=<?= urlencode($session); ?>" title="<?= $isBn ? 'রিলোড' : 'Reload'; ?>"><i class="fa fa-refresh"></i> <?= $isBn ? 'রিলোড' : 'Reload'; ?></a>
             </span>
-            <small id="loader" style="display: none;" ><i><i class='fa fa-circle-o-notch fa-spin'></i> Processing... </i></small>
+            <small id="loader" style="display: none;"><i><i class='fa fa-circle-o-notch fa-spin'></i> Processing... </i></small>
           </h3>
           <div style="display:inline-flex; align-items:center; gap:4px;">
-            <input type="text" id="filterTable" class="form-control" style="width:180px; height:28px; font-size:11px; padding:2px 8px; border-radius:3px;" placeholder="<?= ($langid === 'bn') ? 'অনলাইন ইউজার খুঁজুন...' : 'Search online users...'; ?>">
+            <input type="text" id="filterTable" class="form-control" style="width:180px; height:28px; font-size:11px; padding:2px 8px; border-radius:3px;" placeholder="<?= $isBn ? 'অনলাইন ইউজার খুঁজুন...' : 'Search online users...'; ?>">
           </div>
         </div>
       </div>
 
       <div class="card-body">
         <?php if (!$isRouterConnected) { ?>
-          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white"><i class="fa fa-plug"></i> <?= ($langid === 'bn') ? 'রাউটার অফলাইন অথবা API পোর্ট ৮৭২৮ এ পৌঁছানো যাচ্ছে না।' : 'Router is offline or unreachable via API port 8728.'; ?></div>
+          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white"><i class="fa fa-plug"></i> <?= $isBn ? 'রাউটার অফলাইন অথবা API পোর্ট ৮৭২৮ এ পৌঁছানো যাচ্ছে না।' : 'Router is offline or unreachable via API port 8728.'; ?></div>
         <?php } ?>
 
         <?php if (isset($_GET['msg']) && $_GET['msg'] === 'disconnected') { ?>
           <div class="bg-green pd-5 radius-3 mr-b-10 text-white">
-            <i class="fa fa-check-circle"></i> <?= ($langid === 'bn') ? 'সেশন সফলভাবে ডিসকানেক্ট করা হয়েছে।' : 'Active session disconnected successfully.'; ?>
+            <i class="fa fa-check-circle"></i> <?= $isBn ? 'সেশন সফলভাবে ডিসকানেক্ট করা হয়েছে।' : 'Active session disconnected successfully.'; ?>
           </div>
         <?php } ?>
 
@@ -74,8 +82,8 @@ $totalActive = count($pppoeActives);
           <div class="col-4 col-box-6">
             <div class="box bg-blue bmh-75">
               <a href="./?pppoe=active&session=<?= urlencode($session); ?>">
-                <h1><?= $totalActive; ?> <span style="font-size: 14px;"><?= ($langid === 'bn') ? 'অনলাইন' : 'Online'; ?></span></h1>
-                <div><i class="fa fa-wifi"></i> <?= ($langid === 'bn') ? 'অনলাইন ইউজার' : 'Online Users'; ?></div>
+                <h1><?= $totalActive; ?> <span style="font-size: 14px;"><?= $isBn ? 'অনলাইন' : 'Online'; ?></span></h1>
+                <div><i class="fa fa-wifi"></i> <?= $isBn ? 'অনলাইন ইউজার' : 'Online Users'; ?></div>
               </a>
             </div>
           </div>
@@ -85,31 +93,42 @@ $totalActive = count($pppoeActives);
           <table class="table table-bordered table-hover text-nowrap" id="dataTable" style="font-size:12px; margin-bottom:0;">
             <thead style="background:rgba(255,255,255,0.04);">
               <tr>
-                <th style="width:40px;" class="text-center">#</th>
-                <th><?= ($langid === 'bn') ? 'ইউজারনেম' : 'Username'; ?></th>
-                <th><?= ($langid === 'bn') ? 'আইপি অ্যাড্রেস' : 'IP Address'; ?></th>
-                <th><?= ($langid === 'bn') ? 'ম্যাক / কলার আইডি' : 'Caller ID (MAC)'; ?></th>
-                <th><?= ($langid === 'bn') ? 'সার্ভিস' : 'Service'; ?></th>
-                <th><?= ($langid === 'bn') ? 'আপটাইম' : 'Uptime'; ?></th>
-                <th style="width:60px;" class="text-center"><?= ($langid === 'bn') ? 'অ্যাকশন' : 'Action'; ?></th>
+                <th style="width:1%; text-align:center;" class="align-middle"><?= $isBn ? 'অ্যাকশন' : 'Action'; ?></th>
+                <th style="width:36px;" class="text-center align-middle">#</th>
+                <th class="align-middle"><?= $isBn ? 'ইউজারনেম' : 'Username'; ?></th>
+                <th class="align-middle"><?= $isBn ? 'আইপি অ্যাড্রেস' : 'IP Address'; ?></th>
+                <th class="align-middle"><?= $isBn ? 'ম্যাক / কলার আইডি' : 'Caller ID (MAC)'; ?></th>
+                <th class="align-middle"><?= $isBn ? 'সার্ভিস' : 'Service'; ?></th>
+                <th class="align-middle"><?= $isBn ? 'আপটাইম' : 'Uptime'; ?></th>
               </tr>
             </thead>
             <tbody>
               <?php
               if (empty($pppoeActives)) {
-                echo "<tr><td colspan='7' class='text-center pd-10'>" . (($langid === 'bn') ? 'বর্তমানে কোনো সক্রিয় অনলাইন সেশন নেই।' : 'No active PPPoE sessions currently connected.') . "</td></tr>";
+                echo "<tr><td colspan='7' class='text-center pd-10'>" . ($isBn ? 'বর্তমানে কোনো সক্রিয় অনলাইন সেশন নেই।' : 'No active PPPoE sessions currently connected.') . "</td></tr>";
               } else {
                 $idx = 1;
                 foreach ($pppoeActives as $act) {
-                  $aid = isset($act['.id']) ? $act['.id'] : '';
-                  $uname = isset($act['name']) ? $act['name'] : '';
-                  $ip = isset($act['address']) ? $act['address'] : '-';
-                  $callerId = isset($act['caller-id']) && $act['caller-id'] !== '' ? $act['caller-id'] : '-';
-                  $svc = isset($act['service']) ? strtoupper($act['service']) : 'PPPOE';
-                  $uptime = isset($act['uptime']) ? $act['uptime'] : '-';
-                  $ifaceCandidate = isset($act['interface']) && $act['interface'] !== '' ? $act['interface'] : '<pppoe-' . $uname . '>';
+                  $aid = isset($act['.id']) ? (string)$act['.id'] : '';
+                  $uname = isset($act['name']) ? (string)$act['name'] : '';
+                  $ip = isset($act['address']) && $act['address'] !== '' ? (string)$act['address'] : '-';
+                  $callerId = isset($act['caller-id']) && $act['caller-id'] !== '' ? (string)$act['caller-id'] : '-';
+                  $svc = isset($act['service']) && $act['service'] !== '' ? strtoupper((string)$act['service']) : 'PPPOE';
+                  $uptime = isset($act['uptime']) && $act['uptime'] !== '' ? (string)$act['uptime'] : '-';
+                  $ifaceCandidate = isset($act['interface']) && $act['interface'] !== '' ? (string)$act['interface'] : ('<pppoe-' . $uname . '>');
+                  $discUrl = './?disconnect-pppoe-active=' . rawurlencode($aid) . '&session=' . rawurlencode($session);
               ?>
                 <tr>
+                  <td class="align-middle text-center" style="white-space:nowrap; width:1%;">
+                    <button type="button" class="ngw-dots-btn ngw-gl-raw" onclick="ngwTogglePppoeActiveMenu(event, this)"
+                      data-uname="<?= htmlspecialchars($uname, ENT_QUOTES, 'UTF-8'); ?>"
+                      data-iface="<?= htmlspecialchars($ifaceCandidate, ENT_QUOTES, 'UTF-8'); ?>"
+                      data-ip="<?= htmlspecialchars($ip, ENT_QUOTES, 'UTF-8'); ?>"
+                      data-disc-url="<?= $canDisconnectActive ? htmlspecialchars($discUrl, ENT_QUOTES, 'UTF-8') : ''; ?>"
+                      aria-haspopup="true" aria-expanded="false" title="Actions">
+                      <i class="fa fa-ellipsis-v"></i>
+                    </button>
+                  </td>
                   <td class="align-middle text-center" style="font-weight:600; opacity:0.85;"><?= $idx++; ?></td>
                   <td class="align-middle">
                     <a href="./?pppoe=user&user=<?= urlencode($uname); ?>&session=<?= urlencode($session); ?>" style="font-weight:700; text-decoration:none;">
@@ -132,11 +151,6 @@ $totalActive = count($pppoeActives);
                   <td class="align-middle">
                     <i class="fa fa-clock-o" style="opacity:0.65;"></i> <?= htmlspecialchars($uptime); ?>
                   </td>
-                  <td class="align-middle text-center" style="white-space:nowrap;">
-                    <button type="button" class="btn bg-secondary pd-2p5 radius-3 text-white" style="padding:3px 8px; font-size:12px; cursor:pointer;" onclick="openActiveRowMenu(event, '<?= htmlspecialchars($aid, ENT_QUOTES); ?>', '<?= htmlspecialchars(addslashes($uname), ENT_QUOTES); ?>', '<?= htmlspecialchars(addslashes($ifaceCandidate), ENT_QUOTES); ?>', '<?= htmlspecialchars(addslashes($ip), ENT_QUOTES); ?>')" title="Actions">
-                      <i class="fa fa-ellipsis-v"></i>
-                    </button>
-                  </td>
                 </tr>
               <?php } } ?>
             </tbody>
@@ -149,7 +163,7 @@ $totalActive = count($pppoeActives);
 
 <!-- Live Traffic Speed Shortcut Modal -->
 <style>
-  #pppoeTrafficModal{display:none;position:fixed;z-index:99999;inset:0;background:rgba(2,6,23,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:14px;box-sizing:border-box;--ptm-bg:#0f172a;--ptm-hdr:#0b1220;--ptm-card:#162033;--ptm-bd:rgba(148,163,184,.2);--ptm-fg:#f8fafc;--ptm-muted:#94a3b8;--ptm-track:rgba(148,163,184,.22);--ptm-dl:#10b981;--ptm-ul:#38bdf8;}
+  #pppoeTrafficModal{display:none;position:fixed;z-index:10060;inset:0;background:rgba(2,6,23,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:14px;box-sizing:border-box;--ptm-bg:#0f172a;--ptm-hdr:#0b1220;--ptm-card:#162033;--ptm-bd:rgba(148,163,184,.2);--ptm-fg:#f8fafc;--ptm-muted:#94a3b8;--ptm-track:rgba(148,163,184,.22);--ptm-dl:#10b981;--ptm-ul:#38bdf8;}
   body[data-ngw-theme="light"] #pppoeTrafficModal{background:rgba(15,23,42,.45);--ptm-bg:#ffffff;--ptm-hdr:#f8fafc;--ptm-card:#f1f5f9;--ptm-bd:rgba(15,23,42,.12);--ptm-fg:#0f172a;--ptm-muted:#64748b;--ptm-track:rgba(15,23,42,.12);--ptm-dl:#059669;--ptm-ul:#2563eb;}
   .ptm-dialog{width:100%;max-width:560px;background:var(--ptm-bg);color:var(--ptm-fg);border:1px solid var(--ptm-bd);border-radius:14px;overflow:hidden;box-shadow:0 20px 44px rgba(0,0,0,.45);}
   .ptm-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;background:var(--ptm-hdr);border-bottom:1px solid var(--ptm-bd);}
@@ -199,26 +213,26 @@ $totalActive = count($pppoeActives);
     <div class="ptm-hdr">
       <h3 class="ptm-title">
         <i class="fa fa-tachometer" style="color:var(--ptm-dl);"></i>
-        <span><?= ($langid === 'bn') ? 'লাইভ স্পিড' : 'Live Speed'; ?> &mdash; <b id="ptmUsername" style="color:var(--ptm-ul);">-</b></span>
+        <span><?= $isBn ? 'লাইভ স্পিড' : 'Live Speed'; ?> &mdash; <b id="ptmUsername" style="color:var(--ptm-ul);">-</b></span>
       </h3>
-      <button type="button" class="ptm-close" onclick="closePppoeLiveTraffic()" aria-label="Close">&times;</button>
+      <button type="button" class="ptm-close ngw-gl-raw" onclick="closePppoeLiveTraffic()" aria-label="Close">&times;</button>
     </div>
 
     <div class="ptm-body">
       <div class="ptm-info-row">
         <div class="ptm-info-meta">
-          <span><?= ($langid === 'bn') ? 'ইন্টারফেস' : 'Interface'; ?>: <code id="ptmInterface" class="ptm-code">-</code></span>
+          <span><?= $isBn ? 'ইন্টারফেস' : 'Interface'; ?>: <code id="ptmInterface" class="ptm-code">-</code></span>
           <span>IP: <code id="ptmIp" class="ptm-code">-</code></span>
         </div>
         <span id="ptmStatusBadge" class="ptm-state">
-          <i class="fa fa-circle" style="font-size:8px;"></i> <?= ($langid === 'bn') ? 'লাইভ (৩সে)' : 'Live (3s)'; ?>
+          <i class="fa fa-circle" style="font-size:8px;"></i> <?= $isBn ? 'লাইভ (৩সে)' : 'Live (3s)'; ?>
         </span>
       </div>
 
       <div class="ptm-grid">
         <div class="ptm-card ptm-dl">
           <div class="ptm-card-top">
-            <span class="ptm-dir"><i class="fa fa-arrow-down"></i> <?= ($langid === 'bn') ? 'ডাউনলোড' : 'Download'; ?></span>
+            <span class="ptm-dir"><i class="fa fa-arrow-down"></i> <?= $isBn ? 'ডাউনলোড' : 'Download'; ?></span>
             <span class="ptm-tag">RX</span>
           </div>
           <div class="ptm-val">
@@ -226,12 +240,12 @@ $totalActive = count($pppoeActives);
             <span id="ptmRxUnit" class="ptm-unit">bps</span>
           </div>
           <div class="ptm-bar"><div id="ptmRxBar" class="ptm-fill"></div></div>
-          <div id="ptmRxMeta" class="ptm-meta"><?= ($langid === 'bn') ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+          <div id="ptmRxMeta" class="ptm-meta"><?= $isBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
         </div>
 
         <div class="ptm-card ptm-ul">
           <div class="ptm-card-top">
-            <span class="ptm-dir"><i class="fa fa-arrow-up"></i> <?= ($langid === 'bn') ? 'আপলোড' : 'Upload'; ?></span>
+            <span class="ptm-dir"><i class="fa fa-arrow-up"></i> <?= $isBn ? 'আপলোড' : 'Upload'; ?></span>
             <span class="ptm-tag">TX</span>
           </div>
           <div class="ptm-val">
@@ -239,18 +253,18 @@ $totalActive = count($pppoeActives);
             <span id="ptmTxUnit" class="ptm-unit">bps</span>
           </div>
           <div class="ptm-bar"><div id="ptmTxBar" class="ptm-fill"></div></div>
-          <div id="ptmTxMeta" class="ptm-meta"><?= ($langid === 'bn') ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+          <div id="ptmTxMeta" class="ptm-meta"><?= $isBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
         </div>
       </div>
 
       <div class="ptm-foot">
-        <span id="ptmTotalSpeed"><?= ($langid === 'bn') ? 'মোট স্পিড: 0 bps' : 'Total Speed: 0 bps'; ?></span>
+        <span id="ptmTotalSpeed"><?= $isBn ? 'মোট স্পিড: 0 bps' : 'Total Speed: 0 bps'; ?></span>
         <div class="ptm-btn-row">
-          <button type="button" class="ptm-btn" onclick="fetchPtmTraffic()">
-            <i class="fa fa-refresh"></i> <?= ($langid === 'bn') ? 'রিফ্রেশ' : 'Refresh'; ?>
+          <button type="button" class="ptm-btn ngw-gl-raw" onclick="fetchPtmTraffic()">
+            <i class="fa fa-refresh"></i> <?= $isBn ? 'রিফ্রেশ' : 'Refresh'; ?>
           </button>
-          <button type="button" class="ptm-btn" onclick="closePppoeLiveTraffic()">
-            <i class="fa fa-times"></i> <?= ($langid === 'bn') ? 'বন্ধ করুন' : 'Close'; ?>
+          <button type="button" class="ptm-btn ngw-gl-raw" onclick="closePppoeLiveTraffic()">
+            <i class="fa fa-times"></i> <?= $isBn ? 'বন্ধ করুন' : 'Close'; ?>
           </button>
         </div>
       </div>
@@ -258,10 +272,22 @@ $totalActive = count($pppoeActives);
   </div>
 </div>
 
+<!-- Body-Portaled Floating Action Menu -->
+<div id="ngwPppoeActiveMenu" class="ngw-floating-action-menu" role="menu">
+  <button type="button" id="ngwPppoeActTrafficBtn" class="ngw-floating-action-item is-info ngw-gl-raw" role="menuitem">
+    <i class="fa fa-area-chart"></i><span><?= $isBn ? 'লাইভ ট্রাফিক' : 'Live Traffic'; ?></span>
+  </button>
+  <?php if ($canDisconnectActive) { ?>
+  <a href="#" id="ngwPppoeActDiscBtn" class="ngw-floating-action-item is-danger ngw-gl-raw" role="menuitem">
+    <i class="fa fa-power-off"></i><span><?= $isBn ? 'ডিসকানেক্ট' : 'Disconnect'; ?></span>
+  </a>
+  <?php } ?>
+</div>
+
 <script>
 var ptmTimer = null;
 var ptmSession = <?= json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
-var ptmIsBn = <?= ($langid === 'bn') ? 'true' : 'false'; ?>;
+var ptmIsBn = <?= $isBn ? 'true' : 'false'; ?>;
 var ptmCurrentIface = "";
 var ptmPeakRx = 0;
 var ptmPeakTx = 0;
@@ -361,6 +387,9 @@ function openPppoeLiveTraffic(uname, iface, ip) {
   badge.innerHTML = '<i class="fa fa-circle" style="font-size:8px;"></i> ' + (ptmIsBn ? 'লাইভ (৩সে)' : 'Live (3s)');
 
   var modal = document.getElementById('pppoeTrafficModal');
+  if (modal && modal.parentNode !== document.body) {
+    document.body.appendChild(modal);
+  }
   modal.style.display = 'flex';
 
   if (ptmTimer) clearInterval(ptmTimer);
@@ -382,73 +411,106 @@ function closePppoeLiveTraffic() {
   ptmCurrentIface = "";
 }
 
-// Close modal when clicking outside modal box
-window.addEventListener('click', function(e) {
+(function() {
+  var activeBtn = null;
+  var currentTarget = { uname: '', iface: '', ip: '' };
+  var menu = document.getElementById('ngwPppoeActiveMenu');
   var modal = document.getElementById('pppoeTrafficModal');
-  if (e.target === modal) {
-    closePppoeLiveTraffic();
+  if (menu && menu.parentNode !== document.body) document.body.appendChild(menu);
+  if (modal && modal.parentNode !== document.body) document.body.appendChild(modal);
+
+  window.ngwClosePppoeActiveMenu = function() {
+    if (menu) menu.style.display = 'none';
+    if (activeBtn) {
+      activeBtn.classList.remove('is-open');
+      activeBtn.setAttribute('aria-expanded', 'false');
+      activeBtn = null;
+    }
+  };
+
+  window.ngwTogglePppoeActiveMenu = function(e, btn) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    if (!menu || !btn) return;
+    var wasSame = (menu.style.display === 'block' && activeBtn === btn);
+    window.ngwClosePppoeActiveMenu();
+    if (wasSame) return;
+
+    currentTarget.uname = btn.getAttribute('data-uname') || '';
+    currentTarget.iface = btn.getAttribute('data-iface') || '';
+    currentTarget.ip = btn.getAttribute('data-ip') || '';
+    var discUrl = btn.getAttribute('data-disc-url') || '';
+
+    var discEl = document.getElementById('ngwPppoeActDiscBtn');
+    if (discEl) {
+      discEl.style.display = discUrl ? 'flex' : 'none';
+      if (discUrl) discEl.href = discUrl;
+    }
+
+    if (menu.parentNode !== document.body) document.body.appendChild(menu);
+    menu.style.visibility = 'hidden';
+    menu.style.display = 'block';
+
+    var rect = btn.getBoundingClientRect();
+    var menuW = menu.offsetWidth || 156;
+    var menuH = menu.offsetHeight || 86;
+    var left = rect.left;
+    if (left + menuW > window.innerWidth - 8) left = Math.max(8, rect.right - menuW);
+    if (left + menuW > window.innerWidth - 8) left = Math.max(8, window.innerWidth - menuW - 8);
+    var top = rect.bottom + 4;
+    if (top + menuH > window.innerHeight - 8) top = Math.max(8, rect.top - menuH - 4);
+
+    menu.style.left = left + 'px';
+    menu.style.top = top + 'px';
+    menu.style.visibility = 'visible';
+    activeBtn = btn;
+    btn.classList.add('is-open');
+    btn.setAttribute('aria-expanded', 'true');
+  };
+
+  var trafficBtn = document.getElementById('ngwPppoeActTrafficBtn');
+  if (trafficBtn) {
+    trafficBtn.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      var t = { uname: currentTarget.uname, iface: currentTarget.iface, ip: currentTarget.ip };
+      window.ngwClosePppoeActiveMenu();
+      if (t.uname) openPppoeLiveTraffic(t.uname, t.iface, t.ip);
+    });
   }
-});
-</script>
 
-<!-- Floating Action Dropdown Menu for Active Sessions -->
-<div id="activeFloatingMenu" style="display:none; position:fixed; z-index:999999; background:#1e293b; border:1px solid rgba(255,255,255,0.2); box-shadow:0 10px 25px rgba(0,0,0,0.6); border-radius:4px; min-width:140px; padding:4px 0; text-align:left;">
-  <a href="javascript:void(0)" onclick="triggerLiveTrafficFromMenu()" style="display:flex; align-items:center; gap:8px; padding:6px 12px; font-size:11px; color:#22c55e; text-decoration:none;">
-    <i class="fa fa-area-chart" style="width:16px;"></i> <?= ($langid === 'bn') ? 'লাইভ ট্রাফিক' : 'Live Traffic'; ?>
-  </a>
-  <?php if (hasResellerPermission('disconnect_pppoe_active')) { ?>
-  <a id="floatingActiveDiscLink" href="#" style="display:flex; align-items:center; gap:8px; padding:6px 12px; font-size:11px; color:#ef4444; text-decoration:none;" onclick="return confirm('<?= ($langid === 'bn') ? 'আপনি কি এই সক্রিয় সেশন ডিসকানেক্ট করতে চান?' : 'Disconnect active session?'; ?>');">
-    <i class="fa fa-power-off" style="width:16px;"></i> <?= ($langid === 'bn') ? 'ডিসকানেক্ট' : 'Disconnect'; ?>
-  </a>
-  <?php } ?>
-</div>
-
-<script>
-var currentMenuTarget = { aid: '', uname: '', iface: '', ip: '' };
-
-function openActiveRowMenu(event, aid, uname, iface, ip) {
-  event.stopPropagation();
-  currentMenuTarget = { aid: aid, uname: uname, iface: iface, ip: ip };
-
-  var menu = document.getElementById('activeFloatingMenu');
-  var btn = event.currentTarget;
-  var rect = btn.getBoundingClientRect();
-
-  var discLink = document.getElementById('floatingActiveDiscLink');
-  if (discLink) {
-    discLink.href = './?disconnect-pppoe-active=' + encodeURIComponent(aid) + '&session=<?= urlencode($session); ?>';
+  var discBtn = document.getElementById('ngwPppoeActDiscBtn');
+  if (discBtn) {
+    discBtn.addEventListener('click', function(ev) {
+      var msg = ptmIsBn ? 'আপনি কি এই সক্রিয় সেশন ডিসকানেক্ট করতে চান?' : 'Disconnect active session?';
+      if (!confirm(msg)) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        return;
+      }
+      window.ngwClosePppoeActiveMenu();
+    });
   }
 
-  menu.style.display = 'block';
-  var menuWidth = menu.offsetWidth || 140;
-  var left = rect.right - menuWidth;
-  if (left < 10) left = 10;
-  var top = rect.bottom + 2;
-  if (top + 120 > window.innerHeight) {
-    top = rect.top - 100;
-  }
-  menu.style.left = left + 'px';
-  menu.style.top = top + 'px';
-}
-
-function triggerLiveTrafficFromMenu() {
-  var menu = document.getElementById('activeFloatingMenu');
-  if (menu) menu.style.display = 'none';
-  if (currentMenuTarget.uname) {
-    openPppoeLiveTraffic(currentMenuTarget.uname, currentMenuTarget.iface, currentMenuTarget.ip);
-  }
-}
-
-window.addEventListener('click', function() {
-  var menu = document.getElementById('activeFloatingMenu');
-  if (menu) menu.style.display = 'none';
-});
+  document.addEventListener('click', function(e) {
+    if (modal && e.target === modal) closePppoeLiveTraffic();
+    if (!e.target.closest || (!e.target.closest('#ngwPppoeActiveMenu') && !e.target.closest('.ngw-dots-btn'))) {
+      window.ngwClosePppoeActiveMenu();
+    }
+  });
+  document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') {
+      window.ngwClosePppoeActiveMenu();
+      closePppoeLiveTraffic();
+    }
+  });
+  window.addEventListener('resize', window.ngwClosePppoeActiveMenu);
+  window.addEventListener('scroll', window.ngwClosePppoeActiveMenu, true);
+})();
 
 // Auto-refresh active sessions in background every 45 seconds when idle
 var pppoeReloadTimer = setInterval(function() {
   var filterInput = document.getElementById('filterTable');
   var trafficModal = document.getElementById('pppoeTrafficModal');
-  var activeMenu = document.getElementById('activeFloatingMenu');
+  var activeMenu = document.getElementById('ngwPppoeActiveMenu');
   var isTyping = filterInput && (filterInput.value.trim().length > 0 || document.activeElement === filterInput);
   var isModalOpen = trafficModal && trafficModal.style.display === 'flex';
   var isMenuOpen = activeMenu && activeMenu.style.display === 'block';

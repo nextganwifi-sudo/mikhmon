@@ -1,1 +1,10 @@
-[]
+{
+    "Local": {
+        "hw_model": "RB750Gr3",
+        "hw_board": "RB750Gr3 (Virtual Test Router)",
+        "hw_label": "RB750Gr3",
+        "hw_family": "hEX",
+        "hw_image": "img\/routers\/hex.png",
+        "hw_updated_at": "2026-11-30T18:45:03+00:00"
+    }
+}

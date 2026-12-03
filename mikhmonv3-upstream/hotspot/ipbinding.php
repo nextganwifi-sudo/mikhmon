@@ -22,16 +22,21 @@ if (session_status() !== PHP_SESSION_ACTIVE && !isset($_SESSION)) {
 error_reporting(0);
 if (!isset($_SESSION["mikhmon"])) {
 	header("Location:../admin.php?id=login");
+	exit;
 } else {
 	$isBn = (isset($langid) && $langid === 'bn');
 	$canManageBinding = hasResellerPermission('manage_ipbinding');
 	$canEditBinding = (hasResellerPermission('edit_ipbinding') || $canManageBinding);
+	$ipbCsrfToken = function_exists('ngwCsrfToken') ? ngwCsrfToken('ngw_csrf_token') : '';
 
 	$ipbAlertMsg = '';
 	$ipbAlertType = '';
 
 	if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['ngw_save_ipbinding'])) {
-		if (!$canEditBinding) {
+		if (!function_exists('ngwValidateCsrf') || !ngwValidateCsrf(isset($_POST['csrf_token']) ? (string)$_POST['csrf_token'] : '', 'ngw_csrf_token')) {
+			$ipbAlertType = 'danger';
+			$ipbAlertMsg = $isBn ? 'সিকিউরিটি টোকেনের মেয়াদ শেষ বা অবৈধ। পেজটি রিলোড করে আবার চেষ্টা করুন।' : 'Security token expired or invalid. Reload the page and try again.';
+		} elseif (!$canEditBinding) {
 			$ipbAlertType = 'danger';
 			$ipbAlertMsg = $isBn ? 'আপনার IP বাইন্ডিং এডিট বা যোগ করার অনুমতি নেই।' : 'You do not have permission to add or edit IP Bindings.';
 		} else {
@@ -682,6 +687,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 
     <div class="ngw-ipb-modal-body">
       <form method="post" action="">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($ipbCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
         <input type="hidden" name="ngw_save_ipbinding" value="1">
         <input type="hidden" name="binding_id" id="ngwIpbId" value="">
         <input type="hidden" name="binding_type" id="ngwIpbTypeInput" value="bypassed">

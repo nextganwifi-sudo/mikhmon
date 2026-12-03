@@ -211,84 +211,220 @@
             "remote-address": "pppoe-pool-1",
             "rate-limit": "10M/10M",
             "only-one": "yes",
-            "dns-server": "8.8.8.8,1.1.1.1"
+            "dns-server": "8.8.8.8,1.1.1.1",
+            "comment": ""
         },
         {
             ".id": "*2",
-            "name": "5Mbps-Monthly",
+            "name": "5Mbps-Home-500Tk",
             "local-address": "10.10.20.1",
             "remote-address": "pppoe-pool-1",
             "rate-limit": "5M/5M",
             "only-one": "yes",
-            "dns-server": "8.8.8.8,1.1.1.1"
+            "dns-server": "8.8.8.8,1.1.1.1",
+            "comment": "ngwprof|mode:disable|val:30d|mac:1|note:Starter Home Fiber Package"
         },
         {
             ".id": "*3",
-            "name": "10Mbps-Monthly",
+            "name": "10Mbps-Family-800Tk",
             "local-address": "10.10.20.1",
             "remote-address": "pppoe-pool-1",
             "rate-limit": "10M/10M",
             "only-one": "yes",
-            "dns-server": "8.8.8.8,1.1.1.1"
+            "dns-server": "8.8.8.8,1.1.1.1",
+            "comment": "ngwprof|mode:disable|val:30d|mac:1|note:Standard Family Streaming"
         },
         {
             ".id": "*4",
-            "name": "20Mbps-Gaming",
+            "name": "15Mbps-Student-650Tk",
+            "local-address": "10.10.20.1",
+            "remote-address": "pppoe-pool-1",
+            "rate-limit": "15M/15M",
+            "only-one": "yes",
+            "dns-server": "8.8.8.8,1.1.1.1",
+            "comment": "ngwprof|mode:disable|val:15d|mac:1|note:15 Days Student Pack"
+        },
+        {
+            ".id": "*5",
+            "name": "20Mbps-Turbo-1200Tk",
             "local-address": "10.10.20.1",
             "remote-address": "pppoe-pool-1",
             "rate-limit": "20M/20M",
             "only-one": "yes",
-            "dns-server": "8.8.8.8,1.1.1.1"
+            "dns-server": "8.8.8.8,1.1.1.1",
+            "comment": "ngwprof|mode:disable|val:30d|mac:1|note:Turbo Gaming & 4K Package"
+        },
+        {
+            ".id": "*6",
+            "name": "30Mbps-Corporate-2000Tk",
+            "local-address": "10.10.20.1",
+            "remote-address": "pppoe-pool-1",
+            "rate-limit": "30M/30M",
+            "only-one": "no",
+            "dns-server": "8.8.8.8,1.1.1.1",
+            "comment": "ngwprof|mode:disable|val:30d|mac:0|note:Business Dedicated Line"
         }
     ],
     "pppoe_secrets": [
         {
             ".id": "*1",
-            "name": "ppp_test01",
-            "password": "ppp123",
+            "name": "rahim_fiber",
+            "password": "rahim123",
             "service": "pppoe",
-            "profile": "10Mbps-Monthly",
+            "profile": "10Mbps-Family-800Tk",
             "local-address": "",
-            "remote-address": "10.10.20.15",
-            "caller-id": "00:1A:2B:3C:4D:5E",
+            "remote-address": "10.10.20.11",
+            "caller-id": "00:1A:2B:3C:4D:01",
             "disabled": "false",
-            "comment": "exp:2026-11-30 23:59:59|val:1m|by:admin|VIP Customer"
+            "comment": "exp:2026-12-30 21:46:39 | val:30d | cust:Abdur Rahim | phone:01711-223344 | area:Block-A Market | by:admin | note:ONU Locked"
         },
         {
             ".id": "*2",
-            "name": "ppp_demo02",
-            "password": "pass456",
+            "name": "karim_net",
+            "password": "karim456",
             "service": "pppoe",
-            "profile": "5Mbps-Monthly",
+            "profile": "20Mbps-Turbo-1200Tk",
             "local-address": "",
-            "remote-address": "",
-            "caller-id": "",
-            "disabled": "yes",
-            "comment": "exp:2026-11-15 18:00:00|val:5d|by:admin|Test Home Fiber (EXPIRED)"
+            "remote-address": "10.10.20.12",
+            "caller-id": "C8:3A:35:91:20:02",
+            "disabled": "false",
+            "comment": "exp:2026-12-25 21:46:39 | val:30d | cust:Karim Uddin | phone:01819-556677 | area:College Road | by:admin | note:VIP Fiber"
         },
         {
             ".id": "*3",
-            "name": "ppp_expired",
-            "password": "oldpass",
+            "name": "tanvir_gaming",
+            "password": "tanvir789",
             "service": "pppoe",
-            "profile": "5Mbps-Monthly",
+            "profile": "20Mbps-Turbo-1200Tk",
+            "local-address": "",
+            "remote-address": "10.10.20.14",
+            "caller-id": "50:C7:BF:44:18:03",
+            "disabled": "false",
+            "comment": "exp:2026-12-21 21:46:39 | val:30d | cust:Tanvir Hasan | phone:01912-889900 | area:Station Para | by:admin | note:Low Latency"
+        },
+        {
+            ".id": "*4",
+            "name": "skyline_office",
+            "password": "skyline2026",
+            "service": "pppoe",
+            "profile": "30Mbps-Corporate-2000Tk",
+            "local-address": "",
+            "remote-address": "10.10.20.18",
+            "caller-id": "D8:07:B6:72:A1:04",
+            "disabled": "false",
+            "comment": "exp:2027-01-01 21:46:39 | val:30d | cust:Skyline Traders | phone:01611-334455 | area:Commercial Zone | by:admin | note:Corporate HQ"
+        },
+        {
+            ".id": "*5",
+            "name": "sumon_home",
+            "password": "sumon321",
+            "service": "pppoe",
+            "profile": "5Mbps-Home-500Tk",
+            "local-address": "",
+            "remote-address": "10.10.20.21",
+            "caller-id": "E4:F0:42:19:C3:05",
+            "disabled": "false",
+            "comment": "exp:2026-12-15 21:46:39 | val:30d | cust:Sumon Ahmed | phone:01755-667788 | area:Block-A Market | by:admin | note:Home WiFi"
+        },
+        {
+            ".id": "*6",
+            "name": "nadia_student",
+            "password": "nadia654",
+            "service": "pppoe",
+            "profile": "15Mbps-Student-650Tk",
+            "local-address": "",
+            "remote-address": "10.10.20.25",
+            "caller-id": "A8:5E:45:B1:09:06",
+            "disabled": "false",
+            "comment": "exp:2026-12-13 21:46:39 | val:15d | cust:Nadia Islam | phone:01521-443322 | area:College Road | by:admin | note:Student Package"
+        },
+        {
+            ".id": "*7",
+            "name": "masud_store",
+            "password": "masud987",
+            "service": "pppoe",
+            "profile": "10Mbps-Family-800Tk",
             "local-address": "",
             "remote-address": "",
             "caller-id": "",
+            "disabled": "false",
+            "comment": "pending:1 | val:30d | cust:Masud Enterprise | phone:01799-112233 | area:Station Para | by:admin | note:New Connection"
+        },
+        {
+            ".id": "*8",
+            "name": "jamal_old",
+            "password": "jamal111",
+            "service": "pppoe",
+            "profile": "5Mbps-Home-500Tk",
+            "local-address": "",
+            "remote-address": "",
+            "caller-id": "B0:BE:76:12:34:08",
             "disabled": "true",
-            "comment": "exp:2026-11-05 10:00:00|val:1d|by:admin|Overdue"
+            "comment": "exp:2026-11-29 21:46:39 | val:30d | cust:Jamal Hossain | phone:01833-998877 | area:Block-B South | by:admin | note:Expired Account"
+        },
+        {
+            ".id": "*9",
+            "name": "rafiq_due",
+            "password": "rafiq222",
+            "service": "pppoe",
+            "profile": "10Mbps-Family-800Tk",
+            "local-address": "",
+            "remote-address": "",
+            "caller-id": "74:DA:38:55:66:09",
+            "disabled": "true",
+            "comment": "exp:2026-12-11 21:46:39 | val:30d | cust:Rafiqul Islam | phone:01715-009988 | area:Block-B South | by:admin | note:Bill Due Hold"
         }
     ],
     "pppoe_active": [
         {
             ".id": "*1",
-            "name": "ppp_test01",
+            "name": "rahim_fiber",
             "service": "pppoe",
-            "caller-id": "00:1A:2B:3C:4D:5E",
-            "address": "10.10.20.15",
-            "uptime": "2d04:12:45",
+            "caller-id": "00:1A:2B:3C:4D:01",
+            "address": "10.10.20.11",
+            "uptime": "3d06:42:18",
             "encoding": "",
             "session-id": "0x81000001"
+        },
+        {
+            ".id": "*2",
+            "name": "karim_net",
+            "service": "pppoe",
+            "caller-id": "C8:3A:35:91:20:02",
+            "address": "10.10.20.12",
+            "uptime": "1d14:25:09",
+            "encoding": "",
+            "session-id": "0x81000002"
+        },
+        {
+            ".id": "*3",
+            "name": "tanvir_gaming",
+            "service": "pppoe",
+            "caller-id": "50:C7:BF:44:18:03",
+            "address": "10.10.20.14",
+            "uptime": "18:51:34",
+            "encoding": "",
+            "session-id": "0x81000003"
+        },
+        {
+            ".id": "*4",
+            "name": "skyline_office",
+            "service": "pppoe",
+            "caller-id": "D8:07:B6:72:A1:04",
+            "address": "10.10.20.18",
+            "uptime": "4d09:15:52",
+            "encoding": "",
+            "session-id": "0x81000004"
+        },
+        {
+            ".id": "*5",
+            "name": "sumon_home",
+            "service": "pppoe",
+            "caller-id": "E4:F0:42:19:C3:05",
+            "address": "10.10.20.21",
+            "uptime": "07:33:11",
+            "encoding": "",
+            "session-id": "0x81000005"
         }
     ],
     "simple_queues": [
@@ -308,14 +444,6 @@
             "interval": "00:02:00",
             "on-event": ":log info \"Virtual Monitor OK\"",
             "disabled": "false"
-        },
-        {
-            "name": "NGW-PPPoE-Scheduler",
-            "start-time": "startup",
-            "interval": "00:05:00",
-            "on-event": "NGW-PPPoE-Monitor",
-            "policy": "read,write,policy,test",
-            ".id": "*1C79"
         }
     ],
     "scripts": [
@@ -329,25 +457,31 @@
     "logs": [
         {
             ".id": "*1",
-            "time": "04:11:48",
+            "time": "20:46:39",
             "topics": "system,info",
             "message": "Virtual RouterOS initialized in demo simulation mode"
         },
         {
             ".id": "*2",
-            "time": "04:41:48",
+            "time": "21:16:39",
             "topics": "hotspot,info",
             "message": "test01 (192.168.10.45): logged in"
         },
         {
             ".id": "*3",
-            "time": "05:01:48",
+            "time": "21:36:39",
             "topics": "pppoe,info",
-            "message": "<pppoe-ppp_test01>: authenticated, assigned IP 10.10.20.15"
+            "message": "<pppoe-rahim_fiber>: authenticated, assigned IP 10.10.20.11"
         },
         {
             ".id": "*4",
-            "time": "05:11:48",
+            "time": "21:39:39",
+            "topics": "pppoe,info",
+            "message": "<pppoe-karim_net>: authenticated, assigned IP 10.10.20.12"
+        },
+        {
+            ".id": "*5",
+            "time": "21:46:39",
             "topics": "system,info",
             "message": "device status: healthy, zero packet loss"
         }

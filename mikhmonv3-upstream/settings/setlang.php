@@ -46,11 +46,31 @@ $url2 = $cleanUrl;
 $getlang = isset($_GET['setlang']) ? strtolower(trim((string)$_GET['setlang'])) : '';
 
 if (!empty($getlang)) {
+    $canSwitchLang = true;
+    if (isset($_SESSION['mikhmon'])) {
+        include_once(__DIR__ . '/../include/reseller_acl.php');
+        if (function_exists('hasResellerPermission') && !hasResellerPermission('switch_language_theme')) {
+            $canSwitchLang = false;
+        }
+    }
+    $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest');
+    if (!$canSwitchLang) {
+        session_write_close();
+        if ($isAjax) {
+            http_response_code(403);
+            exit;
+        }
+        if (!headers_sent()) {
+            header('Location: ' . $url2);
+            exit;
+        }
+        echo "<script>window.location.replace(" . json_encode($url2) . ");</script>";
+        exit;
+    }
     if (!empty($isocodelang[$getlang]) || in_array($getlang, array('en', 'bn'), true)) {
         ngwSaveCurrentUserLang($getlang);
     }
     session_write_close();
-    $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest');
     if (!$isAjax && !headers_sent()) {
         header('Location: ' . $url2);
         exit;

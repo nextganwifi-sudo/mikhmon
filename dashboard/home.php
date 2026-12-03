@@ -120,6 +120,15 @@ if (!isset($_SESSION["mikhmon"])) {
     $hunit = ($langid === 'bn') ? "টি" : "items";
   }
 
+  $canViewPppoeDash = hasResellerPermission('view_pppoe_dashboard');
+  $pppoeStats = array('total' => 0, 'active' => 0, 'online' => 0, 'expired' => 0, 'disabled' => 0);
+  if ($canViewPppoeDash && !empty($API->connected)) {
+    include_once('./include/pppoe_helper.php');
+    if (function_exists('ngwGetPppoeDashboardStats')) {
+      $pppoeStats = ngwGetPppoeDashboardStats($API, true);
+    }
+  }
+
   if ($livereport == "disable") {
     $logh = "457px";
     $lreport = "style='display:none;'";
@@ -233,71 +242,146 @@ if (!isset($_SESSION["mikhmon"])) {
               <div class="card-header"><h3><i class="fa fa-wifi"></i> <?= isset($_hotspot) ? $_hotspot : 'Hotspot'; ?></h3></div>
                 <div class="card-body">
                   <div class="row">
-                    <?php if (hasResellerPermission('view_active')) { ?>
+                    <?php if (hasResellerPermission('view_users')) { ?>
                     <div class="col-3 col-box-6">
-                      <div class="box bg-blue bmh-75">
-                        <a onclick="cancelPage()" href="./?hotspot=active&session=<?= $session; ?>">
-                          <h1><?= $counthotspotactive; ?>
-                              <span style="font-size: 15px;"><?= $hunit; ?></span>
-                            </h1>
+                      <div class="box bg-green bmh-75">
+                        <a onclick="cancelPage()" href="./?hotspot=users&profile=all&session=<?= $session; ?>">
                           <div>
-                            <i class="fa fa-laptop"></i> <?= $_hotspot_active ?>
+                            <h1><i class="fa fa-users"></i>
+                              <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'টোটাল ইউজার' : 'Total User'; ?></span>
+                            </h1>
+                          </div>
+                          <div>
+                            <b><?= $countallusers; ?></b> <?= $uunit; ?> / <?= ($langid === 'bn') ? 'ব্যবহৃত' : 'Used'; ?>: <b><?= $countusedusers; ?></b>
                           </div>
                         </a>
                       </div>
                     </div>
                     <?php } ?>
-                    <?php if (hasResellerPermission('view_users')) { ?>
+                    <?php if (hasResellerPermission('view_active')) { ?>
                     <div class="col-3 col-box-6">
-                    <div class="box bg-green bmh-75">
-                      <a onclick="cancelPage()" href="./?hotspot=users&profile=all&session=<?= $session; ?>">
-                            <h1><?= $countallusers; ?>
-                              <span style="font-size: 15px;"><?= $uunit; ?> / <?= ($langid === 'bn') ? 'ব্যবহৃত' : 'Used'; ?>: <?= $countusedusers; ?></span>
+                      <div class="box bg-blue bmh-75">
+                        <a onclick="cancelPage()" href="./?hotspot=active&session=<?= $session; ?>">
+                          <div>
+                            <h1><i class="fa fa-laptop"></i>
+                              <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'অ্যাক্টিভ ইউজার' : 'Active User'; ?></span>
                             </h1>
-                      <div>
-                            <i class="fa fa-users"></i> <?= $_hotspot_users ?>
                           </div>
-                      </a>
+                          <div>
+                            <b><?= $counthotspotactive; ?></b> <?= $hunit; ?>
+                          </div>
+                        </a>
+                      </div>
                     </div>
-                  </div>
-                  <?php } ?>
-                  <?php if (hasResellerPermission('add_user')) { ?>
-                  <div class="col-3 col-box-6">
-                    <div class="box bg-yellow bmh-75">
-                      <a onclick="cancelPage()" href="./?hotspot-user=add&session=<?= $session; ?>">
-                        <div>
-                          <h1><i class="fa fa-user-plus"></i>
+                    <?php } ?>
+                    <?php if (hasResellerPermission('add_user')) { ?>
+                    <div class="col-3 col-box-6">
+                      <div class="box bg-yellow bmh-75">
+                        <a onclick="cancelPage()" href="./?hotspot-user=add&session=<?= $session; ?>">
+                          <div>
+                            <h1><i class="fa fa-user-plus"></i>
                               <span style="font-size: 15px;"><?= $_add ?></span>
-                          </h1>
-                        </div>
-                        <div>
-                            <i class="fa fa-user-plus"></i> <?= $_hotspot_users ?>
-                        </div>
-                      </a>
+                            </h1>
+                          </div>
+                          <div style="font-size: 12.5px;">
+                            <i class="fa fa-user"></i> <?= ($langid === 'bn') ? 'ইউজার' : 'User'; ?>
+                          </div>
+                        </a>
+                      </div>
                     </div>
-                  </div>
-                  <?php } ?>
-                  <?php if (hasResellerPermission('generate_voucher')) { ?>
-                  <div class="col-3 col-box-6">
-                    <div class="box bg-red bmh-75">
-                      <a onclick="cancelPage()" href="./?hotspot-user=generate&session=<?= $session; ?>">
-                        <div>
-                          <h1><i class="fa fa-user-plus"></i>
+                    <?php } ?>
+                    <?php if (hasResellerPermission('generate_voucher')) { ?>
+                    <div class="col-3 col-box-6">
+                      <div class="box bg-red bmh-75">
+                        <a onclick="cancelPage()" href="./?hotspot-user=generate&session=<?= $session; ?>">
+                          <div>
+                            <h1><i class="fa fa-user-plus"></i>
                               <span style="font-size: 15px;"><?= $_generate ?></span>
-                          </h1>
-                        </div>
-                        <div>
-                            <i class="fa fa-user-plus"></i> <?= $_hotspot_users ?>
-                        </div>
-                    </a>
-                  </div>
-                </div>
-                <?php } ?>
+                            </h1>
+                          </div>
+                          <div style="font-size: 12.5px;">
+                            <i class="fa fa-ticket"></i> <?= ($langid === 'bn') ? 'ইউজার / ভাউচার' : 'User / Voucher'; ?>
+                          </div>
+                        </a>
+                      </div>
+                    </div>
+                    <?php } ?>
               </div>
             </div>
           </div>
           <?php } ?>
           </div>
+          <?php if (!empty($canViewPppoeDash)) {
+            $pppoeTotalUnit = ($langid === 'bn') ? 'টি' : ($pppoeStats['total'] < 2 ? 'item' : 'items');
+            $pppoeActiveUnit = ($langid === 'bn') ? 'টি' : ($pppoeStats['active'] < 2 ? 'item' : 'items');
+            $pppoeOnlineUnit = ($langid === 'bn') ? 'টি' : ($pppoeStats['online'] < 2 ? 'item' : 'items');
+          ?>
+          <div id="r_pppoe" class="row">
+            <div class="card">
+              <div class="card-header"><h3><i class="fa fa-plug"></i> <?= ($langid === 'bn') ? 'পিপিপিওই (PPPoE)' : 'PPPoE'; ?></h3></div>
+              <div class="card-body">
+                <div class="row">
+                  <div class="col-3 col-box-6">
+                    <div class="box bg-green bmh-75">
+                      <a onclick="cancelPage()" href="./?pppoe=users&status=all&session=<?= $session; ?>">
+                        <div>
+                          <h1><i class="fa fa-users"></i>
+                            <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'টোটাল ইউজার' : 'Total User'; ?></span>
+                          </h1>
+                        </div>
+                        <div>
+                          <b><?= (int)$pppoeStats['total']; ?></b> <?= $pppoeTotalUnit; ?>
+                        </div>
+                      </a>
+                    </div>
+                  </div>
+                  <div class="col-3 col-box-6">
+                    <div class="box bg-blue bmh-75">
+                      <a onclick="cancelPage()" href="./?pppoe=users&status=active&session=<?= $session; ?>">
+                        <div>
+                          <h1><i class="fa fa-check-circle"></i>
+                            <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'অ্যাক্টিভ ইউজার' : 'Active User'; ?></span>
+                          </h1>
+                        </div>
+                        <div>
+                          <b><?= (int)$pppoeStats['active']; ?></b> <?= $pppoeActiveUnit; ?>
+                        </div>
+                      </a>
+                    </div>
+                  </div>
+                  <div class="col-3 col-box-6">
+                    <div class="box bg-yellow bmh-75">
+                      <a onclick="cancelPage()" href="./?pppoe=active&session=<?= $session; ?>">
+                        <div>
+                          <h1><i class="fa fa-wifi"></i>
+                            <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'অনলাইন ইউজার' : 'Online User'; ?></span>
+                          </h1>
+                        </div>
+                        <div>
+                          <b><?= (int)$pppoeStats['online']; ?></b> <?= $pppoeOnlineUnit; ?>
+                        </div>
+                      </a>
+                    </div>
+                  </div>
+                  <div class="col-3 col-box-6">
+                    <div class="box bg-red bmh-75">
+                      <a onclick="cancelPage()" href="./?pppoe=users&status=expired&session=<?= $session; ?>">
+                        <div>
+                          <h1><i class="fa fa-ban"></i>
+                            <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'এক্সপায়ার্ড / ডিজেবল' : 'Expired / Disabled'; ?></span>
+                          </h1>
+                        </div>
+                        <div>
+                          <b><?= (int)$pppoeStats['expired']; ?></b> <?= ($langid === 'bn') ? 'এক্সপায়ার্ড' : 'Expired'; ?> / <b><?= (int)$pppoeStats['disabled']; ?></b> <?= ($langid === 'bn') ? 'ডিজেবল' : 'Disabled'; ?>
+                        </div>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <?php } ?>
             <?php if (hasResellerPermission('view_traffic')) {
               $getinterface = $API->comm("/interface/print");
               $getinterface = is_array($getinterface) ? $getinterface : array();

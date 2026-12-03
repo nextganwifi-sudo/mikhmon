@@ -51,8 +51,8 @@ $activeView = isset($_GET['view']) && $_GET['view'] === 'groups' ? 'groups' : 'r
 
 // 1-Click Login as Reseller (Admin Impersonation)
 if (isset($_GET['login-as-reseller']) && $_GET['login-as-reseller'] !== '') {
-    if (!ngwValidateCsrf(isset($_GET['csrf']) ? (string)$_GET['csrf'] : '', 'ngw_resellers_csrf')) {
-        $msg = "<div class='bg-danger pd-5 radius-3'><i class='fa fa-ban'></i> " . ($isBn ? 'সিকিউরিটি টোকেন অবৈধ। পেজটি রিলোড করে আবার চেষ্টা করুন।' : 'Security token expired or invalid. Reload and try again.') . "</div>";
+    if (!$canManageResellers || !ngwValidateCsrf(isset($_GET['csrf']) ? (string)$_GET['csrf'] : '', 'ngw_resellers_csrf')) {
+        $msg = "<div class='bg-danger pd-5 radius-3'><i class='fa fa-ban'></i> " . ($isBn ? 'সিকিউরিটি টোকেন অবৈধ বা পারমিশন নেই।' : 'Security token expired or permission denied.') . "</div>";
     } else {
         $targetResellerId = trim((string)$_GET['login-as-reseller']);
         $targetReseller = findResellerByIdOrUsername($targetResellerId);
@@ -112,6 +112,8 @@ if (isset($_GET['login-as-reseller']) && $_GET['login-as-reseller'] !== '') {
             }
             echo "<script>try{sessionStorage.setItem('ngw_tab_auth','1');sessionStorage.setItem('ngw_last_act',String(Date.now()));}catch(e){} window.location=" . json_encode($redir, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . ";</script>";
             exit;
+        } else {
+            $msg = "<div class='bg-danger pd-5 radius-3'><i class='fa fa-ban'></i> " . ($isBn ? 'রিসেলার পাওয়া যায়নি বা আপনার অ্যাক্সেস নেই।' : 'Reseller not found or access denied.') . "</div>";
         }
     }
 }
@@ -133,9 +135,11 @@ if (isset($_GET['toggle-reseller']) && $_GET['toggle-reseller'] !== '') {
         if ($statusChanged !== '') {
             saveResellers($allResellers);
             ngwRecordActivity('reseller_status_changed', array('target' => $tid, 'status' => $statusChanged));
+            echo "<script>window.location=" . json_encode($baseResellerUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "</script>";
+            exit;
+        } else {
+            $msg = "<div class='bg-danger pd-5 radius-3'><i class='fa fa-ban'></i> " . ($isBn ? 'রিসেলার পাওয়া যায়নি বা আপনার অ্যাক্সেস নেই।' : 'Reseller not found or access denied.') . "</div>";
         }
-        echo "<script>window.location=" . json_encode($baseResellerUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "</script>";
-        exit;
     }
 }
 
@@ -157,9 +161,11 @@ if (isset($_GET['remove-reseller']) && $_GET['remove-reseller'] !== '') {
         if ($deletedAny) {
             saveResellers($filtered);
             ngwRecordActivity('reseller_deleted', array('target' => $rid));
+            echo "<script>window.location=" . json_encode($baseResellerUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "</script>";
+            exit;
+        } else {
+            $msg = "<div class='bg-danger pd-5 radius-3'><i class='fa fa-ban'></i> " . ($isBn ? 'রিসেলার পাওয়া যায়নি বা আপনার অ্যাক্সেস নেই।' : 'Reseller not found or access denied.') . "</div>";
         }
-        echo "<script>window.location=" . json_encode($baseResellerUrl, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . "</script>";
-        exit;
     }
 }
 
@@ -276,7 +282,7 @@ if (isset($_POST['save_reseller']) && $canManageResellers) {
 
     $customPerms = getDefaultPermissionMap(false);
     foreach ($customPerms as $pk => $pv) {
-        $customPerms[$pk] = !isProtectedAdminPermission($pk) && !empty($postedPerms[$pk]);
+        $customPerms[$pk] = !isProtectedAdminPermission($pk) && hasResellerPermission($pk) && !empty($postedPerms[$pk]);
     }
     $customPerms = sanitizeResellerPermissions($customPerms);
 
@@ -330,6 +336,8 @@ if (isset($_POST['save_reseller']) && $canManageResellers) {
                     ngwRecordActivity('reseller_updated', array('target' => $rUser, 'status' => $rStatus));
                     ensureResellerTemplateFiles($editId);
                     $msg .= "<div class='bg-green pd-5 radius-3'><i class='fa fa-check'></i> " . ($isBn ? ('রিসেলার <b>' . htmlspecialchars($rUser) . '</b> সফলভাবে আপডেট হয়েছে।') : ('Reseller <b>' . htmlspecialchars($rUser) . '</b> updated successfully.')) . "</div>";
+                } else {
+                    $msg .= "<div class='bg-danger pd-5 radius-3'><i class='fa fa-ban'></i> " . ($isBn ? 'রিসেলার পাওয়া যায়নি বা আপনার অ্যাক্সেস নেই।' : 'Reseller not found or access denied.') . "</div>";
                 }
             } else {
                 if ($rPass === '') {
@@ -2065,10 +2073,14 @@ function closeResellerDetailsModal() {
       <div class="card-header">
         <h3 class="card-title ngw-reseller-nav-title">
           <a href="<?= $baseResellerUrl ?>" class="<?= $activeView === 'resellers' ? 'text-warning' : '' ?>"><i class="fa fa-users"></i> <?= htmlspecialchars(isset($_reseller_management) ? $_reseller_management : 'Reseller Management'); ?></a>
+          <?php if ($canManageResellers) { ?>
           <span class="ngw-reseller-nav-sep">&nbsp;|&nbsp;</span>
           <a href="javascript:void(0)" onclick="openAddResellerModal()"><i class="fa fa-user-plus"></i> <?= htmlspecialchars(isset($_add_reseller_label) ? $_add_reseller_label : 'Add Reseller'); ?></a>
+          <?php } ?>
+          <?php if (isMikhmonAdminStore()) { ?>
           <span class="ngw-reseller-nav-sep">&nbsp;|&nbsp;</span>
           <a href="<?= $baseResellerUrl ?>&view=groups" class="<?= $activeView === 'groups' ? 'text-warning' : '' ?>"><i class="fa fa-sliders"></i> <?= htmlspecialchars(isset($_permission_group_label) ? $_permission_group_label : 'Permission Group'); ?></a>
+          <?php } ?>
         </h3>
       </div>
       <div class="card-body">
@@ -2174,7 +2186,7 @@ function closeResellerDetailsModal() {
                             </div>
                             <span class="ngw-pg-sec-badge"><?= count($catItems) ?></span>
                           </div>
-                          <?php if ($hasEditableInSec) { ?>
+                          <?php if ($hasEditableInSec && isMikhmonAdminStore()) { ?>
                             <div class="ngw-pg-sec-quick" title="<?= $isBn ? 'এই সেকশনের সবগুলো এক ক্লিকে টগল করুন' : 'Toggle entire section column' ?>">
                               <button type="button" class="ngw-pg-qbtn" onclick="togglePgSectionMode('<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>', 'Read')">Read ✓</button>
                               <button type="button" class="ngw-pg-qbtn" onclick="togglePgSectionMode('<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>', 'Write')">Write ✓</button>
@@ -2185,7 +2197,7 @@ function closeResellerDetailsModal() {
 
                         <div class="ngw-pg-sec-body">
                           <?php foreach ($catItems as $pKey => $pLabelEn) {
-                            $isProtected = isProtectedAdminPermission($pKey);
+                            $isProtected = isProtectedAdminPermission($pKey) || !isMikhmonAdminStore();
                             $pLabelBn = isset($sMeta['items_bn'][$pKey]) ? $sMeta['items_bn'][$pKey] : $pLabelEn;
                             $displayLabel = $isBn ? $pLabelBn : $pLabelEn;
                             $searchKeywords = $catName . ' ' . $secTitle . ' ' . $pKey . ' ' . $pLabelEn . ' ' . $pLabelBn;
@@ -2194,19 +2206,19 @@ function closeResellerDetailsModal() {
                               <div class="ngw-pg-item-info">
                                 <span class="ngw-pg-item-label">
                                   <?= htmlspecialchars($displayLabel) ?>
-                                  <?php if ($isProtected) { ?>
+                                  <?php if (isProtectedAdminPermission($pKey)) { ?>
                                     <span class="text-warning" style="font-size:10.5px; margin-left:4px;"><i class="fa fa-shield"></i> <?= $isBn ? 'অ্যাডমিন সংরক্ষিত' : 'Admin-Only' ?></span>
                                   <?php } ?>
                                 </span>
                               </div>
                               <div class="ngw-pg-item-modes">
                                 <?php foreach (array('Read' => 'Read', 'Write' => 'Write', 'Full' => 'Full', 'Reset Voucher' => 'Reset') as $gMode => $shortModeLabel) {
-                                  $gChecked = !$isProtected && !empty($permGroups[$gMode][$pKey]);
+                                  $gChecked = !isProtectedAdminPermission($pKey) && !empty($permGroups[$gMode][$pKey]);
                                   $modeCssKey = ($gMode === 'Reset Voucher') ? 'Reset' : $gMode;
                                 ?>
                                   <label class="ngw-pg-mode-pill mode-<?= $modeCssKey ?> <?= $gChecked ? 'is-checked' : '' ?> <?= $isProtected ? 'is-disabled' : '' ?>" title="<?= htmlspecialchars($gMode . ': ' . $displayLabel, ENT_QUOTES) ?>">
                                     <?php if ($isProtected) { ?>
-                                      <input type="checkbox" disabled>
+                                      <input type="checkbox" <?= $gChecked ? 'checked' : '' ?> disabled>
                                     <?php } else { ?>
                                       <input type="checkbox" class="pg-mode-cb" data-mode="<?= htmlspecialchars($gMode, ENT_QUOTES) ?>" name="grp_perms[<?= $gMode ?>][<?= htmlspecialchars($pKey, ENT_QUOTES) ?>]" value="1" <?= $gChecked ? 'checked' : '' ?> onchange="syncPgModePill(this)">
                                     <?php } ?>
@@ -2252,14 +2264,18 @@ function closeResellerDetailsModal() {
               </div>
             </div>
             <div class="ngw-gl-hero-actions">
+              <?php if (isMikhmonAdminStore()) { ?>
               <a href="<?= $baseResellerUrl ?>&view=groups" class="ngw-glass-btn">
                 <i class="fa fa-sliders" aria-hidden="true"></i>
                 <span><?= htmlspecialchars(isset($_permission_group_label) ? $_permission_group_label : 'Permission Group'); ?></span>
               </a>
+              <?php } ?>
+              <?php if ($canManageResellers) { ?>
               <button type="button" class="ngw-glass-btn is-primary" onclick="openAddResellerModal()">
                 <i class="fa fa-user-plus" aria-hidden="true"></i>
                 <span><?= htmlspecialchars(isset($_add_reseller_label) ? $_add_reseller_label : 'Add Reseller'); ?></span>
               </button>
+              <?php } ?>
             </div>
           </div>
 
@@ -2359,10 +2375,17 @@ function closeResellerDetailsModal() {
                     <span class="ngw-gl-chip is-accent">
                       <i class="fa fa-shield" aria-hidden="true"></i> <?= htmlspecialchars($rModeBadge, ENT_QUOTES, 'UTF-8'); ?>
                     </span>
+                    <?php if ($canManageResellers) { ?>
                     <button type="button" class="ngw-glass-btn" style="padding:3px 9px;font-size:11.5px;border-radius:8px;" onclick="openQuickRouterAssignModal('<?= htmlspecialchars($rId, ENT_QUOTES, 'UTF-8'); ?>')" title="<?= $isBn ? 'রাউটার অ্যাসাইন করুন' : 'Assign Routers'; ?>">
                       <i class="fa fa-server" aria-hidden="true"></i>
                       <span><?= $rRouterCount; ?> <?= $isBn ? 'রাউটার' : 'Routers'; ?></span>
                     </button>
+                    <?php } else { ?>
+                    <span class="ngw-gl-chip">
+                      <i class="fa fa-server" aria-hidden="true"></i>
+                      <span><?= $rRouterCount; ?> <?= $isBn ? 'রাউটার' : 'Routers'; ?></span>
+                    </span>
+                    <?php } ?>
                     <?php if ($rAdminBadgeLbl !== '') { ?>
                     <span class="ngw-gl-chip">
                       <i class="fa fa-user-o" aria-hidden="true"></i> <?= htmlspecialchars($rAdminBadgeLbl, ENT_QUOTES, 'UTF-8'); ?>
@@ -2372,6 +2395,7 @@ function closeResellerDetailsModal() {
                 </div>
 
                 <div class="ngw-gl-res-actions">
+                  <?php if ($canManageResellers) { ?>
                   <a href="<?= $baseResellerUrl ?>&login-as-reseller=<?= urlencode($rId); ?>&csrf=<?= urlencode($resellerCsrf); ?>" class="ngw-glass-btn is-success is-grow" title="<?= htmlspecialchars((isset($_login_as_reseller_tip) ? $_login_as_reseller_tip : 'Login as Reseller') . ': ' . $r['username']); ?>">
                     <i class="fa fa-sign-in" aria-hidden="true"></i>
                     <span><?= htmlspecialchars(isset($_login_btn_short) ? $_login_btn_short : 'Login'); ?></span>
@@ -2379,15 +2403,18 @@ function closeResellerDetailsModal() {
                   <button type="button" class="ngw-glass-btn is-primary" onclick="openEditResellerModal('<?= htmlspecialchars($rId, ENT_QUOTES, 'UTF-8'); ?>')" title="<?= htmlspecialchars($_edit); ?>">
                     <i class="fa fa-edit" aria-hidden="true"></i>
                   </button>
-                  <button type="button" class="ngw-glass-btn" onclick="openResellerDetailsModal('<?= htmlspecialchars($rId, ENT_QUOTES, 'UTF-8'); ?>')" title="<?= htmlspecialchars(isset($_details_label) ? $_details_label : 'Details'); ?>">
-                    <i class="fa fa-info-circle" aria-hidden="true"></i>
+                  <?php } ?>
+                  <button type="button" class="ngw-glass-btn <?= !$canManageResellers ? 'is-grow' : ''; ?>" onclick="openResellerDetailsModal('<?= htmlspecialchars($rId, ENT_QUOTES, 'UTF-8'); ?>')" title="<?= htmlspecialchars(isset($_details_label) ? $_details_label : 'Details'); ?>">
+                    <i class="fa fa-info-circle" aria-hidden="true"></i><?php if (!$canManageResellers) { ?> <span><?= htmlspecialchars(isset($_details_label) ? $_details_label : 'Details'); ?></span><?php } ?>
                   </button>
+                  <?php if ($canManageResellers) { ?>
                   <a href="<?= $baseResellerUrl ?>&toggle-reseller=<?= urlencode($rId); ?>&csrf=<?= urlencode($resellerCsrf); ?>" class="ngw-glass-btn <?= $rIsActive ? 'is-warning' : 'is-success'; ?>" title="<?= $rIsActive ? ($isBn ? 'নিষ্ক্রিয় করুন' : 'Deactivate') : ($isBn ? 'সক্রিয় করুন' : 'Activate'); ?>">
                     <i class="fa <?= $rIsActive ? 'fa-lock' : 'fa-unlock'; ?>" aria-hidden="true"></i>
                   </a>
                   <button type="button" class="ngw-glass-btn is-danger" title="<?= htmlspecialchars($_delete); ?>" onclick='if(confirm(<?= json_encode($delResMsg); ?>)){window.location="<?= $baseResellerUrl ?>&remove-reseller=<?= urlencode($rId); ?>&csrf=<?= urlencode($resellerCsrf); ?>";}'>
                     <i class="fa fa-trash" aria-hidden="true"></i>
                   </button>
+                  <?php } ?>
                 </div>
               </article>
               <?php } ?>
@@ -2449,13 +2476,15 @@ function closeResellerDetailsModal() {
                         <th><?= $_user_name ?></th>
                         <th><?= $_name ?></th>
                         <th><?= $isBn ? 'পারমিশন মোড' : 'Mode' ?></th>
+                        <?php if ($canManageResellers) { ?>
                         <th class="text-center"><?= htmlspecialchars(isset($_login_btn_short) ? $_login_btn_short : 'Login'); ?></th>
+                        <?php } ?>
                         <th><?= isset($_status) ? $_status : 'Status' ?></th>
                       </tr>
                     </thead>
                     <tbody>
                       <?php if (empty($resellers)) { ?>
-                        <tr><td colspan="6" class="text-center"><?= $isBn ? 'কোনো রিসেলার অ্যাকাউন্ট তৈরি করা হয়নি।' : 'No reseller accounts configured.' ?></td></tr>
+                        <tr><td colspan="<?= $canManageResellers ? 6 : 5; ?>" class="text-center"><?= $isBn ? 'কোনো রিসেলার অ্যাকাউন্ট তৈরি করা হয়নি।' : 'No reseller accounts configured.' ?></td></tr>
                       <?php } else {
                         foreach ($resellers as $r) {
                           $rId = (string)$r['id'];
@@ -2475,14 +2504,13 @@ function closeResellerDetailsModal() {
                                 <a href="javascript:void(0)" onclick="openResellerDetailsModal('<?= htmlspecialchars($rId, ENT_QUOTES); ?>')">
                                   <i class="fa fa-info-circle text-info"></i> <?= htmlspecialchars(isset($_details_label) ? $_details_label : 'Details'); ?>
                                 </a>
+                                <?php if ($canManageResellers) { ?>
                                 <a href="javascript:void(0)" onclick="openEditResellerModal('<?= htmlspecialchars($rId, ENT_QUOTES); ?>')">
                                   <i class="fa fa-edit text-primary"></i> <?= htmlspecialchars($_edit); ?>
                                 </a>
-                                <?php if ($canManageResellers) { ?>
                                 <a href="javascript:void(0)" onclick="openQuickRouterAssignModal('<?= htmlspecialchars($rId, ENT_QUOTES); ?>')">
                                   <i class="fa fa-server text-info"></i> <?= $isBn ? 'রাউটার অ্যাসাইন' : 'Assign Routers'; ?>
                                 </a>
-                                <?php } ?>
                                 <a href="<?= $baseResellerUrl ?>&toggle-reseller=<?= urlencode($rId); ?>&csrf=<?= urlencode($resellerCsrf); ?>">
                                   <i class="fa <?= $r['status'] === 'active' ? 'fa-lock text-warning' : 'fa-unlock text-green'; ?>"></i> <?= $r['status'] === 'active' ? ($isBn ? 'নিষ্ক্রিয় করুন' : 'Deactivate') : ($isBn ? 'সক্রিয় করুন' : 'Activate'); ?>
                                 </a>
@@ -2490,6 +2518,7 @@ function closeResellerDetailsModal() {
                                 <a href="javascript:void(0)" onclick='if(confirm(<?= json_encode($delResMsg); ?>)){window.location="<?= $baseResellerUrl ?>&remove-reseller=<?= urlencode($rId); ?>&csrf=<?= urlencode($resellerCsrf); ?>";}'>
                                   <i class="fa fa-trash text-danger"></i> <?= htmlspecialchars($_delete); ?>
                                 </a>
+                                <?php } ?>
                               </div>
                             </div>
                           </td>
@@ -2512,11 +2541,13 @@ function closeResellerDetailsModal() {
                           </td>
                           <td data-label="<?= htmlspecialchars($_name, ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars($r['name']); ?></td>
                           <td data-label="<?= htmlspecialchars($isBn ? 'পারমিশন মোড' : 'Mode', ENT_QUOTES, 'UTF-8'); ?>"><span class="ngw-mode-chip"><?= htmlspecialchars($rModeBadge); ?></span></td>
+                          <?php if ($canManageResellers) { ?>
                           <td class="text-center ngw-mc-actions is-full-cta" data-label="<?= htmlspecialchars(isset($_login_btn_short) ? $_login_btn_short : 'Login', ENT_QUOTES, 'UTF-8'); ?>">
                             <a href="<?= $baseResellerUrl ?>&login-as-reseller=<?= urlencode($rId); ?>&csrf=<?= urlencode($resellerCsrf); ?>" class="btn bg-green pd-2p5 radius-3 ngw-login-btn" title="<?= htmlspecialchars((isset($_login_as_reseller_tip) ? $_login_as_reseller_tip : 'Login as Reseller') . ': ' . $r['username']); ?>">
                               <i class="fa fa-sign-in"></i> <?= htmlspecialchars(isset($_login_btn_short) ? $_login_btn_short : 'Login'); ?>
                             </a>
                           </td>
+                          <?php } ?>
                           <td data-label="<?= htmlspecialchars(isset($_status) ? $_status : 'Status', ENT_QUOTES, 'UTF-8'); ?>"><?= $statusBadge; ?></td>
                         </tr>
                       <?php } } ?>
@@ -2698,7 +2729,7 @@ function closeResellerDetailsModal() {
                 <div class="ngw-pg-sec-body" style="padding: 7px;">
                   <div class="ngw-cp-tiles-grid">
                     <?php foreach ($groupPerms as $pKey => $pLabelEn) {
-                      $isProtected = isProtectedAdminPermission($pKey);
+                      $isProtected = isProtectedAdminPermission($pKey) || (!isMikhmonAdminStore() && !hasResellerPermission($pKey));
                       $pLabelBn = isset($sMeta['items_bn'][$pKey]) ? $sMeta['items_bn'][$pKey] : $pLabelEn;
                       $displayLabel = $isBn ? $pLabelBn : $pLabelEn;
                       $searchStr = $groupName . ' ' . $secTitle . ' ' . $pKey . ' ' . $pLabelEn . ' ' . $pLabelBn;

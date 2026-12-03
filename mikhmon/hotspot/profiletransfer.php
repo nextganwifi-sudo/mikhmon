@@ -49,7 +49,7 @@ if ((function_exists('ngwIsCurrentSessionRevoked') && ngwIsCurrentSessionRevoked
   exit(transferText('Session expired. Sign in again.'));
 }
 
-if (!hasResellerPermission('same_router_profile_transfer') && !hasResellerPermission('transfer_users_access') && !hasResellerPermission('edit_user') && !hasResellerPermission('generate_voucher') && !hasResellerPermission('add_user') && !hasResellerPermission('export_users')) {
+if (!hasResellerPermission('same_router_profile_transfer')) {
   http_response_code(403);
   exit(transferText('Access denied'));
 }

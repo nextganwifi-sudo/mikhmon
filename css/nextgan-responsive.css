@@ -1124,5 +1124,102 @@ body[data-ngw-theme="light"] .ngw-floating-action-item.is-info {
   color: #0284c7 !important;
 }
 
-
-
+/* ---------- Equal-Size Dashboard Stat Boxes (Hotspot #r_2 & PPPoE #r_pppoe across all 4 UIs) ---------- */
+#r_2 .card-body > .row,
+#r_pppoe .card-body > .row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: stretch !important;
+}
+#r_2 .card-body > .row::before,
+#r_2 .card-body > .row::after,
+#r_pppoe .card-body > .row::before,
+#r_pppoe .card-body > .row::after {
+  display: none !important;
+}
+#r_2 .card-body > .row > [class*="col-"],
+#r_pppoe .card-body > .row > [class*="col-"] {
+  display: flex !important;
+  flex-direction: column !important;
+  float: none !important;
+  box-sizing: border-box !important;
+}
+#r_2 .box.bmh-75,
+#r_pppoe .box.bmh-75 {
+  flex: 1 1 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  min-height: 76px !important;
+  box-sizing: border-box !important;
+}
+#r_2 .box.bmh-75 > a,
+#r_pppoe .box.bmh-75 > a {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 0 !important;
+}
+#r_2 .box.bmh-75 > a > div,
+#r_pppoe .box.bmh-75 > a > div {
+  min-width: 0 !important;
+}
+#r_2 .box.bmh-75 h1,
+#r_pppoe .box.bmh-75 h1 {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  font-size: 16px !important;
+  line-height: 1.25 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  min-width: 0 !important;
+}
+#r_2 .box.bmh-75 h1 > i.fa,
+#r_pppoe .box.bmh-75 h1 > i.fa {
+  font-size: 17px !important;
+  line-height: 1 !important;
+  flex-shrink: 0 !important;
+}
+#r_2 .box.bmh-75 h1 > span,
+#r_pppoe .box.bmh-75 h1 > span {
+  font-size: clamp(12.5px, 1.08vw, 14.5px) !important;
+  line-height: 1.25 !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  min-width: 0 !important;
+}
+#r_2 .box.bmh-75 > a > div:last-child,
+#r_pppoe .box.bmh-75 > a > div:last-child {
+  font-size: clamp(11.5px, 0.98vw, 13px) !important;
+  line-height: 1.3 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+@media screen and (max-width: 750px) {
+  #r_2 .box.bmh-75,
+  #r_pppoe .box.bmh-75 {
+    min-height: 66px !important;
+  }
+  #r_2 .box.bmh-75 h1 > i.fa,
+  #r_pppoe .box.bmh-75 h1 > i.fa {
+    font-size: 15px !important;
+  }
+  #r_2 .box.bmh-75 h1 > span,
+  #r_pppoe .box.bmh-75 h1 > span {
+    font-size: 13px !important;
+  }
+  #r_2 .box.bmh-75 > a > div:last-child,
+  #r_pppoe .box.bmh-75 > a > div:last-child {
+    font-size: 11.5px !important;
+  }
+}

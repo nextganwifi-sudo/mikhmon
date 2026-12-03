@@ -32,8 +32,15 @@ if (empty($_SESSION['mikhmon']) || !function_exists('hasServerModuleAccess') || 
     ngwVaultJson(array('ok' => false, 'error' => 'Server module permission required.'), 403);
 }
 
+$isSuperAdminBackup = function_exists('isMikhmonAdminStore') && isMikhmonAdminStore();
 $action = trim((string)($_REQUEST['action'] ?? 'list'));
 $csrfKey = 'ngw_backup_csrf';
+
+$superAdminOnlyActions = array('save_config', 'rotate_token', 'prune_now');
+if (!$isSuperAdminBackup && in_array($action, $superAdminOnlyActions, true)) {
+    session_write_close();
+    ngwVaultJson(array('ok' => false, 'error' => 'Super Admin permission required.'), 403);
+}
 
 ngwVaultEnsureInit();
 $rootDir = ngwVaultBaseDir();
@@ -83,9 +90,112 @@ function ngwBackupConfineRelPath($relPath, $backupRoot, $allowRoot = true) {
 }
 
 /**
+ * Builds lowercase map of router backup folder identities owned by the current admin.
+ */
+function ngwBackupGetAllowedIdentities(array $cfgGlobal) {
+    $loaded = ngwVaultLoadSavedRouters();
+    $enrolled = (isset($cfgGlobal['enrolled_routers']) && is_array($cfgGlobal['enrolled_routers'])) ? $cfgGlobal['enrolled_routers'] : array();
+    $allowed = array();
+    foreach ($loaded['routers'] as $ses => $r) {
+        $cands = array(
+            (string)$ses,
+            (string)ngwVaultSanitizeIdentity($ses),
+            (string)($r['hs_name'] ?? ''),
+            (string)ngwVaultSanitizeIdentity($r['hs_name'] ?? ''),
+        );
+        foreach ($cands as $ck) {
+            if ($ck !== '' && isset($enrolled[$ck]['identity'])) {
+                $cands[] = (string)$enrolled[$ck]['identity'];
+                $cands[] = (string)ngwVaultSanitizeIdentity($enrolled[$ck]['identity']);
+            }
+        }
+        foreach ($cands as $idVal) {
+            $idLow = strtolower(trim((string)$idVal));
+            if ($idLow !== '') {
+                $allowed[$idLow] = true;
+            }
+            $sanLow = strtolower(ngwVaultSanitizeIdentity($idVal));
+            if ($sanLow !== '') {
+                $allowed[$sanLow] = true;
+            }
+        }
+    }
+    return $allowed;
+}
+
+/**
+ * Checks if a relative path under MikroTik-Backups is accessible to the current user.
+ */
+function ngwBackupIsRelPathAllowed($relPath, $backupRoot, array $allowedIds, $isSuperAdmin, $allowSharedDir = false) {
+    if ($isSuperAdmin) {
+        return true;
+    }
+    $norm = ngwVaultNormalizeRelPath($relPath);
+    if ($norm === null) {
+        return false;
+    }
+    if ($norm === $backupRoot) {
+        return (bool)$allowSharedDir;
+    }
+    if (strpos($norm, $backupRoot . '/') !== 0) {
+        return false;
+    }
+    $sub = substr($norm, strlen($backupRoot) + 1);
+    if ($sub === '') {
+        return (bool)$allowSharedDir;
+    }
+    $segs = explode('/', $sub);
+    if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $segs[0])) {
+        if (count($segs) === 1) {
+            return (bool)$allowSharedDir;
+        }
+        $idRaw = strtolower($segs[1]);
+        $idSan = strtolower(ngwVaultSanitizeIdentity($segs[1]));
+        return isset($allowedIds[$idRaw]) || isset($allowedIds[$idSan]);
+    }
+    $idRaw = strtolower($segs[0]);
+    $idSan = strtolower(ngwVaultSanitizeIdentity($segs[0]));
+    if (isset($allowedIds[$idRaw]) || isset($allowedIds[$idSan])) {
+        return true;
+    }
+    if (count($segs) === 1 && strpos($segs[0], '_') !== false) {
+        $prefix = explode('_', $segs[0], 2)[0];
+        $pRaw = strtolower($prefix);
+        $pSan = strtolower(ngwVaultSanitizeIdentity($prefix));
+        if ($pRaw !== '' && (isset($allowedIds[$pRaw]) || isset($allowedIds[$pSan]))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Returns true if a dated folder contains at least one subfolder/item belonging to the Sub-Admin.
+ */
+function ngwBackupDateDirHasAllowedEntries($rootDir, $dateRelPath, $backupRoot, array $allowedIds) {
+    $resolved = ngwVaultResolvePath($rootDir, $dateRelPath, false);
+    if ($resolved === null || !is_dir($resolved['abs'])) {
+        return false;
+    }
+    $entries = @scandir($resolved['abs']);
+    if (!is_array($entries)) {
+        return false;
+    }
+    foreach ($entries as $entry) {
+        if (ngwVaultIsHiddenEntry($entry, false)) {
+            continue;
+        }
+        if (ngwBackupIsRelPathAllowed($dateRelPath . '/' . $entry, $backupRoot, $allowedIds, false, false)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
  * Searches matching files/folders recursively under MikroTik-Backups/.
  */
-function ngwBackupSearchFiles($rootDir, $backupRoot, $query, $maxResults = 250) {
+function ngwBackupSearchFiles($rootDir, $backupRoot, $query, $maxResults = 250, $isSuperAdmin = true, array $allowedIds = array()) {
     $q = function_exists('mb_strtolower') ? mb_strtolower(trim((string)$query), 'UTF-8') : strtolower(trim((string)$query));
     $baseResolved = ngwVaultResolvePath($rootDir, $backupRoot, false);
     if ($baseResolved === null || !is_dir($baseResolved['abs'])) {
@@ -110,11 +220,14 @@ function ngwBackupSearchFiles($rootDir, $backupRoot, $query, $maxResults = 250) 
         if ($sub === '') {
             continue;
         }
+        $relPath = $backupRoot . '/' . $sub;
+        if (!$isSuperAdmin && !ngwBackupIsRelPathAllowed($relPath, $backupRoot, $allowedIds, false, false)) {
+            continue;
+        }
         $haystack = function_exists('mb_strtolower') ? mb_strtolower($sub, 'UTF-8') : strtolower($sub);
         if (strpos($haystack, $q) === false) {
             continue;
         }
-        $relPath = $backupRoot . '/' . $sub;
         $mtime = (int)@filemtime($abs);
         if ($item->isDir()) {
             $matches[] = array(
@@ -229,12 +342,13 @@ function ngwBackupFileExists($rootDir, $relPath) {
 
 $cfgGlobal = ngwVaultLoadConfig();
 $backupRoot = $cfgGlobal['backup_root_folder'];
+$allowedIdentityMap = $isSuperAdminBackup ? array() : ngwBackupGetAllowedIdentities($cfgGlobal);
 
 switch ($action) {
     case 'list': {
         $query = trim((string)($_REQUEST['q'] ?? ''));
         if ($query !== '') {
-            $items = ngwBackupSearchFiles($rootDir, $backupRoot, $query);
+            $items = ngwBackupSearchFiles($rootDir, $backupRoot, $query, 250, $isSuperAdminBackup, $allowedIdentityMap);
             ngwVaultJson(array(
                 'ok' => true,
                 'path' => $backupRoot,
@@ -252,9 +366,31 @@ switch ($action) {
         if ($relPath === null) {
             ngwVaultJson(array('ok' => false, 'error' => 'Invalid directory path.'), 400);
         }
+        if (!ngwBackupIsRelPathAllowed($relPath, $backupRoot, $allowedIdentityMap, $isSuperAdminBackup, true)) {
+            ngwVaultJson(array('ok' => false, 'error' => 'Access denied for this backup directory.'), 403);
+        }
         $listing = ngwVaultListDir($rootDir, $relPath);
         if ($listing === null) {
             ngwVaultJson(array('ok' => false, 'error' => 'Backup directory not found.'), 404);
+        }
+        if (!$isSuperAdminBackup) {
+            $filteredItems = array();
+            $filteredSize = 0;
+            foreach ($listing['items'] as $it) {
+                $itRel = (string)($it['path'] ?? '');
+                if ($relPath === $backupRoot && $it['type'] === 'dir' && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$it['name'])) {
+                    if (!ngwBackupDateDirHasAllowedEntries($rootDir, $itRel, $backupRoot, $allowedIdentityMap)) {
+                        continue;
+                    }
+                } elseif (!ngwBackupIsRelPathAllowed($itRel, $backupRoot, $allowedIdentityMap, false, false)) {
+                    continue;
+                }
+                $filteredItems[] = $it;
+                $filteredSize += (int)($it['size'] ?? 0);
+            }
+            $listing['items'] = $filteredItems;
+            $listing['total_size'] = $filteredSize;
+            $listing['total_size_human'] = ngwVaultFormatBytes($filteredSize);
         }
         ngwVaultJson(array(
             'ok' => true,
@@ -274,6 +410,10 @@ switch ($action) {
         if ($relPath === null) {
             http_response_code(400);
             exit('Invalid file path.');
+        }
+        if (!ngwBackupIsRelPathAllowed($relPath, $backupRoot, $allowedIdentityMap, $isSuperAdminBackup, false)) {
+            http_response_code(403);
+            exit('Access denied.');
         }
         $resolved = ngwVaultResolvePath($rootDir, $relPath, false);
         if ($resolved === null || !is_file($resolved['abs'])) {
@@ -309,6 +449,10 @@ switch ($action) {
             http_response_code(400);
             exit('Invalid folder path.');
         }
+        if (!ngwBackupIsRelPathAllowed($relPath, $backupRoot, $allowedIdentityMap, $isSuperAdminBackup, true)) {
+            http_response_code(403);
+            exit('Access denied.');
+        }
         $resolved = ngwVaultResolvePath($rootDir, $relPath, false);
         if ($resolved === null || !is_dir($resolved['abs'])) {
             http_response_code(404);
@@ -340,6 +484,21 @@ switch ($action) {
             if (is_link($abs)) continue;
             $localName = ltrim(str_replace('\\', '/', substr($abs, strlen($baseDir))), '/');
             if ($localName === '') continue;
+            $itemRel = $relPath . '/' . $localName;
+            if (!$isSuperAdminBackup) {
+                if ($item->isDir()) {
+                    $segsCheck = explode('/', substr($itemRel, strlen($backupRoot) + 1));
+                    if (count($segsCheck) === 1 && preg_match('/^\d{4}-\d{2}-\d{2}$/', $segsCheck[0])) {
+                        if (!ngwBackupDateDirHasAllowedEntries($rootDir, $itemRel, $backupRoot, $allowedIdentityMap)) {
+                            continue;
+                        }
+                    } elseif (!ngwBackupIsRelPathAllowed($itemRel, $backupRoot, $allowedIdentityMap, false, false)) {
+                        continue;
+                    }
+                } elseif (!ngwBackupIsRelPathAllowed($itemRel, $backupRoot, $allowedIdentityMap, false, false)) {
+                    continue;
+                }
+            }
             if ($item->isDir()) {
                 $zip->addEmptyDir($localName);
             } elseif ($item->isFile()) {
@@ -371,6 +530,9 @@ switch ($action) {
         if ($relPath === null) {
             ngwVaultJson(array('ok' => false, 'error' => 'Invalid file path.'), 400);
         }
+        if (!ngwBackupIsRelPathAllowed($relPath, $backupRoot, $allowedIdentityMap, $isSuperAdminBackup, false)) {
+            ngwVaultJson(array('ok' => false, 'error' => 'Access denied.'), 403);
+        }
         $resolved = ngwVaultResolvePath($rootDir, $relPath, false);
         if ($resolved === null || !is_file($resolved['abs'])) {
             ngwVaultJson(array('ok' => false, 'error' => 'File not found.'), 404);
@@ -400,12 +562,18 @@ switch ($action) {
         if ($relPath === null || $relPath === $backupRoot || $newName === '') {
             ngwVaultJson(array('ok' => false, 'error' => 'Invalid path or filename.'), 400);
         }
+        if (!ngwBackupIsRelPathAllowed($relPath, $backupRoot, $allowedIdentityMap, $isSuperAdminBackup, false)) {
+            ngwVaultJson(array('ok' => false, 'error' => 'Access denied.'), 403);
+        }
         $src = ngwVaultResolvePath($rootDir, $relPath, false);
         if ($src === null || $src['rel'] === $backupRoot) {
             ngwVaultJson(array('ok' => false, 'error' => 'Item not found.'), 404);
         }
         $parentRel = substr($src['rel'], 0, strrpos($src['rel'], '/'));
         $dstRel = $parentRel . '/' . $newName;
+        if (!ngwBackupIsRelPathAllowed($dstRel, $backupRoot, $allowedIdentityMap, $isSuperAdminBackup, false)) {
+            ngwVaultJson(array('ok' => false, 'error' => 'Target filename not allowed for your router scope.'), 403);
+        }
         $dst = ngwVaultResolvePath($rootDir, $dstRel, true);
         if ($dst === null) {
             ngwVaultJson(array('ok' => false, 'error' => 'Invalid destination path.'), 400);
@@ -430,14 +598,22 @@ switch ($action) {
             ngwVaultJson(array('ok' => false, 'error' => 'Nothing selected to delete.'), 400);
         }
         $deleted = 0;
+        $deniedCount = 0;
         foreach ($paths as $p) {
             $confined = ngwBackupConfineRelPath((string)$p, $backupRoot, false);
             if ($confined === null || $confined === $backupRoot) {
                 continue;
             }
+            if (!ngwBackupIsRelPathAllowed($confined, $backupRoot, $allowedIdentityMap, $isSuperAdminBackup, false)) {
+                $deniedCount++;
+                continue;
+            }
             if (ngwVaultDeleteRecursive($rootDir, $confined)) {
                 $deleted++;
             }
+        }
+        if ($deleted === 0 && $deniedCount > 0) {
+            ngwVaultJson(array('ok' => false, 'error' => 'Access denied for selected backup item(s).'), 403);
         }
         if ($deleted === 0) {
             ngwVaultJson(array('ok' => false, 'error' => 'Unable to delete selected backup item(s).'), 400);
@@ -446,6 +622,9 @@ switch ($action) {
     }
 
     case 'prune_now': {
+        if (!$isSuperAdminBackup) {
+            ngwVaultJson(array('ok' => false, 'error' => 'Super Admin permission required.'), 403);
+        }
         $pruned = ngwVaultPruneBackups($cfgGlobal);
         ngwVaultJson(array(
             'ok' => true,

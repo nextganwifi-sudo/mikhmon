@@ -67,9 +67,11 @@ if (!$isAdminUser) {
 	$reqAdminParam = isset($_GET['admin_id']) ? trim((string)$_GET['admin_id']) : '';
 	if ($reqResParam !== '' && $reqResParam !== 'global' && $reqResParam !== 'self') {
 		$candidateRes = findResellerByIdOrUsername($reqResParam);
-		if ($candidateRes && canCurrentAdminAccessReseller($candidateRes)) {
-			$targetReseller = $candidateRes;
+		if (!$candidateRes || !canCurrentAdminAccessReseller($candidateRes)) {
+			http_response_code(403);
+			exit('Access denied: You can only manage your own resellers.');
 		}
+		$targetReseller = $candidateRes;
 	}
 	if ($targetReseller === null) {
 		if ($isSuperAdminUser) {

@@ -53,9 +53,11 @@ if (!isset($_SESSION["mikhmon"])) {
     $targetReseller = $currentReseller;
   } elseif (!empty($_GET['reseller_id']) && $_GET['reseller_id'] !== 'global') {
     $candRes = findResellerByIdOrUsername($_GET['reseller_id']);
-    if ($candRes && canCurrentAdminAccessReseller($candRes)) {
-      $targetReseller = $candRes;
+    if (!$candRes || !canCurrentAdminAccessReseller($candRes)) {
+      http_response_code(403);
+      exit('Access denied: You can only manage your own resellers.');
     }
+    $targetReseller = $candRes;
   }
 
   $targetResId = ($targetReseller !== null && isset($targetReseller['id']))

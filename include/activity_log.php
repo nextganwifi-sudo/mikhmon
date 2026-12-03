@@ -261,3 +261,4 @@
 {"time":"2026-11-11 23:14:01","actor":"mikhmon","role":"admin","action":"login","details":{"status":"Login Successful","ip":"169.254.169.126","device":"Windows 10/11 \u00b7 Chrome 157 (Desktop)"}}
 {"time":"2026-11-11 23:14:01","actor":"mikhmon","role":"admin","action":"login","details":{"status":"Login Successful","ip":"169.254.169.126","device":"Windows 10/11 \u00b7 Chrome 157 (Desktop)"}}
 {"time":"2026-11-11 23:15:21","actor":"mikhmon","role":"admin","action":"router_connected","details":{"router":"Virtual Test Lab (Local)","host":"127.0.0.2","ip":"169.254.169.126","device":"Windows 10/11 \u00b7 Chrome 157 (Desktop)"}}
+{"time":"2026-12-03 21:46:39","actor":"unknown","role":"admin","action":"pppoe_user_expired","details":{"profile":"5Mbps-Home-500Tk","target":"jamal_old","status":"Auto-Disabled on Expiry","ip":"127.0.0.1","device":"Unknown OS · Browser (Desktop)"}}

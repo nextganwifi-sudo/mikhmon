@@ -1,13 +1,13 @@
 {
     "admin_id:adm_1": {
         "lang": "en",
-        "updated_at": "2026-11-25 01:15:00",
+        "updated_at": "2026-12-03 20:45:21",
         "theme": "dark",
         "themecolor": "#3a4149"
     },
     "admin_user:mikhmon": {
         "lang": "en",
-        "updated_at": "2026-11-25 01:15:00",
+        "updated_at": "2026-12-03 20:45:21",
         "theme": "dark",
         "themecolor": "#3a4149"
     },
@@ -42,5 +42,25 @@
     "admin_user:admin_beta": {
         "lang": "en",
         "updated_at": "2026-11-21 21:05:31"
+    },
+    "admin_id:sup_e2e_test": {
+        "lang": "bn",
+        "updated_at": "2026-11-30 21:40:58"
+    },
+    "admin_user:supadm_e2e": {
+        "lang": "bn",
+        "updated_at": "2026-11-30 21:40:58"
+    },
+    "reseller_id:903": {
+        "lang": "bn",
+        "updated_at": "2026-12-03 21:09:34",
+        "theme": "dark",
+        "themecolor": "#3a4149"
+    },
+    "reseller_user:test_res_pppread": {
+        "lang": "bn",
+        "updated_at": "2026-12-03 21:09:34",
+        "theme": "dark",
+        "themecolor": "#3a4149"
     }
 }

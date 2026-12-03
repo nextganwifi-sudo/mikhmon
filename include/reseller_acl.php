@@ -83,16 +83,16 @@ function getAllMikhmonPermissionCategories() {
         ),
         'PPPoE Management' => array(
             'manage_pppoe'              => 'PPPoE Master Access (Enable/Disable Entire PPPoE Section)',
+            'view_pppoe_dashboard'      => 'Dashboard PPPoE Summary Box (Total, Active, Online & Expired/Disabled)',
             'view_pppoe_users'          => 'View PPPoE Users & Disabled/Expired List',
             'add_pppoe_user'            => 'Add PPPoE User (Customer Name, Mobile, Username & Password)',
-            'edit_pppoe_user'           => 'Edit PPPoE User Details, Profile & Validity',
+            'edit_pppoe_user'           => 'Edit PPPoE User Details, Profile & Recharge',
             'enable_disable_pppoe_user' => 'Enable & Disable PPPoE Users',
             'delete_pppoe_user'         => 'Delete PPPoE Users',
             'view_pppoe_profiles'       => 'View PPPoE Profiles',
-            'manage_pppoe_profiles'     => 'Add, Edit & Delete PPPoE Profiles (Auto Pool & Local IP)',
+            'manage_pppoe_profiles'     => 'Add, Edit & Delete PPPoE Profiles (Validity, MAC Lock & IP Pool)',
             'view_pppoe_active'         => 'View Online / Active PPPoE Sessions',
             'disconnect_pppoe_active'   => 'Disconnect Online PPPoE User',
-            'reset_pppoe'               => 'Reset PPPoE User (Check Expiry, Clear MAC & Re-enable)',
         ),
         'Template & Logo Management' => array(
             'use_assigned_template'     => 'Use Assigned Voucher Template',
@@ -208,16 +208,16 @@ function getMikhmonPermissionSectionsMeta() {
             'short_bn' => 'পিপিপি (PPPoE)',
             'items_bn' => array(
                 'manage_pppoe'              => 'পিপিপি মাস্টার অ্যাক্সেস (পুরো PPPoE সেকশন চালু/বন্ধ)',
+                'view_pppoe_dashboard'      => 'ড্যাশবোর্ডে পিপিপিওই বক্স দেখা (টোটাল, অ্যাক্টিভ, অনলাইন, এক্সপায়ার্ড/ডিজেবল)',
                 'view_pppoe_users'          => 'পিপিপি ইউজার লিস্ট ও এক্সপায়ারড ইউজার দেখা',
                 'add_pppoe_user'            => 'নতুন পিপিপি ইউজার যোগ করা (নাম, মোবাইল, ইউজারনেম ও পাসওয়ার্ড)',
-                'edit_pppoe_user'           => 'পিপিপি ইউজার ডিটেইলস, প্রোফাইল ও মেয়াদ এডিট করা',
+                'edit_pppoe_user'           => 'পিপিপি ইউজার ডিটেইলস, প্রোফাইল ও রিচার্জ করা',
                 'enable_disable_pppoe_user' => 'পিপিপি ইউজার ইনেবল ও ডিজেবল করা',
                 'delete_pppoe_user'         => 'পিপিপি ইউজার ডিলিট করা',
                 'view_pppoe_profiles'       => 'পিপিপি প্রোফাইল লিস্ট দেখা',
-                'manage_pppoe_profiles'     => 'পিপিপি প্রোফাইল তৈরি, এডিট ও ডিলিট (অটো পুল ও লোকাল IP)',
+                'manage_pppoe_profiles'     => 'পিপিপি প্রোফাইল তৈরি, এডিট ও ডিলিট (মেয়াদ, ম্যাক লক ও IP পুল)',
                 'view_pppoe_active'         => 'অনলাইন / অ্যাক্টিভ পিপিপি সেশন দেখা',
                 'disconnect_pppoe_active'   => 'অনলাইন পিপিপি ইউজার ডিসকানেক্ট করা',
-                'reset_pppoe'               => 'পিপিপি ইউজার রিসেট (মেয়াদ চেক, ম্যাক ক্লিয়ার ও রি-ইনেবল)',
             ),
         ),
         'Template & Logo Management' => array(
@@ -449,6 +449,9 @@ function sanitizeResellerPermissions($permMap) {
         if (!array_key_exists('switch_language_theme', $permMap)) {
             $permMap['switch_language_theme'] = true;
         }
+        if (!array_key_exists('view_pppoe_dashboard', $permMap) && !empty($permMap['manage_pppoe']) && !empty($permMap['view_dashboard']) && !empty($permMap['view_pppoe_users'])) {
+            $permMap['view_pppoe_dashboard'] = true;
+        }
 
         foreach ($clean as $k => $v) {
             if (isProtectedAdminPermission($k)) {
@@ -478,6 +481,7 @@ function getDefaultPermissionGroupDefinitions() {
         'view_report',
         'view_traffic',
         'manage_pppoe',
+        'view_pppoe_dashboard',
         'view_pppoe_users',
         'view_pppoe_profiles',
         'view_pppoe_active',
@@ -495,6 +499,7 @@ function getDefaultPermissionGroupDefinitions() {
         'reset_mac_address',
         'reset_voucher',
         'print_voucher',
+        'disconnect_active',
         'transfer_users_access',
         'export_users',
         'export_rsc_users',
@@ -510,7 +515,6 @@ function getDefaultPermissionGroupDefinitions() {
         'edit_pppoe_user',
         'enable_disable_pppoe_user',
         'disconnect_pppoe_active',
-        'reset_pppoe',
         'change_own_password',
     ));
 
@@ -613,10 +617,27 @@ function resolveEffectiveResellerPermissions($reseller) {
     $mode = isset($reseller['permission_mode']) ? trim((string)$reseller['permission_mode']) : 'Custom';
     $groups = loadPermissionGroups();
     if ($mode === 'Read' || $mode === 'Write' || $mode === 'Full' || $mode === 'Reset Voucher') {
-        return $groups[$mode];
+        $effective = $groups[$mode];
+    } else {
+        $rawPerms = isset($reseller['permissions']) && is_array($reseller['permissions']) ? $reseller['permissions'] : getStandardSellerPermissions();
+        $effective = sanitizeResellerPermissions($rawPerms);
     }
-    $rawPerms = isset($reseller['permissions']) && is_array($reseller['permissions']) ? $reseller['permissions'] : getStandardSellerPermissions();
-    return sanitizeResellerPermissions($rawPerms);
+    if (is_array($reseller)) {
+        $creatorId = isset($reseller['created_by_admin_id']) ? trim((string)$reseller['created_by_admin_id']) : '';
+        $creatorUser = isset($reseller['created_by_admin_username']) ? trim((string)$reseller['created_by_admin_username']) : '';
+        if ($creatorId !== '' || $creatorUser !== '') {
+            $parentAdm = findAdminUserByIdOrUsername($creatorId !== '' ? $creatorId : $creatorUser);
+            if (is_array($parentAdm) && isset($parentAdm['admin_role']) && $parentAdm['admin_role'] === 'admin') {
+                $admPerms = resolveEffectiveAdminPermissions($parentAdm);
+                foreach ($effective as $pk => $pv) {
+                    if ($pv && array_key_exists($pk, $admPerms) && empty($admPerms[$pk])) {
+                        $effective[$pk] = false;
+                    }
+                }
+            }
+        }
+    }
+    return $effective;
 }
 
 /**
@@ -1231,15 +1252,15 @@ function getAdminShortcutPermissionGroups() {
             'title_bn' => 'পিপিপি পারমিশন (PPP / PPPoE)',
             'short_en' => 'PPP',
             'short_bn' => 'পিপিপি',
-            'desc_en'  => 'Full PPPoE access (PPPoE Users, Profiles, Online Sessions & Reset PPPoE)',
-            'desc_bn'  => 'পিপিপি (PPPoE)-এর সবকিছু করতে পারবে (ইউজার, প্রোফাইল, অনলাইন সেশন ও রিসেট)',
+            'desc_en'  => 'Full PPPoE access (Dashboard Box, Users, Profiles & Online Sessions)',
+            'desc_bn'  => 'পিপিপি (PPPoE)-এর সবকিছু করতে পারবে (ড্যাশবোর্ড বক্স, ইউজার, প্রোফাইল ও অনলাইন সেশন)',
             'icon'     => 'fa-plug',
             'color'    => '#8b5cf6',
             'keys'     => array(
-                'manage_pppoe', 'view_ppp', 'manage_ppp', 'view_pppoe_users', 'add_pppoe_user',
+                'manage_pppoe', 'view_pppoe_dashboard', 'view_pppoe_users', 'add_pppoe_user',
                 'edit_pppoe_user', 'delete_pppoe_user', 'enable_disable_pppoe_user',
                 'view_pppoe_profiles', 'manage_pppoe_profiles', 'view_pppoe_active',
-                'disconnect_pppoe_active', 'reset_pppoe'
+                'disconnect_pppoe_active'
             ),
         ),
         'reseller' => array(
@@ -1360,10 +1381,11 @@ function resolveEffectiveAdminPermissions($admRecord) {
     if ($role === 'super_admin' || $role === 'admin_store') {
         return $map;
     }
-    // Regular Admin cannot manage Super Admin / Admin users, global security, or Super Admin global templates
+    // Regular Admin cannot manage Super Admin / Admin users, global security, global permission groups, or Super Admin global templates
     $map['manage_admin_account'] = false;
     $map['manage_global_security'] = false;
     $map['manage_global_templates'] = false;
+    $map['manage_permission_groups'] = false;
     // Server module is STRICTLY opt-in for regular Admins (OFF by default unless explicitly granted by Super Admin)
     $map['manage_server'] = (is_array($admRecord) && !empty($admRecord['allow_server']));
     $disabled = isset($admRecord['disabled_permissions']) && is_array($admRecord['disabled_permissions'])
@@ -2345,7 +2367,33 @@ function canAccessRouterSession($sessionName) {
         return false;
     }
     $allowed = isset($_SESSION['mikhmon_routers']) && is_array($_SESSION['mikhmon_routers']) ? $_SESSION['mikhmon_routers'] : array();
-    return in_array('*', $allowed, true) || in_array($sessionName, $allowed, true);
+    if (!in_array('*', $allowed, true) && !in_array($sessionName, $allowed, true)) {
+        return false;
+    }
+    // If this reseller was created by a Sub-Admin, ensure the router is also owned by that parent Sub-Admin
+    $resRec = getCurrentResellerRecord();
+    if (is_array($resRec)) {
+        $creatorId = isset($resRec['created_by_admin_id']) ? trim((string)$resRec['created_by_admin_id']) : '';
+        $creatorUser = isset($resRec['created_by_admin_username']) ? trim((string)$resRec['created_by_admin_username']) : '';
+        if ($creatorId !== '' || $creatorUser !== '') {
+            $parentAdm = findAdminUserByIdOrUsername($creatorId !== '' ? $creatorId : $creatorUser);
+            if (is_array($parentAdm) && isset($parentAdm['admin_role']) && $parentAdm['admin_role'] === 'admin') {
+                $meta = loadRouterMeta();
+                if (!isset($meta[$sessionName]) || !is_array($meta[$sessionName])) {
+                    return false;
+                }
+                $entry = $meta[$sessionName];
+                $pId = (string)$parentAdm['id'];
+                $pUser = (string)$parentAdm['username'];
+                $matchId = (!empty($entry['added_by_id']) && (string)$entry['added_by_id'] === $pId);
+                $matchUser = (!empty($entry['added_by_username']) && strcasecmp((string)$entry['added_by_username'], $pUser) === 0);
+                if (!$matchId && !$matchUser) {
+                    return false;
+                }
+            }
+        }
+    }
+    return true;
 }
 
 /**
@@ -2359,7 +2407,8 @@ function findResellerAssignedToRouterSession($sessionName) {
         return null;
     }
     $matches = array();
-    foreach (loadResellers() as $reseller) {
+    $sourceList = isMikhmonAdmin() ? getAccessibleResellers() : loadResellers();
+    foreach ($sourceList as $reseller) {
         if (!isset($reseller['id']) || !isset($reseller['allowed_routers']) || !is_array($reseller['allowed_routers'])) {
             continue;
         }
@@ -2398,7 +2447,7 @@ function hasResellerPermission($permKey) {
         $admPerms = isset($_SESSION['mikhmon_permissions']) && is_array($_SESSION['mikhmon_permissions'])
             ? $_SESSION['mikhmon_permissions']
             : resolveEffectiveAdminPermissions(getCurrentAdminRecord());
-        if ($permKey !== 'manage_pppoe' && (strpos($permKey, 'pppoe') !== false || $permKey === 'view_ppp' || $permKey === 'manage_ppp')) {
+        if ($permKey !== 'manage_pppoe' && strpos($permKey, 'pppoe') !== false) {
             if (empty($admPerms['manage_pppoe'])) {
                 return false;
             }
@@ -2417,8 +2466,8 @@ function hasResellerPermission($permKey) {
     $perms = isset($_SESSION['mikhmon_permissions']) && is_array($_SESSION['mikhmon_permissions']) ? $_SESSION['mikhmon_permissions'] : array();
 
     // Master PPPoE Gate: If the reseller lacks master PPPoE permission, all PPPoE features are hidden and denied
-    if ($permKey !== 'manage_pppoe' && (strpos($permKey, 'pppoe') !== false || $permKey === 'view_ppp' || $permKey === 'manage_ppp')) {
-        if (empty($perms['manage_pppoe']) && empty($perms['view_ppp']) && empty($perms['manage_ppp'])) {
+    if ($permKey !== 'manage_pppoe' && strpos($permKey, 'pppoe') !== false) {
+        if (empty($perms['manage_pppoe'])) {
             return false;
         }
     }
@@ -2570,6 +2619,12 @@ function handleResellerLogoUpload($resellerId, $fileInput) {
     if ($safeId === '') {
         return array('ok' => false, 'error' => 'Invalid reseller ID.');
     }
+    if (isMikhmonAdmin() && !isMikhmonAdminStore()) {
+        $candRes = findResellerByIdOrUsername($safeId);
+        if (!$candRes || !canCurrentAdminAccessReseller($candRes)) {
+            return array('ok' => false, 'error' => 'Access denied: You can only manage your own resellers.');
+        }
+    }
     if (!isset($fileInput['tmp_name']) || !is_uploaded_file($fileInput['tmp_name'])) {
         return array('ok' => false, 'error' => 'No valid uploaded file received.');
     }
@@ -2628,6 +2683,12 @@ function removeResellerCustomLogo($resellerId) {
     $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$resellerId);
     if ($safeId === '') {
         return false;
+    }
+    if (isMikhmonAdmin() && !isMikhmonAdminStore()) {
+        $candRes = findResellerByIdOrUsername($safeId);
+        if (!$candRes || !canCurrentAdminAccessReseller($candRes)) {
+            return false;
+        }
     }
     $baseRoot = dirname(__DIR__);
     $targetDir = $baseRoot . '/uploads/reseller-logos/' . $safeId;
@@ -2706,6 +2767,7 @@ function isResetOnlyReseller() {
         'reboot_shutdown',
         'manage_router_settings',
         'manage_pppoe',
+        'view_pppoe_dashboard',
         'view_pppoe_users',
         'add_pppoe_user',
         'edit_pppoe_user',
@@ -2715,7 +2777,6 @@ function isResetOnlyReseller() {
         'manage_pppoe_profiles',
         'view_pppoe_active',
         'disconnect_pppoe_active',
-        'reset_pppoe',
         'edit_own_template',
         'save_own_template',
         'publish_own_template',

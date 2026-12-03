@@ -45,11 +45,31 @@ $gettheme = isset($_GET['set-theme']) ? strtolower(trim((string)$_GET['set-theme
 $mtheme = array('dark', 'light', 'blue', 'green', 'pink');
 
 if (!empty($gettheme)) {
+    $canSwitchTheme = true;
+    if (isset($_SESSION['mikhmon'])) {
+        include_once(__DIR__ . '/../include/reseller_acl.php');
+        if (function_exists('hasResellerPermission') && !hasResellerPermission('switch_language_theme')) {
+            $canSwitchTheme = false;
+        }
+    }
+    $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest');
+    if (!$canSwitchTheme) {
+        session_write_close();
+        if ($isAjax) {
+            http_response_code(403);
+            exit;
+        }
+        if (!headers_sent()) {
+            header('Location: ' . $url2);
+            exit;
+        }
+        echo "<script>window.location.replace(" . json_encode($url2) . ");</script>";
+        exit;
+    }
     if (in_array($gettheme, $mtheme, true)) {
         ngwSaveCurrentUserTheme($gettheme);
     }
     session_write_close();
-    $isAjax = (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && strtolower((string)$_SERVER['HTTP_X_REQUESTED_WITH']) === 'xmlhttprequest');
     if (!$isAjax && !headers_sent()) {
         header('Location: ' . $url2);
         exit;

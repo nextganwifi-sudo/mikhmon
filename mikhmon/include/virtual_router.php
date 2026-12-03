@@ -84,20 +84,9 @@ class VirtualRouterOS {
             'hotspot_bindings' => array(
                 array('.id' => '*1', 'mac-address' => 'C8:D7:19:AA:BB:CC', 'address' => '192.168.10.20', 'to-address' => '192.168.10.20', 'type' => 'bypassed', 'disabled' => 'false', 'comment' => 'Office Printer')
             ),
-            'pppoe_profiles' => array(
-                array('.id' => '*1', 'name' => 'default', 'local-address' => '10.10.20.1', 'remote-address' => 'pppoe-pool-1', 'rate-limit' => '10M/10M', 'only-one' => 'yes', 'dns-server' => '8.8.8.8,1.1.1.1'),
-                array('.id' => '*2', 'name' => '5Mbps-Monthly', 'local-address' => '10.10.20.1', 'remote-address' => 'pppoe-pool-1', 'rate-limit' => '5M/5M', 'only-one' => 'yes', 'dns-server' => '8.8.8.8,1.1.1.1'),
-                array('.id' => '*3', 'name' => '10Mbps-Monthly', 'local-address' => '10.10.20.1', 'remote-address' => 'pppoe-pool-1', 'rate-limit' => '10M/10M', 'only-one' => 'yes', 'dns-server' => '8.8.8.8,1.1.1.1'),
-                array('.id' => '*4', 'name' => '20Mbps-Gaming', 'local-address' => '10.10.20.1', 'remote-address' => 'pppoe-pool-1', 'rate-limit' => '20M/20M', 'only-one' => 'yes', 'dns-server' => '8.8.8.8,1.1.1.1')
-            ),
-            'pppoe_secrets' => array(
-                array('.id' => '*1', 'name' => 'ppp_test01', 'password' => 'ppp123', 'service' => 'pppoe', 'profile' => '10Mbps-Monthly', 'local-address' => '', 'remote-address' => '10.10.20.15', 'caller-id' => '00:1A:2B:3C:4D:5E', 'disabled' => 'false', 'comment' => 'exp:2026-11-30 23:59:59|val:1m|by:admin|VIP Customer'),
-                array('.id' => '*2', 'name' => 'ppp_demo02', 'password' => 'pass456', 'service' => 'pppoe', 'profile' => '5Mbps-Monthly', 'local-address' => '', 'remote-address' => '', 'caller-id' => '', 'disabled' => 'false', 'comment' => 'exp:2026-11-15 18:00:00|val:5d|by:admin|Test Home Fiber'),
-                array('.id' => '*3', 'name' => 'ppp_expired', 'password' => 'oldpass', 'service' => 'pppoe', 'profile' => '5Mbps-Monthly', 'local-address' => '', 'remote-address' => '', 'caller-id' => '', 'disabled' => 'true', 'comment' => 'exp:2026-11-05 10:00:00|val:1d|by:admin|Overdue')
-            ),
-            'pppoe_active' => array(
-                array('.id' => '*1', 'name' => 'ppp_test01', 'service' => 'pppoe', 'caller-id' => '00:1A:2B:3C:4D:5E', 'address' => '10.10.20.15', 'uptime' => '2d04:12:45', 'encoding' => '', 'session-id' => '0x81000001')
-            ),
+            'pppoe_profiles' => $this->getDefaultPppoeProfiles(),
+            'pppoe_secrets' => $this->getDefaultPppoeSecrets(),
+            'pppoe_active' => $this->getDefaultPppoeActive(),
             'simple_queues' => array(
                 array('.id' => '*1', 'name' => 'Total-Bandwidth', 'target' => '192.168.10.0/24', 'max-limit' => '50M/50M', 'dynamic' => 'false')
             ),
@@ -110,9 +99,46 @@ class VirtualRouterOS {
             'logs' => array(
                 array('.id' => '*1', 'time' => date('H:i:s', time() - 3600), 'topics' => 'system,info', 'message' => 'Virtual RouterOS initialized in demo simulation mode'),
                 array('.id' => '*2', 'time' => date('H:i:s', time() - 1800), 'topics' => 'hotspot,info', 'message' => 'test01 (192.168.10.45): logged in'),
-                array('.id' => '*3', 'time' => date('H:i:s', time() - 600), 'topics' => 'pppoe,info', 'message' => '<pppoe-ppp_test01>: authenticated, assigned IP 10.10.20.15'),
-                array('.id' => '*4', 'time' => date('H:i:s'), 'topics' => 'system,info', 'message' => 'device status: healthy, zero packet loss')
+                array('.id' => '*3', 'time' => date('H:i:s', time() - 600), 'topics' => 'pppoe,info', 'message' => '<pppoe-rahim_fiber>: authenticated, assigned IP 10.10.20.11'),
+                array('.id' => '*4', 'time' => date('H:i:s', time() - 420), 'topics' => 'pppoe,info', 'message' => '<pppoe-karim_net>: authenticated, assigned IP 10.10.20.12'),
+                array('.id' => '*5', 'time' => date('H:i:s'), 'topics' => 'system,info', 'message' => 'device status: healthy, zero packet loss')
             )
+        );
+    }
+
+    protected function getDefaultPppoeProfiles() {
+        return array(
+            array('.id' => '*1', 'name' => 'default', 'local-address' => '10.10.20.1', 'remote-address' => 'pppoe-pool-1', 'rate-limit' => '10M/10M', 'only-one' => 'yes', 'dns-server' => '8.8.8.8,1.1.1.1', 'comment' => ''),
+            array('.id' => '*2', 'name' => '5Mbps-Home-500Tk', 'local-address' => '10.10.20.1', 'remote-address' => 'pppoe-pool-1', 'rate-limit' => '5M/5M', 'only-one' => 'yes', 'dns-server' => '8.8.8.8,1.1.1.1', 'comment' => 'ngwprof|mode:disable|val:30d|mac:1|note:Starter Home Fiber Package'),
+            array('.id' => '*3', 'name' => '10Mbps-Family-800Tk', 'local-address' => '10.10.20.1', 'remote-address' => 'pppoe-pool-1', 'rate-limit' => '10M/10M', 'only-one' => 'yes', 'dns-server' => '8.8.8.8,1.1.1.1', 'comment' => 'ngwprof|mode:disable|val:30d|mac:1|note:Standard Family Streaming'),
+            array('.id' => '*4', 'name' => '15Mbps-Student-650Tk', 'local-address' => '10.10.20.1', 'remote-address' => 'pppoe-pool-1', 'rate-limit' => '15M/15M', 'only-one' => 'yes', 'dns-server' => '8.8.8.8,1.1.1.1', 'comment' => 'ngwprof|mode:disable|val:15d|mac:1|note:15 Days Student Pack'),
+            array('.id' => '*5', 'name' => '20Mbps-Turbo-1200Tk', 'local-address' => '10.10.20.1', 'remote-address' => 'pppoe-pool-1', 'rate-limit' => '20M/20M', 'only-one' => 'yes', 'dns-server' => '8.8.8.8,1.1.1.1', 'comment' => 'ngwprof|mode:disable|val:30d|mac:1|note:Turbo Gaming & 4K Package'),
+            array('.id' => '*6', 'name' => '30Mbps-Corporate-2000Tk', 'local-address' => '10.10.20.1', 'remote-address' => 'pppoe-pool-1', 'rate-limit' => '30M/30M', 'only-one' => 'no', 'dns-server' => '8.8.8.8,1.1.1.1', 'comment' => 'ngwprof|mode:disable|val:30d|mac:0|note:Business Dedicated Line')
+        );
+    }
+
+    protected function getDefaultPppoeSecrets() {
+        $now = time();
+        return array(
+            array('.id' => '*1', 'name' => 'rahim_fiber', 'password' => 'rahim123', 'service' => 'pppoe', 'profile' => '10Mbps-Family-800Tk', 'local-address' => '', 'remote-address' => '10.10.20.11', 'caller-id' => '00:1A:2B:3C:4D:01', 'disabled' => 'false', 'comment' => 'exp:' . date('Y-m-d H:i:s', $now + 27 * 86400) . ' | val:30d | cust:Abdur Rahim | phone:01711-223344 | area:Block-A Market | by:admin | note:ONU Locked'),
+            array('.id' => '*2', 'name' => 'karim_net', 'password' => 'karim456', 'service' => 'pppoe', 'profile' => '20Mbps-Turbo-1200Tk', 'local-address' => '', 'remote-address' => '10.10.20.12', 'caller-id' => 'C8:3A:35:91:20:02', 'disabled' => 'false', 'comment' => 'exp:' . date('Y-m-d H:i:s', $now + 22 * 86400) . ' | val:30d | cust:Karim Uddin | phone:01819-556677 | area:College Road | by:admin | note:VIP Fiber'),
+            array('.id' => '*3', 'name' => 'tanvir_gaming', 'password' => 'tanvir789', 'service' => 'pppoe', 'profile' => '20Mbps-Turbo-1200Tk', 'local-address' => '', 'remote-address' => '10.10.20.14', 'caller-id' => '50:C7:BF:44:18:03', 'disabled' => 'false', 'comment' => 'exp:' . date('Y-m-d H:i:s', $now + 18 * 86400) . ' | val:30d | cust:Tanvir Hasan | phone:01912-889900 | area:Station Para | by:admin | note:Low Latency'),
+            array('.id' => '*4', 'name' => 'skyline_office', 'password' => 'skyline2026', 'service' => 'pppoe', 'profile' => '30Mbps-Corporate-2000Tk', 'local-address' => '', 'remote-address' => '10.10.20.18', 'caller-id' => 'D8:07:B6:72:A1:04', 'disabled' => 'false', 'comment' => 'exp:' . date('Y-m-d H:i:s', $now + 29 * 86400) . ' | val:30d | cust:Skyline Traders | phone:01611-334455 | area:Commercial Zone | by:admin | note:Corporate HQ'),
+            array('.id' => '*5', 'name' => 'sumon_home', 'password' => 'sumon321', 'service' => 'pppoe', 'profile' => '5Mbps-Home-500Tk', 'local-address' => '', 'remote-address' => '10.10.20.21', 'caller-id' => 'E4:F0:42:19:C3:05', 'disabled' => 'false', 'comment' => 'exp:' . date('Y-m-d H:i:s', $now + 12 * 86400) . ' | val:30d | cust:Sumon Ahmed | phone:01755-667788 | area:Block-A Market | by:admin | note:Home WiFi'),
+            array('.id' => '*6', 'name' => 'nadia_student', 'password' => 'nadia654', 'service' => 'pppoe', 'profile' => '15Mbps-Student-650Tk', 'local-address' => '', 'remote-address' => '10.10.20.25', 'caller-id' => 'A8:5E:45:B1:09:06', 'disabled' => 'false', 'comment' => 'exp:' . date('Y-m-d H:i:s', $now + 10 * 86400) . ' | val:15d | cust:Nadia Islam | phone:01521-443322 | area:College Road | by:admin | note:Student Package'),
+            array('.id' => '*7', 'name' => 'masud_store', 'password' => 'masud987', 'service' => 'pppoe', 'profile' => '10Mbps-Family-800Tk', 'local-address' => '', 'remote-address' => '', 'caller-id' => '', 'disabled' => 'false', 'comment' => 'pending:1 | val:30d | cust:Masud Enterprise | phone:01799-112233 | area:Station Para | by:admin | note:New Connection'),
+            array('.id' => '*8', 'name' => 'jamal_old', 'password' => 'jamal111', 'service' => 'pppoe', 'profile' => '5Mbps-Home-500Tk', 'local-address' => '', 'remote-address' => '', 'caller-id' => 'B0:BE:76:12:34:08', 'disabled' => 'true', 'comment' => 'exp:' . date('Y-m-d H:i:s', $now - 4 * 86400) . ' | val:30d | cust:Jamal Hossain | phone:01833-998877 | area:Block-B South | by:admin | note:Expired Account'),
+            array('.id' => '*9', 'name' => 'rafiq_due', 'password' => 'rafiq222', 'service' => 'pppoe', 'profile' => '10Mbps-Family-800Tk', 'local-address' => '', 'remote-address' => '', 'caller-id' => '74:DA:38:55:66:09', 'disabled' => 'true', 'comment' => 'exp:' . date('Y-m-d H:i:s', $now + 8 * 86400) . ' | val:30d | cust:Rafiqul Islam | phone:01715-009988 | area:Block-B South | by:admin | note:Bill Due Hold')
+        );
+    }
+
+    protected function getDefaultPppoeActive() {
+        return array(
+            array('.id' => '*1', 'name' => 'rahim_fiber', 'service' => 'pppoe', 'caller-id' => '00:1A:2B:3C:4D:01', 'address' => '10.10.20.11', 'uptime' => '3d06:42:18', 'encoding' => '', 'session-id' => '0x81000001'),
+            array('.id' => '*2', 'name' => 'karim_net', 'service' => 'pppoe', 'caller-id' => 'C8:3A:35:91:20:02', 'address' => '10.10.20.12', 'uptime' => '1d14:25:09', 'encoding' => '', 'session-id' => '0x81000002'),
+            array('.id' => '*3', 'name' => 'tanvir_gaming', 'service' => 'pppoe', 'caller-id' => '50:C7:BF:44:18:03', 'address' => '10.10.20.14', 'uptime' => '18:51:34', 'encoding' => '', 'session-id' => '0x81000003'),
+            array('.id' => '*4', 'name' => 'skyline_office', 'service' => 'pppoe', 'caller-id' => 'D8:07:B6:72:A1:04', 'address' => '10.10.20.18', 'uptime' => '4d09:15:52', 'encoding' => '', 'session-id' => '0x81000004'),
+            array('.id' => '*5', 'name' => 'sumon_home', 'service' => 'pppoe', 'caller-id' => 'E4:F0:42:19:C3:05', 'address' => '10.10.20.21', 'uptime' => '07:33:11', 'encoding' => '', 'session-id' => '0x81000005')
         );
     }
 
@@ -121,7 +147,17 @@ class VirtualRouterOS {
             $json = @file_get_contents($this->dataFile);
             $parsed = @json_decode($json, true);
             if (is_array($parsed) && isset($parsed['resource'])) {
+                $needsUpgrade = false;
+                if (empty($parsed['pppoe_secrets']) || (count($parsed['pppoe_secrets']) <= 3 && isset($parsed['pppoe_secrets'][0]['name']) && $parsed['pppoe_secrets'][0]['name'] === 'ppp_test01')) {
+                    $parsed['pppoe_profiles'] = $this->getDefaultPppoeProfiles();
+                    $parsed['pppoe_secrets'] = $this->getDefaultPppoeSecrets();
+                    $parsed['pppoe_active'] = $this->getDefaultPppoeActive();
+                    $needsUpgrade = true;
+                }
                 $this->data = $parsed;
+                if ($needsUpgrade) {
+                    $this->saveData();
+                }
                 return;
             }
         }
@@ -457,7 +493,8 @@ class VirtualRouterOS {
         if ($normCmd === '/ppp/secret/add') {
             $new = $params;
             $new['.id'] = '*' . strtoupper(dechex(rand(100, 9999)));
-            $new['disabled'] = isset($params['disabled']) ? $params['disabled'] : 'false';
+            $rawDis = isset($params['disabled']) ? strtolower((string)$params['disabled']) : 'false';
+            $new['disabled'] = ($rawDis === 'yes' || $rawDis === 'true' || $rawDis === '1') ? 'true' : 'false';
             $this->data['pppoe_secrets'][] = $new;
             $this->saveData();
             return array(array('ret' => $new['.id']));
@@ -468,7 +505,14 @@ class VirtualRouterOS {
             foreach ($this->data['pppoe_secrets'] as &$sec) {
                 if ($sec['.id'] === $id || (isset($params['name']) && isset($sec['name']) && $sec['name'] === $params['name'])) {
                     foreach ($params as $k => $v) {
-                        if ($k !== '.id' && $k !== 'numbers') $sec[$k] = $v;
+                        if ($k !== '.id' && $k !== 'numbers') {
+                            if ($k === 'disabled') {
+                                $lv = strtolower((string)$v);
+                                $sec[$k] = ($lv === 'yes' || $lv === 'true' || $lv === '1') ? 'true' : 'false';
+                            } else {
+                                $sec[$k] = $v;
+                            }
+                        }
                     }
                 }
             }
@@ -605,6 +649,29 @@ class VirtualRouterOS {
                         'rate' => $ulBps . '/' . $dlBps,
                         'packet-rate' => $ulPps . '/' . $dlPps,
                         'bytes' => $baseIn . '/' . $baseOut,
+                        'dynamic' => 'true',
+                    );
+                }
+            }
+            if (!empty($this->data['pppoe_active']) && is_array($this->data['pppoe_active'])) {
+                $nowP = microtime(true);
+                foreach ($this->data['pppoe_active'] as $pIdx => $pRow) {
+                    if (!is_array($pRow) || empty($pRow['name'])) continue;
+                    $pUser = (string)$pRow['name'];
+                    $pIp = isset($pRow['address']) ? (string)$pRow['address'] : '';
+                    $wave = 0.58 + 0.42 * sin($nowP * 0.85 + ($pIdx * 1.1));
+                    $dlBps = (int)round((3200000 + (($pIdx % 4) * 1850000)) * $wave + rand(220000, 950000));
+                    $ulBps = (int)round((850000 + (($pIdx % 4) * 420000)) * $wave + rand(75000, 320000));
+                    $dlPps = max(25, (int)round($dlBps / 9200));
+                    $ulPps = max(14, (int)round($ulBps / 8000));
+                    $queues[] = array(
+                        '.id' => '*FE' . ($pIdx + 1),
+                        'name' => '<pppoe-' . $pUser . '>',
+                        'target' => ($pIp !== '' ? ($pIp . '/32') : ''),
+                        'max-limit' => '20M/20M',
+                        'rate' => $ulBps . '/' . $dlBps,
+                        'packet-rate' => $ulPps . '/' . $dlPps,
+                        'bytes' => (45000000 * ($pIdx + 1)) . '/' . (210000000 * ($pIdx + 1)),
                         'dynamic' => 'true',
                     );
                 }

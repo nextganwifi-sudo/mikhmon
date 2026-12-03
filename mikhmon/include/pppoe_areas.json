@@ -1,9 +1,23 @@
 {
-  "default": [
-    "Central",
-    "East Zone",
-    "North Zone",
-    "South Zone",
-    "West Zone"
-  ]
+    "default": [
+        "Central",
+        "East Zone",
+        "North Zone",
+        "South Zone",
+        "West Zone"
+    ],
+    "Local": [
+        "Block-A Market",
+        "Block-B South",
+        "College Road",
+        "Commercial Zone",
+        "Station Para"
+    ],
+    "local_demo": [
+        "Block-A Market",
+        "Block-B South",
+        "College Road",
+        "Commercial Zone",
+        "Station Para"
+    ]
 }

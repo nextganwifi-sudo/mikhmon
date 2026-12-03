@@ -87,15 +87,24 @@ if ($serveractive != "") {
 }
 
 $userCommentMap = array();
+$userPassMap = array();
 if ($TotalReg > 0 && !empty($API->connected)) {
 	$hsUsersForActive = $API->comm("/ip/hotspot/user/print", array(
-		".proplist" => "name,comment",
+		".proplist" => "name,password,comment",
 	));
 	if (is_array($hsUsersForActive)) {
 		foreach ($hsUsersForActive as $hsu) {
-			if (is_array($hsu) && !empty($hsu['name']) && isset($hsu['comment'])) {
-				$userCommentMap[(string)$hsu['name']] = trim((string)$hsu['comment']);
+			if (!is_array($hsu) || empty($hsu['name'])) continue;
+			$hsuName = (string)$hsu['name'];
+			$hsuComm = isset($hsu['comment']) ? trim((string)$hsu['comment']) : '';
+			if ($hsuComm !== '') {
+				$userCommentMap[$hsuName] = $hsuComm;
 			}
+			$hsuPass = isset($hsu['password']) ? (string)$hsu['password'] : (isset($hsu['password.']) ? (string)$hsu['password.'] : '');
+			if ($hsuPass === '' && (substr($hsuComm, 0, 3) === 'vc-' || $hsuComm === 'vc')) {
+				$hsuPass = $hsuName;
+			}
+			$userPassMap[$hsuName] = $hsuPass;
 		}
 	}
 }
@@ -410,6 +419,118 @@ body[data-ngw-theme="light"] .ngw-ut-modal {
 @media (max-width: 340px) {
 	.ngw-ut-hero-grid, .ngw-ut-stats { grid-template-columns: 1fr; }
 }
+.ngw-act-hd-flex {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 12px;
+	width: 100%;
+}
+.ngw-act-hd-flex h3 {
+	margin: 0;
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+}
+.ngw-act-search-wrap {
+	position: relative;
+	width: 170px;
+	max-width: 100%;
+	flex-shrink: 0;
+}
+.ngw-act-search-ico {
+	position: absolute;
+	left: 8px;
+	top: 50%;
+	transform: translateY(-50%);
+	font-size: 10.5px;
+	opacity: 0.62;
+	pointer-events: none;
+	z-index: 2;
+}
+body input#ngwActiveSearchInput.ngw-act-search-input,
+#ngwActiveSearchInput.ngw-act-search-input {
+	width: 100% !important;
+	min-height: 26px !important;
+	height: 26px !important;
+	margin: 0 !important;
+	padding: 0 22px 0 24px !important;
+	font-size: 11.5px !important;
+	line-height: 1.2 !important;
+	border-radius: 7px !important;
+	box-sizing: border-box !important;
+	background: rgba(15, 23, 42, 0.35);
+	border: 1px solid rgba(148, 163, 184, 0.28);
+	color: inherit;
+	outline: none;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+body[data-ngw-theme="light"] input#ngwActiveSearchInput.ngw-act-search-input {
+	background: #ffffff;
+	border-color: rgba(15, 23, 42, 0.18);
+	color: #0f172a;
+}
+body input#ngwActiveSearchInput.ngw-act-search-input:focus,
+#ngwActiveSearchInput.ngw-act-search-input:focus {
+	border-color: #38bdf8;
+	box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.18);
+}
+.ngw-act-search-clear {
+	position: absolute;
+	right: 4px;
+	top: 50%;
+	transform: translateY(-50%);
+	display: none;
+	align-items: center;
+	justify-content: center;
+	width: 16px !important;
+	height: 16px !important;
+	min-width: 16px !important;
+	min-height: 16px !important;
+	padding: 0 !important;
+	margin: 0 !important;
+	border: 0 !important;
+	border-radius: 50% !important;
+	background: rgba(148, 163, 184, 0.26) !important;
+	color: inherit !important;
+	font-size: 11px !important;
+	line-height: 1 !important;
+	cursor: pointer !important;
+	z-index: 2;
+}
+.ngw-act-search-clear.is-shown {
+	display: inline-flex;
+}
+@media (max-width: 750px) {
+	.ngw-act-hd-flex {
+		gap: 6px 8px;
+	}
+	.ngw-act-search-wrap {
+		width: 136px;
+	}
+	.ngw-act-search-ico {
+		left: 7px;
+		font-size: 10px;
+	}
+	body input#ngwActiveSearchInput.ngw-act-search-input,
+	#ngwActiveSearchInput.ngw-act-search-input {
+		height: 24px !important;
+		min-height: 24px !important;
+		padding: 0 20px 0 21px !important;
+		font-size: 11px !important;
+		border-radius: 6px !important;
+	}
+	.ngw-act-search-clear {
+		width: 15px !important;
+		height: 15px !important;
+		min-width: 15px !important;
+		min-height: 15px !important;
+		right: 4px;
+		font-size: 10.5px !important;
+	}
+}
 </style>
 
 <div class="row">
@@ -417,19 +538,23 @@ body[data-ngw-theme="light"] .ngw-ut-modal {
 <div class="col-12">
 	<div class="card">
 		<div class="card-header">
-    		<h3><i class="fa fa-wifi"></i> <?= $_hotspot_active ?> <?php
-				if ($serveractive != "") {
-					echo htmlspecialchars($serveractive, ENT_QUOTES, 'UTF-8') . " ";
-				}
-				if ($counthotspotactive < 2) {
-					echo "(" . (int)$counthotspotactive . ($isBnAct ? " টি আইটেম" : " item") . ")";
-				} elseif ($counthotspotactive > 1) {
-					echo "(" . (int)$counthotspotactive . ($isBnAct ? " টি আইটেম" : " items") . ")";
-				}
-				if ($serveractive != "") {
-					echo " | <a href='./?hotspot=active&session=" . rawurlencode($session) . "'> <i class='fa fa-search'></i> " . ($isBnAct ? 'সব দেখুন' : 'Show all') . "</a>";
-				}
+			<div class="ngw-act-hd-flex">
+				<h3><i class="fa fa-wifi"></i> <?= $_hotspot_active ?> <?php
+					if ($serveractive != "") {
+						echo "<span>" . htmlspecialchars($serveractive, ENT_QUOTES, 'UTF-8') . "</span>";
+					}
+					$actCountUnit = ($counthotspotactive < 2) ? ($isBnAct ? " টি আইটেম" : " item") : ($isBnAct ? " টি আইটেম" : " items");
+					echo "<span id='ngwActCount' style='font-size:12px; opacity:0.85; font-weight:normal;'>(" . (int)$counthotspotactive . $actCountUnit . ")</span>";
+					if ($serveractive != "") {
+						echo " <span style='opacity:0.45;'>|</span> <a href='./?hotspot=active&session=" . rawurlencode($session) . "'><i class='fa fa-search'></i> " . ($isBnAct ? 'সব দেখুন' : 'Show all') . "</a>";
+					}
 				?></h3>
+				<div class="ngw-act-search-wrap">
+					<i class="fa fa-search ngw-act-search-ico" aria-hidden="true"></i>
+					<input type="text" id="ngwActiveSearchInput" class="ngw-act-search-input" autocomplete="off" spellcheck="false" placeholder="<?= $isBnAct ? 'ইউজার, IP, কমেন্ট...' : 'User, IP, note...'; ?>" title="<?= $isBnAct ? 'ইউজারনেম, পাসওয়ার্ড, IP বা কমেন্ট দিয়ে খুঁজুন' : 'Search by username, password, IP or comment'; ?>" aria-label="<?= $isBnAct ? 'অ্যাক্টিভ ইউজার খুঁজুন' : 'Search active users'; ?>">
+					<button type="button" id="ngwActSearchClear" class="ngw-act-search-clear ngw-gl-raw" title="<?= $isBnAct ? 'মুছুন' : 'Clear'; ?>" aria-label="Clear">&times;</button>
+				</div>
+			</div>
         </div>
          <div class="card-body overflow">
 <table id="tFilter" class="table table-bordered table-hover text-nowrap">
@@ -455,8 +580,9 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	$uptime = formatDTM(isset($hotspotactive['uptime']) ? $hotspotactive['uptime'] : '');
 	$usesstime = formatDTM(isset($hotspotactive['session-time-left']) ? $hotspotactive['session-time-left'] : '');
 	$comment = isset($hotspotactive['comment']) ? trim((string)$hotspotactive['comment']) : '';
-	if (isset($userCommentMap[$user]) && $userCommentMap[$user] !== '') {
-		$mappedClean = normalizeActivatedVoucherComment($userCommentMap[$user]);
+	$rawUserComment = isset($userCommentMap[$user]) ? $userCommentMap[$user] : '';
+	if ($rawUserComment !== '') {
+		$mappedClean = normalizeActivatedVoucherComment($rawUserComment);
 		$mappedParsed = parseExpiryFromComment($mappedClean);
 		if (!empty($mappedParsed['is_expiry']) || $comment === '' || preg_match('/^(?:vc|up)-/i', $comment)) {
 			$comment = $mappedClean;
@@ -464,6 +590,10 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	} else {
 		$comment = normalizeActivatedVoucherComment($comment);
 	}
+	$userPass = isset($userPassMap[$user]) ? $userPassMap[$user] : '';
+	$searchRaw = trim($user . ' ' . $userPass . ' ' . $address . ' ' . $mac . ' ' . $comment . ($rawUserComment !== $comment ? (' ' . $rawUserComment) : ''));
+	$searchHaystack = function_exists('mb_strtolower') ? mb_strtolower($searchRaw, 'UTF-8') : strtolower($searchRaw);
+
 	$safeUser = htmlspecialchars($user, ENT_QUOTES, 'UTF-8');
 	$safeAddr = htmlspecialchars($address, ENT_QUOTES, 'UTF-8');
 	$safeMac = htmlspecialchars($mac, ENT_QUOTES, 'UTF-8');
@@ -472,7 +602,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	$discMsg = $isBnAct
 		? ('আপনি কি নিশ্চিত যে ইউজার (' . $user . ') ডিসকানেক্ট করতে চান?')
 		: ('Are you sure you want to disconnect user (' . $user . ')?');
-	echo "<tr>";
+	echo "<tr class='ngw-act-row' data-search='" . htmlspecialchars($searchHaystack, ENT_QUOTES, 'UTF-8') . "'>";
 	echo "<td style='text-align:center; white-space:nowrap; width:1%;'>";
 	echo "<button type='button' class='ngw-dots-btn ngw-gl-raw' onclick='ngwToggleActiveDropdown(event, this)'"
 		. " data-uid='" . htmlspecialchars($id, ENT_QUOTES, 'UTF-8') . "'"
@@ -496,6 +626,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	echo "</tr>";
 }
 ?>
+  <tr id="ngwActEmptySearchRow" style="display:none;"><td colspan="7" style="text-align:center; padding:14px; opacity:0.75;"><?= $isBnAct ? 'কোনো ম্যাচিং ইউজার পাওয়া যায়নি।' : 'No matching active users found.'; ?></td></tr>
   </tbody>
 </table>
 </div>
@@ -880,6 +1011,79 @@ for ($i = 0; $i < $TotalReg; $i++) {
     modal.onclick = function(e) {
       if (e.target === modal) stopTrafficModal();
     };
+  }
+
+  var searchInp = document.getElementById('ngwActiveSearchInput');
+  var searchClr = document.getElementById('ngwActSearchClear');
+  var totalActive = <?= (int)$counthotspotactive; ?>;
+
+  function applyActiveSearch() {
+    var rawQ = searchInp ? searchInp.value : '';
+    window._ngwActSearchQuery = rawQ;
+    if (searchClr) {
+      searchClr.classList.toggle('is-shown', rawQ.trim() !== '');
+    }
+    var q = rawQ.trim().toLowerCase();
+    var tokens = q ? q.split(/\s+/) : [];
+    var rows = document.querySelectorAll('#reloadHotspotActive #tFilter tbody tr.ngw-act-row');
+    var shown = 0;
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      var hay = r.getAttribute('data-search') || (r.textContent || '').toLowerCase();
+      var ok = true;
+      for (var t = 0; t < tokens.length; t++) {
+        if (hay.indexOf(tokens[t]) === -1) {
+          ok = false;
+          break;
+        }
+      }
+      r.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    }
+    var emptyRow = document.getElementById('ngwActEmptySearchRow');
+    if (emptyRow) {
+      emptyRow.style.display = (q !== '' && shown === 0) ? '' : 'none';
+    }
+    var cntEl = document.getElementById('ngwActCount');
+    if (cntEl) {
+      var unit = (totalActive < 2) ? (isBn ? ' টি আইটেম' : ' item') : (isBn ? ' টি আইটেম' : ' items');
+      cntEl.textContent = (q !== '')
+        ? ('(' + shown + '/' + totalActive + unit + ')')
+        : ('(' + totalActive + unit + ')');
+    }
+  }
+
+  if (searchInp) {
+    if (typeof window._ngwActSearchQuery === 'string' && window._ngwActSearchQuery !== '') {
+      searchInp.value = window._ngwActSearchQuery;
+      if (window._ngwActSearchFocused) {
+        try {
+          searchInp.focus();
+          var vLen = searchInp.value.length;
+          searchInp.setSelectionRange(vLen, vLen);
+        } catch (e) {}
+      }
+    }
+    searchInp.addEventListener('input', applyActiveSearch);
+    searchInp.addEventListener('focus', function() { window._ngwActSearchFocused = true; });
+    searchInp.addEventListener('blur', function() { window._ngwActSearchFocused = false; });
+    searchInp.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape' && searchInp.value !== '') {
+        e.stopPropagation();
+        searchInp.value = '';
+        applyActiveSearch();
+      }
+    });
+    applyActiveSearch();
+  }
+  if (searchClr) {
+    searchClr.addEventListener('click', function() {
+      if (searchInp) {
+        searchInp.value = '';
+        applyActiveSearch();
+        searchInp.focus();
+      }
+    });
   }
 
   function onDocClick(e) {

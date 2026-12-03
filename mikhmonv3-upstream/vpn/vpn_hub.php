@@ -301,12 +301,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($tcpValid === false || $udpValid === false) {
                 $vpnErr = ngwVpnText('Enter valid comma-separated TCP and UDP ports.', 'সঠিক কমা-সেপারেটেড TCP ও UDP পোর্ট দিন।');
             } else {
-                $voiceCfg['tcp_ports'] = $tcpValid;
-                $voiceCfg['udp_ports'] = $udpValid;
+                $isSuperAdminVpn = function_exists('isMikhmonAdminStore') && isMikhmonAdminStore();
+                $portsSaved = true;
+                if ($isSuperAdminVpn) {
+                    $voiceCfg['tcp_ports'] = $tcpValid;
+                    $voiceCfg['udp_ports'] = $udpValid;
+                } else {
+                    $allRaw = ngwVpnLoadRoutersRaw();
+                    $updatedRouter = false;
+                    foreach ($allRaw as $idx => $vr) {
+                        if ($vr['id'] === $activeRouter['id'] && ngwVpnCanAccessRouter($vr)) {
+                            $allRaw[$idx]['voice_tcp_ports'] = $tcpValid;
+                            $allRaw[$idx]['voice_udp_ports'] = $udpValid;
+                            $updatedRouter = true;
+                            break;
+                        }
+                    }
+                    $portsSaved = $updatedRouter && ngwVpnSaveRouters($allRaw);
+                }
                 if ($voiceUser !== '' && strlen($voiceUser) <= 100) {
                     ngwVpnSetVoiceUser($voiceCfg, $activeRouter['id'], $voiceUser, true);
                 }
-                if (ngwVpnSaveVoiceConfig($voiceCfg)) {
+                $cfgSaved = ($isSuperAdminVpn || $voiceUser !== '') ? ngwVpnSaveVoiceConfig($voiceCfg) : true;
+                if ($portsSaved && $cfgSaved) {
                     $savedMsg = ($voiceUser !== '')
                         ? ngwVpnText('Voice Call saved for "' . $voiceUser . '".', '"' . $voiceUser . '" ভয়েস কল তালিকায় সেভ হয়েছে।')
                         : ngwVpnText('Voice Call ports saved.', 'ভয়েস কল পোর্ট সেভ হয়েছে।');
@@ -771,12 +788,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             }
                         }
                     }
+                    $effScanTcp = (!empty($activeRouter['voice_tcp_ports'])) ? $activeRouter['voice_tcp_ports'] : $voiceCfg['tcp_ports'];
+                    $effScanUdp = (!empty($activeRouter['voice_udp_ports'])) ? $activeRouter['voice_udp_ports'] : $voiceCfg['udp_ports'];
                     $detectedNow = ngwVpnDetectVoiceCallTraffic(
                         $API,
                         is_array($scanSecrets) ? $scanSecrets : array(),
                         $scanActiveMap,
-                        $voiceCfg['tcp_ports'],
-                        $voiceCfg['udp_ports']
+                        $effScanTcp,
+                        $effScanUdp
                     );
                     $API->disconnect();
                     unset($scanSecrets, $scanActives, $scanActiveMap);
@@ -963,9 +982,11 @@ foreach ($pppSecrets as $sec) {
         $usersWithIp[] = $sec;
     }
 }
+$effectiveVoiceTcp = ($activeRouter && !empty($activeRouter['voice_tcp_ports'])) ? $activeRouter['voice_tcp_ports'] : $voiceCfg['tcp_ports'];
+$effectiveVoiceUdp = ($activeRouter && !empty($activeRouter['voice_udp_ports'])) ? $activeRouter['voice_udp_ports'] : $voiceCfg['udp_ports'];
 $activeVoicePreset = 'custom';
 foreach ($voicePresets as $pk => $pv) {
-    if (trim((string)$voiceCfg['tcp_ports']) === $pv['tcp'] && trim((string)$voiceCfg['udp_ports']) === $pv['udp']) {
+    if (trim((string)$effectiveVoiceTcp) === $pv['tcp'] && trim((string)$effectiveVoiceUdp) === $pv['udp']) {
         $activeVoicePreset = $pk;
         break;
     }
@@ -2967,11 +2988,11 @@ foreach ($voicePresets as $pk => $pv) {
           <div class="ngw-vpn-form-grid" style="margin-bottom:12px;">
             <div class="ngw-vpn-field">
               <label><span class="ngw-vpn-proto-tag ngw-vpn-mono" style="margin-right:4px;">TCP</span> DST-Port</label>
-              <textarea id="voiceTcpInput" name="voice_tcp_ports" class="ngw-vpn-voice-textarea ngw-vpn-mono" rows="2" required oninput="ngwVpnResetVmGenerated()"><?= htmlspecialchars($voiceCfg['tcp_ports'], ENT_QUOTES, 'UTF-8'); ?></textarea>
+              <textarea id="voiceTcpInput" name="voice_tcp_ports" class="ngw-vpn-voice-textarea ngw-vpn-mono" rows="2" required oninput="ngwVpnResetVmGenerated()"><?= htmlspecialchars($effectiveVoiceTcp, ENT_QUOTES, 'UTF-8'); ?></textarea>
             </div>
             <div class="ngw-vpn-field">
               <label><span class="ngw-vpn-proto-tag is-udp ngw-vpn-mono" style="margin-right:4px;">UDP</span> DST-Port</label>
-              <textarea id="voiceUdpInput" name="voice_udp_ports" class="ngw-vpn-voice-textarea ngw-vpn-mono" rows="2" required oninput="ngwVpnResetVmGenerated()"><?= htmlspecialchars($voiceCfg['udp_ports'], ENT_QUOTES, 'UTF-8'); ?></textarea>
+              <textarea id="voiceUdpInput" name="voice_udp_ports" class="ngw-vpn-voice-textarea ngw-vpn-mono" rows="2" required oninput="ngwVpnResetVmGenerated()"><?= htmlspecialchars($effectiveVoiceUdp, ENT_QUOTES, 'UTF-8'); ?></textarea>
             </div>
           </div>
 
@@ -3022,8 +3043,8 @@ foreach ($voicePresets as $pk => $pv) {
     'voiceInterface' => $fixedVoiceIf,
     'voiceApps' => $voiceApps,
     'voicePresets' => $voicePresets,
-    'voiceTcp' => $voiceCfg['tcp_ports'],
-    'voiceUdp' => $voiceCfg['udp_ports'],
+    'voiceTcp' => $effectiveVoiceTcp,
+    'voiceUdp' => $effectiveVoiceUdp,
     'preselectNatUser' => $preselectNatUser,
     'copiedLabel' => ngwVpnText('Copied!', 'কপি হয়েছে!'),
     'selectPurposeMsg' => ngwVpnText('Select at least one service or enter ports first.', 'অন্তত একটি সার্ভিস সিলেক্ট করুন বা পোর্ট দিন।'),

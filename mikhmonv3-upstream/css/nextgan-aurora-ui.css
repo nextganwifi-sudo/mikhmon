@@ -2855,10 +2855,13 @@ body[data-ngw-ui="aurora"] .ngw-ui-option-card.is-selected {
     padding: 9px 10px !important;
   }
   body[data-ngw-ui="aurora"] .box {
-    margin: 4px 0 !important;
+    margin: 4px 2px !important;
     padding: 9px 10px !important;
     border-radius: 13px !important;
     min-height: 0 !important;
+  }
+  body[data-ngw-ui="aurora"] .box.bmh-75 {
+    min-height: 66px !important;
   }
   body[data-ngw-ui="aurora"] .box h1 {
     font-size: 19px !important;

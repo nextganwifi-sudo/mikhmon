@@ -33,7 +33,7 @@ if (!isset($_SESSION["mikhmon"])) {
   $btnmenuactive = "font-weight: bold;background-color: #f9f9f9; color: #000000";
   $urlParts = explode("/", (string)$url);
   $urlLastSegment = end($urlParts);
-  if ($hotspot == "dashboard" || substr((string)$urlLastSegment, 0, 8) == "?session") {
+  if ($hotspot == "dashboard" || substr((string)$urlLastSegment, 0, 8) == "?session" || substr((string)$urlLastSegment, 0, 18) == "index.php?session=") {
     $shome = "active";
     $mpage = $_dashboard;
   } elseif ($hotspot == "users" || $userbyprofile != "" || $hotspot == "export-users" || $removehotspotuserbycomment != "" || $removehotspotuser != "" || $removehotspotusers != "" || $disablehotspotuser || $enablehotspotuser != "" || $resethotspotmacs != "") {
@@ -797,9 +797,6 @@ $(document).ready(function(){
     <?php } ?>
     <?php if (hasResellerPermission('view_pppoe_active')) { ?>
     <a href="./?pppoe=active&session=<?= $session; ?>" class="<?= $spppoe_active; ?>"><i class="fa fa-bolt"></i> <?= isset($_pppoe_active) ? $_pppoe_active : 'Active Sessions'; ?></a>
-    <?php } ?>
-    <?php if (hasResellerPermission('reset_pppoe')) { ?>
-    <a href="./?pppoe=reset&session=<?= $session; ?>" class="<?= $spppoe_reset; ?>"><i class="fa fa-refresh"></i> <?= isset($_reset_pppoe) ? $_reset_pppoe : 'Reset PPPoE User'; ?></a>
     <?php } ?>
   </div>
   <?php } ?>

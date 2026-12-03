@@ -69,13 +69,13 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 		<!-- NextGen UI -->
 		<link rel="stylesheet" href="css/mikhmon-ui.<?= $theme; ?>.min.css">
 		<!-- Shared theme-aware responsive refinements for VPN and Reseller modules -->
-		<link rel="stylesheet" href="css/nextgan-responsive.css?v=20261203a">
+		<link rel="stylesheet" href="css/nextgan-responsive.css?v=20261203b">
 		<?php if ($ngwIsModernFamily) { ?>
 		<!-- NextGan Modern Studio / Nova Command UI -->
-		<link rel="stylesheet" href="css/nextgan-modern-ui.css?v=20261130b">
+		<link rel="stylesheet" href="css/nextgan-modern-ui.css?v=20261203b">
 		<?php } elseif ($ngwIsAuroraUi) { ?>
 		<!-- NextGan Crystal Glass OS (4th UI) -->
-		<link rel="stylesheet" href="css/nextgan-aurora-ui.css?v=20261130b">
+		<link rel="stylesheet" href="css/nextgan-aurora-ui.css?v=20261203b">
 		<?php } ?>
 		<!-- favicon & app icons -->
 		<link rel="icon" type="image/svg+xml" href="/img/pwa/icon.svg?v=20261130a" />
