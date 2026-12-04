@@ -107,6 +107,10 @@ if (isset($_POST['save_pppoe_user']) && $isRouterConnected) {
     $userError = $isBn ? 'পিপিপি ইউজারনেম দেওয়া আবশ্যক।' : 'PPPoE Username is required.';
   } elseif (!$isEdit && $password === '') {
     $userError = $isBn ? 'পিপিপি পাসওয়ার্ড দেওয়া আবশ্যক।' : 'PPPoE Password is required.';
+  } elseif ($localAddress !== '' && !filter_var($localAddress, FILTER_VALIDATE_IP)) {
+    $userError = $isBn ? 'Local Address-এ সঠিক IP অ্যাড্রেস দিন অথবা ফাঁকা রাখুন।' : 'Local Address must be a valid IP address or left blank.';
+  } elseif ($remoteAddress !== '' && !filter_var($remoteAddress, FILTER_VALIDATE_IP)) {
+    $userError = $isBn ? 'Remote Address-এ সঠিক IP অ্যাড্রেস দিন অথবা ফাঁকা রাখুন।' : 'Remote Address must be a valid IP address or left blank.';
   } else {
     if (!$isEdit) {
       $dupCheck = $API->comm("/ppp/secret/print", array("?name" => $name));
@@ -173,17 +177,25 @@ if (isset($_POST['save_pppoe_user']) && $isRouterConnected) {
         ));
       }
 
+      // IMPORTANT: MikroTik RouterOS rejects empty string ("") for IP address arguments
+      // ("invalid value for argument address"). Omit blank optional fields on add/set,
+      // and unset them via /ppp/secret/unset only when cleared during an edit.
       $secretData = array(
-        'name'           => $name,
-        'service'        => $service,
-        'profile'        => $profile,
-        'disabled'       => $disabled,
-        'comment'        => $comment,
-        'caller-id'      => ($callerId !== '') ? $callerId : '',
-        'local-address'  => ($localAddress !== '') ? $localAddress : '',
-        'remote-address' => ($remoteAddress !== '') ? $remoteAddress : '',
+        'name'     => $name,
+        'service'  => $service,
+        'profile'  => $profile,
+        'disabled' => $disabled,
+        'comment'  => $comment,
       );
-
+      if ($callerId !== '') {
+        $secretData['caller-id'] = $callerId;
+      }
+      if ($localAddress !== '') {
+        $secretData['local-address'] = $localAddress;
+      }
+      if ($remoteAddress !== '') {
+        $secretData['remote-address'] = $remoteAddress;
+      }
       if ($password !== '') {
         $secretData['password'] = $password;
       }
@@ -194,6 +206,15 @@ if (isset($_POST['save_pppoe_user']) && $isRouterConnected) {
         if (is_array($res) && (isset($res['!trap']) || isset($res['!fatal']))) {
           $userError = 'Failed to update PPPoE secret: ' . (isset($res['!trap'][0]['message']) ? $res['!trap'][0]['message'] : 'MikroTik error');
         } else {
+          if ($callerId === '' && !empty($existingUser['caller-id'])) {
+            $API->comm("/ppp/secret/unset", array(".id" => $existingUser['.id'], "value-name" => "caller-id"));
+          }
+          if ($localAddress === '' && !empty($existingUser['local-address'])) {
+            $API->comm("/ppp/secret/unset", array(".id" => $existingUser['.id'], "value-name" => "local-address"));
+          }
+          if ($remoteAddress === '' && !empty($existingUser['remote-address'])) {
+            $API->comm("/ppp/secret/unset", array(".id" => $existingUser['.id'], "value-name" => "remote-address"));
+          }
           ngwRecordActivity('pppoe_user_updated', array('router' => $session, 'user' => $name, 'profile' => $profile, 'area' => $area));
           if (function_exists('ngwRecordPppoeHistory')) {
             $oldProf = isset($existingUser['profile']) ? (string)$existingUser['profile'] : '';
@@ -244,23 +265,26 @@ if (isset($_POST['save_pppoe_user']) && $isRouterConnected) {
   }
 }
 
-// Current values
-$valName = $isEdit ? (isset($existingUser['name']) ? $existingUser['name'] : '') : '';
-$valPass = $isEdit ? (isset($existingUser['password']) ? $existingUser['password'] : '') : '';
-$valProf = $isEdit ? (isset($existingUser['profile']) ? $existingUser['profile'] : 'default') : 'default';
-$valCaller = $isEdit ? (isset($existingUser['caller-id']) ? $existingUser['caller-id'] : '') : '';
-$valLocal = $isEdit ? (isset($existingUser['local-address']) ? $existingUser['local-address'] : '') : '';
-$valRemote = $isEdit ? (isset($existingUser['remote-address']) ? $existingUser['remote-address'] : '') : '';
+// Current values (preserve posted form inputs if validation or RouterOS error occurred)
+$hasPosted = isset($_POST['save_pppoe_user']);
+$valName = $hasPosted ? trim((string)($_POST['name'] ?? '')) : ($isEdit ? (isset($existingUser['name']) ? $existingUser['name'] : '') : '');
+$valPass = $hasPosted ? (string)($_POST['password'] ?? '') : ($isEdit ? (isset($existingUser['password']) ? $existingUser['password'] : '') : '');
+$valProf = $hasPosted ? (trim((string)($_POST['profile'] ?? '')) ?: 'default') : ($isEdit ? (isset($existingUser['profile']) ? $existingUser['profile'] : 'default') : 'default');
+$valCaller = $hasPosted ? trim((string)($_POST['caller_id'] ?? '')) : ($isEdit ? (isset($existingUser['caller-id']) ? $existingUser['caller-id'] : '') : '');
+$valLocal = $hasPosted ? trim((string)($_POST['local_address'] ?? '')) : ($isEdit ? (isset($existingUser['local-address']) ? $existingUser['local-address'] : '') : '');
+$valRemote = $hasPosted ? trim((string)($_POST['remote_address'] ?? '')) : ($isEdit ? (isset($existingUser['remote-address']) ? $existingUser['remote-address'] : '') : '');
 $rawExistingDis = ($isEdit && isset($existingUser['disabled'])) ? strtolower((string)$existingUser['disabled']) : 'no';
-$valDisabled = ($rawExistingDis === 'true' || $rawExistingDis === 'yes' || $rawExistingDis === '1') ? 'yes' : 'no';
+$valDisabled = $hasPosted
+  ? ((isset($_POST['disabled']) && $_POST['disabled'] === 'yes') ? 'yes' : 'no')
+  : (($rawExistingDis === 'true' || $rawExistingDis === 'yes' || $rawExistingDis === '1') ? 'yes' : 'no');
 $valComment = $isEdit ? (isset($existingUser['comment']) ? $existingUser['comment'] : '') : '';
 
 $parsedComment = ngwParsePppoeComment($valComment);
 $currentValidity = isset($parsedComment['validity']) ? $parsedComment['validity'] : '';
-$currentNote = isset($parsedComment['note']) ? $parsedComment['note'] : '';
-$valCustomerName = isset($parsedComment['customer_name']) ? $parsedComment['customer_name'] : '';
-$valCustomerPhone = isset($parsedComment['phone']) ? $parsedComment['phone'] : '';
-$valArea = isset($parsedComment['area']) ? $parsedComment['area'] : '';
+$currentNote = $hasPosted ? trim((string)($_POST['comment_note'] ?? '')) : (isset($parsedComment['note']) ? $parsedComment['note'] : '');
+$valCustomerName = $hasPosted ? trim((string)($_POST['customer_name'] ?? '')) : (isset($parsedComment['customer_name']) ? $parsedComment['customer_name'] : '');
+$valCustomerPhone = $hasPosted ? trim((string)($_POST['customer_phone'] ?? '')) : (isset($parsedComment['phone']) ? $parsedComment['phone'] : '');
+$valArea = $hasPosted ? (isset($area) ? $area : trim((string)($_POST['area'] ?? ''))) : (isset($parsedComment['area']) ? $parsedComment['area'] : '');
 ?>
 
 <div class="row">

@@ -87,15 +87,23 @@ if (isset($_POST['save_profile']) && $isRouterConnected) {
       $onUpScript = ngwBuildPppoeProfileOnUpScript($expMode, $normValidity, $macLock);
 
       $profileData = array(
-        'name'           => $name,
-        'only-one'       => $onlyOne !== '' ? $onlyOne : 'yes',
-        'local-address'  => $localAddress,
-        'remote-address' => $remoteAddress,
-        'rate-limit'     => $rateLimit,
-        'dns-server'     => $dnsServer,
-        'comment'        => $profComment,
-        'on-up'          => $onUpScript,
+        'name'     => $name,
+        'only-one' => $onlyOne !== '' ? $onlyOne : 'yes',
+        'comment'  => $profComment,
+        'on-up'    => $onUpScript,
       );
+      if ($localAddress !== '') {
+        $profileData['local-address'] = $localAddress;
+      }
+      if ($remoteAddress !== '') {
+        $profileData['remote-address'] = $remoteAddress;
+      }
+      if ($rateLimit !== '') {
+        $profileData['rate-limit'] = $rateLimit;
+      }
+      if ($dnsServer !== '') {
+        $profileData['dns-server'] = $dnsServer;
+      }
 
       if ($isEdit) {
         $profileData['.id'] = $existingProfile['.id'];
@@ -103,6 +111,18 @@ if (isset($_POST['save_profile']) && $isRouterConnected) {
         if (is_array($res) && (isset($res['!trap']) || isset($res['!fatal']))) {
           $profileError = 'Failed to update PPPoE profile: ' . (isset($res['!trap'][0]['message']) ? $res['!trap'][0]['message'] : 'MikroTik error');
         } else {
+          if ($localAddress === '' && !empty($existingProfile['local-address'])) {
+            $API->comm("/ppp/profile/unset", array(".id" => $existingProfile['.id'], "value-name" => "local-address"));
+          }
+          if ($remoteAddress === '' && !empty($existingProfile['remote-address'])) {
+            $API->comm("/ppp/profile/unset", array(".id" => $existingProfile['.id'], "value-name" => "remote-address"));
+          }
+          if ($rateLimit === '' && !empty($existingProfile['rate-limit'])) {
+            $API->comm("/ppp/profile/unset", array(".id" => $existingProfile['.id'], "value-name" => "rate-limit"));
+          }
+          if ($dnsServer === '' && !empty($existingProfile['dns-server'])) {
+            $API->comm("/ppp/profile/unset", array(".id" => $existingProfile['.id'], "value-name" => "dns-server"));
+          }
           ngwRecordActivity('pppoe_profile_updated', array('router' => $session, 'profile' => $name, 'validity' => $normValidity, 'mac_lock' => $macLock ? 'Enable' : 'Disable'));
           echo "<script>window.location='./?pppoe=profiles&session=" . urlencode($session) . "&msg=updated';</script>";
           exit;

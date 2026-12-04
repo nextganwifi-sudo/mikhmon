@@ -524,6 +524,10 @@ class VirtualRouterOS {
         }
 
         if ($normCmd === '/ppp/profile/add') {
+            if ((array_key_exists('local-address', $params) && trim((string)$params['local-address']) === '') ||
+                (array_key_exists('remote-address', $params) && trim((string)$params['remote-address']) === '')) {
+                return array('!trap' => array(array('message' => 'invalid value for argument address')));
+            }
             $new = $params;
             $new['.id'] = '*' . strtoupper(dechex(rand(100, 9999)));
             $this->data['pppoe_profiles'][] = $new;
@@ -532,6 +536,10 @@ class VirtualRouterOS {
         }
 
         if ($normCmd === '/ppp/profile/set') {
+            if ((array_key_exists('local-address', $params) && trim((string)$params['local-address']) === '') ||
+                (array_key_exists('remote-address', $params) && trim((string)$params['remote-address']) === '')) {
+                return array('!trap' => array(array('message' => 'invalid value for argument address')));
+            }
             $id = isset($params['.id']) ? $params['.id'] : (isset($params['numbers']) ? $params['numbers'] : '');
             foreach ($this->data['pppoe_profiles'] as &$pr) {
                 if ($pr['.id'] === $id) {
@@ -541,6 +549,20 @@ class VirtualRouterOS {
                 }
             }
             $this->saveData();
+            return array();
+        }
+
+        if ($normCmd === '/ppp/profile/unset') {
+            $id = isset($params['.id']) ? $params['.id'] : (isset($params['numbers']) ? $params['numbers'] : '');
+            $vn = isset($params['value-name']) ? (string)$params['value-name'] : '';
+            if ($id !== '' && $vn !== '') {
+                foreach ($this->data['pppoe_profiles'] as &$pr) {
+                    if ($pr['.id'] === $id) {
+                        $pr[$vn] = '';
+                    }
+                }
+                $this->saveData();
+            }
             return array();
         }
 
@@ -558,6 +580,10 @@ class VirtualRouterOS {
         }
 
         if ($normCmd === '/ppp/secret/add') {
+            if ((array_key_exists('local-address', $params) && trim((string)$params['local-address']) === '') ||
+                (array_key_exists('remote-address', $params) && trim((string)$params['remote-address']) === '')) {
+                return array('!trap' => array(array('message' => 'invalid value for argument address')));
+            }
             $new = $params;
             $new['.id'] = '*' . strtoupper(dechex(rand(100, 9999)));
             $rawDis = isset($params['disabled']) ? strtolower((string)$params['disabled']) : 'false';
@@ -568,6 +594,10 @@ class VirtualRouterOS {
         }
 
         if ($normCmd === '/ppp/secret/set') {
+            if ((array_key_exists('local-address', $params) && trim((string)$params['local-address']) === '') ||
+                (array_key_exists('remote-address', $params) && trim((string)$params['remote-address']) === '')) {
+                return array('!trap' => array(array('message' => 'invalid value for argument address')));
+            }
             $id = isset($params['.id']) ? $params['.id'] : (isset($params['numbers']) ? $params['numbers'] : '');
             foreach ($this->data['pppoe_secrets'] as &$sec) {
                 if ($sec['.id'] === $id || (isset($params['name']) && isset($sec['name']) && $sec['name'] === $params['name'])) {
@@ -584,6 +614,20 @@ class VirtualRouterOS {
                 }
             }
             $this->saveData();
+            return array();
+        }
+
+        if ($normCmd === '/ppp/secret/unset') {
+            $id = isset($params['.id']) ? $params['.id'] : (isset($params['numbers']) ? $params['numbers'] : '');
+            $vn = isset($params['value-name']) ? (string)$params['value-name'] : '';
+            if ($id !== '' && $vn !== '') {
+                foreach ($this->data['pppoe_secrets'] as &$sec) {
+                    if ($sec['.id'] === $id) {
+                        $sec[$vn] = '';
+                    }
+                }
+                $this->saveData();
+            }
             return array();
         }
 
