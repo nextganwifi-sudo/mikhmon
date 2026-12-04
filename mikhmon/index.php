@@ -930,34 +930,37 @@ if ($hotspot == "dashboard" || !empty($ngwIsRootSessionUrl) || substr(end(explod
     function ngwLoadFragment(key, url, selector) {
       if (ngwPollDead || document.hidden || !window.jQuery || ngwInFlight[key]) return;
       ngwInFlight[key] = true;
-      ngwActiveXhrs[key] = $.ajax({
-        url: url,
-        method: "GET",
-        dataType: "html",
-        timeout: 12000,
-        success: function(html) {
-          if (ngwPollDead || !html) return;
-          if (html.indexOf("id=login") !== -1 && html.indexOf("Please Login") !== -1) {
-            ngwPollDead = true;
-            return;
-          }
-          try {
-            var $parsed = $("<div>").append($.parseHTML(html));
-            var $frag = $parsed.find(selector);
-            if ($frag.length) {
-              $(selector).replaceWith($frag.first());
+      var doReq = function() {
+        return $.ajax({
+          url: url,
+          method: "GET",
+          dataType: "html",
+          timeout: 12000,
+          success: function(html) {
+            if (ngwPollDead || !html) return;
+            if (html.indexOf("id=login") !== -1 && html.indexOf("Please Login") !== -1) {
+              ngwPollDead = true;
+              return;
             }
-          } catch (e) {}
-        },
-        statusCode: {
-          401: function() { ngwPollDead = true; },
-          403: function() { ngwPollDead = true; }
-        },
-        complete: function() {
-          ngwInFlight[key] = false;
-          ngwActiveXhrs[key] = null;
-        }
-      });
+            try {
+              var $parsed = $("<div>").append($.parseHTML(html));
+              var $frag = $parsed.find(selector);
+              if ($frag.length) {
+                $(selector).replaceWith($frag.first());
+              }
+            } catch (e) {}
+          },
+          statusCode: {
+            401: function() { ngwPollDead = true; },
+            403: function() { ngwPollDead = true; }
+          },
+          complete: function() {
+            ngwInFlight[key] = false;
+            ngwActiveXhrs[key] = null;
+          }
+        });
+      };
+      ngwActiveXhrs[key] = (typeof window.ngwPaceIgnore === "function") ? window.ngwPaceIgnore(doReq) : doReq();
     }';
   if ($canSeeLogs) {
     echo '
@@ -1038,28 +1041,31 @@ if ($hotspot == "dashboard" || !empty($ngwIsRootSessionUrl) || substr(end(explod
     var activeTimer = setInterval(function() {
       if (activeDead || document.hidden || activeInFlight) return;
       activeInFlight = true;
-      activeXhr = $.ajax({
-        url: activeUrl,
-        method: "GET",
-        dataType: "html",
-        timeout: 12000,
-        success: function(html) {
-          if (activeDead || !html) return;
-          if (html.indexOf("id=login") !== -1 && html.indexOf("Please Login") !== -1) {
-            activeDead = true;
-            return;
+      var doReq = function() {
+        return $.ajax({
+          url: activeUrl,
+          method: "GET",
+          dataType: "html",
+          timeout: 12000,
+          success: function(html) {
+            if (activeDead || !html) return;
+            if (html.indexOf("id=login") !== -1 && html.indexOf("Please Login") !== -1) {
+              activeDead = true;
+              return;
+            }
+            $("#reloadHotspotActive").html(html);
+          },
+          statusCode: {
+            401: function() { activeDead = true; },
+            403: function() { activeDead = true; }
+          },
+          complete: function() {
+            activeInFlight = false;
+            activeXhr = null;
           }
-          $("#reloadHotspotActive").html(html);
-        },
-        statusCode: {
-          401: function() { activeDead = true; },
-          403: function() { activeDead = true; }
-        },
-        complete: function() {
-          activeInFlight = false;
-          activeXhr = null;
-        }
-      });
+        });
+      };
+      activeXhr = (typeof window.ngwPaceIgnore === "function") ? window.ngwPaceIgnore(doReq) : doReq();
     }, activeInterval);
     window.addEventListener("beforeunload", function(){
       activeDead = true;

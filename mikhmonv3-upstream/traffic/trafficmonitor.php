@@ -334,35 +334,38 @@ $isBnTraffic = (isset($langid) && $langid === 'bn');
     if (tmDead || !curIface || tmInFlight) return;
     if (!force && (tmPaused || document.hidden)) return;
     tmInFlight = true;
-    tmXhr = $.ajax({
-      url: './traffic/traffic.php?session=' + encodeURIComponent(sessiondata) + '&mode=all&iface=' + encodeURIComponent(curIface),
-      dataType: 'json',
-      timeout: 6500,
-      success: function(resp) {
-        if (tmDead || !resp || typeof resp !== 'object') return;
-        if (resp.interfaces) {
-          renderAllInterfaces(resp.interfaces);
+    var doReq = function() {
+      return $.ajax({
+        url: './traffic/traffic.php?session=' + encodeURIComponent(sessiondata) + '&mode=all&iface=' + encodeURIComponent(curIface),
+        dataType: 'json',
+        timeout: 5000,
+        success: function(resp) {
+          if (tmDead || !resp || typeof resp !== 'object') return;
+          if (resp.interfaces) {
+            renderAllInterfaces(resp.interfaces);
+          }
+          if (resp.selected && resp.selected.iface === curIface) {
+            renderHero(
+              parseFloat(resp.selected.rx) || 0,
+              parseFloat(resp.selected.tx) || 0,
+              parseInt(resp.selected.rxPps, 10) || 0,
+              parseInt(resp.selected.txPps, 10) || 0
+            );
+          } else if (latestRates[curIface]) {
+            renderHero(latestRates[curIface].rx, latestRates[curIface].tx, 0, 0);
+          }
+        },
+        statusCode: {
+          401: function() { window.ngwStopTrafficMonitor(); },
+          403: function() { window.ngwStopTrafficMonitor(); }
+        },
+        complete: function() {
+          tmInFlight = false;
+          tmXhr = null;
         }
-        if (resp.selected && resp.selected.iface === curIface) {
-          renderHero(
-            parseFloat(resp.selected.rx) || 0,
-            parseFloat(resp.selected.tx) || 0,
-            parseInt(resp.selected.rxPps, 10) || 0,
-            parseInt(resp.selected.txPps, 10) || 0
-          );
-        } else if (latestRates[curIface]) {
-          renderHero(latestRates[curIface].rx, latestRates[curIface].tx, 0, 0);
-        }
-      },
-      statusCode: {
-        401: function() { window.ngwStopTrafficMonitor(); },
-        403: function() { window.ngwStopTrafficMonitor(); }
-      },
-      complete: function() {
-        tmInFlight = false;
-        tmXhr = null;
-      }
-    });
+      });
+    };
+    tmXhr = (typeof window.ngwPaceIgnore === 'function') ? window.ngwPaceIgnore(doReq) : doReq();
   }
 
   function selectInterface(iface, fromCard) {
@@ -405,7 +408,7 @@ $isBnTraffic = (isset($langid) && $langid === 'bn');
   syncActiveIfaceUi(curIface);
   if (curIface) {
     requestTm(true);
-    tmTimer = setInterval(function(){ requestTm(false); }, 3000);
+    tmTimer = setInterval(function(){ requestTm(false); }, 1500);
   }
 })();
 </script>

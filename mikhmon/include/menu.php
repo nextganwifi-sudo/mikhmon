@@ -928,34 +928,37 @@ $(document).ready(function(){
   function updateServerMetricsBar() {
     if (pageUnloading || document.hidden || !window.jQuery || metricsInFlight) return;
     metricsInFlight = true;
-    metricsXhr = $.ajax({
-      url: './status/server_metrics.php',
-      dataType: 'json',
-      timeout: 2500,
-      success: function(res) {
-        if (pageUnloading || !res || !res.ok) return;
-        var cpu = Math.max(1, Math.min(100, parseInt(res.cpu, 10) || 1));
-        var ram = Math.max(1, Math.min(100, parseInt(res.ram, 10) || 1));
-        var cpuCol = pickBarColor(cpu);
-        var ramCol = pickBarColor(ram);
-        var cBar = document.getElementById('ngw-cpu-bar');
-        var cIco = document.getElementById('ngw-cpu-icon');
-        var cPct = document.getElementById('ngw-cpu-pct');
-        var rBar = document.getElementById('ngw-ram-bar');
-        var rIco = document.getElementById('ngw-ram-icon');
-        var rPct = document.getElementById('ngw-ram-pct');
-        if (cBar) { cBar.style.width = Math.max(6, cpu) + '%'; cBar.style.backgroundColor = cpuCol; }
-        if (cIco) { cIco.style.color = cpuCol; }
-        if (cPct) { cPct.textContent = cpu + '%'; }
-        if (rBar) { rBar.style.width = Math.max(6, ram) + '%'; rBar.style.backgroundColor = ramCol; }
-        if (rIco) { rIco.style.color = ramCol; }
-        if (rPct) { rPct.textContent = ram + '%'; }
-      },
-      complete: function() {
-        metricsInFlight = false;
-        metricsXhr = null;
-      }
-    });
+    var doReq = function() {
+      return $.ajax({
+        url: './status/server_metrics.php',
+        dataType: 'json',
+        timeout: 2500,
+        success: function(res) {
+          if (pageUnloading || !res || !res.ok) return;
+          var cpu = Math.max(1, Math.min(100, parseInt(res.cpu, 10) || 1));
+          var ram = Math.max(1, Math.min(100, parseInt(res.ram, 10) || 1));
+          var cpuCol = pickBarColor(cpu);
+          var ramCol = pickBarColor(ram);
+          var cBar = document.getElementById('ngw-cpu-bar');
+          var cIco = document.getElementById('ngw-cpu-icon');
+          var cPct = document.getElementById('ngw-cpu-pct');
+          var rBar = document.getElementById('ngw-ram-bar');
+          var rIco = document.getElementById('ngw-ram-icon');
+          var rPct = document.getElementById('ngw-ram-pct');
+          if (cBar) { cBar.style.width = Math.max(6, cpu) + '%'; cBar.style.backgroundColor = cpuCol; }
+          if (cIco) { cIco.style.color = cpuCol; }
+          if (cPct) { cPct.textContent = cpu + '%'; }
+          if (rBar) { rBar.style.width = Math.max(6, ram) + '%'; rBar.style.backgroundColor = ramCol; }
+          if (rIco) { rIco.style.color = ramCol; }
+          if (rPct) { rPct.textContent = ram + '%'; }
+        },
+        complete: function() {
+          metricsInFlight = false;
+          metricsXhr = null;
+        }
+      });
+    };
+    metricsXhr = (typeof window.ngwPaceIgnore === 'function') ? window.ngwPaceIgnore(doReq) : doReq();
   }
   $(document).ready(function(){
     updateServerMetricsBar();
@@ -1757,28 +1760,35 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
     pingInFlight = true;
     var cpageEl = document.getElementById('cpage');
     var pageText = cpageEl ? (cpageEl.textContent || '').trim() : '';
-    $.ajax({
-      url: './status/session_ping.php',
-      method: 'POST',
-      dataType: 'json',
-      timeout: 3000,
-      data: {
-        tz: zone || '',
-        page: pageText
-      },
-      success: function (res) {
-        if (res && res.revoked) {
-          try {
-            sessionStorage.removeItem('ngw_tab_auth');
-            sessionStorage.removeItem('ngw_last_act');
-          } catch (e) {}
-          window.location.replace('./admin.php?id=login&reason=force_logout');
+    var doPing = function() {
+      return $.ajax({
+        url: './status/session_ping.php',
+        method: 'POST',
+        dataType: 'json',
+        timeout: 3000,
+        data: {
+          tz: zone || '',
+          page: pageText
+        },
+        success: function (res) {
+          if (res && res.revoked) {
+            try {
+              sessionStorage.removeItem('ngw_tab_auth');
+              sessionStorage.removeItem('ngw_last_act');
+            } catch (e) {}
+            window.location.replace('./admin.php?id=login&reason=force_logout');
+          }
+        },
+        complete: function () {
+          pingInFlight = false;
         }
-      },
-      complete: function () {
-        pingInFlight = false;
-      }
-    });
+      });
+    };
+    if (typeof window.ngwPaceIgnore === 'function') {
+      window.ngwPaceIgnore(doPing);
+    } else {
+      doPing();
+    }
   }
   sendSessionHeartbeat();
   pingTimer = window.setInterval(sendSessionHeartbeat, 45000);

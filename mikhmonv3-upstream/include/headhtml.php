@@ -85,7 +85,34 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 		<script src="js/jquery.min.js"></script>
 		<!-- pace -->
 		<link href="css/pace.<?= $theme; ?>.css" rel="stylesheet" />
+		<script>
+		window.paceOptions = {
+			ajax: {
+				trackMethods: ['GET'],
+				trackWebSockets: false,
+				ignoreURLs: [
+					/traffic\/traffic\.php/i,
+					/dashboard\/aload\.php/i,
+					/report\/livereport\.php/i,
+					/status\/server_metrics\.php/i,
+					/status\/session_ping\.php/i,
+					/hotspot\/hotspotactive\.php/i,
+					/hotspot\/active_traffic_ajax\.php/i
+				]
+			}
+		};
+		</script>
 		<script src="js/pace.min.js"></script>
+		<script>
+		window.ngwPaceIgnore = function(fn) {
+			try {
+				if (window.Pace && typeof window.Pace.ignore === 'function') {
+					return window.Pace.ignore(fn);
+				}
+			} catch (e) {}
+			return fn();
+		};
+		</script>
 		<!-- NextGan WiFi PWA Runtime -->
 		<script defer src="/js/ngw-pwa.js?v=20261130a"></script>
 

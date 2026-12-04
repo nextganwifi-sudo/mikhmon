@@ -608,27 +608,30 @@ if (!isset($_SESSION["mikhmon"])) {
                 if (trafficDead || !curIface || trafficInFlight) return;
                 if (!force && (trafficPaused || document.hidden)) return;
                 trafficInFlight = true;
-                trafficXhr = $.ajax({
-                  url: './traffic/traffic.php?session=' + encodeURIComponent(sessiondata) + '&iface=' + encodeURIComponent(curIface),
-                  dataType: 'json',
-                  timeout: 6000,
-                  success: function(midata) {
-                    if (trafficDead || !Array.isArray(midata) || midata.length < 2) return;
-                    var tx = parseFloat(midata[0] && midata[0].data ? midata[0].data[0] : 0) || 0;
-                    var rx = parseFloat(midata[1] && midata[1].data ? midata[1].data[0] : 0) || 0;
-                    var txPps = parseInt(midata[0] && midata[0].pps ? midata[0].pps : 0, 10) || 0;
-                    var rxPps = parseInt(midata[1] && midata[1].pps ? midata[1].pps : 0, 10) || 0;
-                    renderTraffic(rx, tx, rxPps, txPps);
-                  },
-                  statusCode: {
-                    401: function() { window.ngwStopDashTraffic(); },
-                    403: function() { window.ngwStopDashTraffic(); }
-                  },
-                  complete: function() {
-                    trafficInFlight = false;
-                    trafficXhr = null;
-                  }
-                });
+                var doReq = function() {
+                  return $.ajax({
+                    url: './traffic/traffic.php?session=' + encodeURIComponent(sessiondata) + '&iface=' + encodeURIComponent(curIface),
+                    dataType: 'json',
+                    timeout: 4500,
+                    success: function(midata) {
+                      if (trafficDead || !Array.isArray(midata) || midata.length < 2) return;
+                      var tx = parseFloat(midata[0] && midata[0].data ? midata[0].data[0] : 0) || 0;
+                      var rx = parseFloat(midata[1] && midata[1].data ? midata[1].data[0] : 0) || 0;
+                      var txPps = parseInt(midata[0] && midata[0].pps ? midata[0].pps : 0, 10) || 0;
+                      var rxPps = parseInt(midata[1] && midata[1].pps ? midata[1].pps : 0, 10) || 0;
+                      renderTraffic(rx, tx, rxPps, txPps);
+                    },
+                    statusCode: {
+                      401: function() { window.ngwStopDashTraffic(); },
+                      403: function() { window.ngwStopDashTraffic(); }
+                    },
+                    complete: function() {
+                      trafficInFlight = false;
+                      trafficXhr = null;
+                    }
+                  });
+                };
+                trafficXhr = (typeof window.ngwPaceIgnore === 'function') ? window.ngwPaceIgnore(doReq) : doReq();
               }
 
               if (ifaceEl) {
@@ -660,7 +663,7 @@ if (!isset($_SESSION["mikhmon"])) {
 
               if (curIface) {
                 requestDashTraffic(true);
-                trafficTimer = setInterval(function(){ requestDashTraffic(false); }, 5000);
+                trafficTimer = setInterval(function(){ requestDashTraffic(false); }, 1500);
               }
             })();
             </script>

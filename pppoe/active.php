@@ -306,50 +306,53 @@ function fetchPtmTraffic() {
   if (!ptmCurrentIface || document.hidden || ptmInFlight) return;
   ptmInFlight = true;
 
-  ptmXhr = $.ajax({
-    url: './traffic/traffic.php?session=' + encodeURIComponent(ptmSession) + '&iface=' + encodeURIComponent(ptmCurrentIface),
-    dataType: 'json',
-    timeout: 5000,
-    success: function(data) {
-      if (Array.isArray(data) && data.length >= 2) {
-        var tx = parseFloat(data[0] && data[0].data ? data[0].data[0] : 0) || 0;
-        var rx = parseFloat(data[1] && data[1].data ? data[1].data[0] : 0) || 0;
-        var txPps = parseInt(data[0] && data[0].pps ? data[0].pps : 0, 10) || 0;
-        var rxPps = parseInt(data[1] && data[1].pps ? data[1].pps : 0, 10) || 0;
+  var doReq = function() {
+    return $.ajax({
+      url: './traffic/traffic.php?session=' + encodeURIComponent(ptmSession) + '&iface=' + encodeURIComponent(ptmCurrentIface),
+      dataType: 'json',
+      timeout: 4500,
+      success: function(data) {
+        if (Array.isArray(data) && data.length >= 2) {
+          var tx = parseFloat(data[0] && data[0].data ? data[0].data[0] : 0) || 0;
+          var rx = parseFloat(data[1] && data[1].data ? data[1].data[0] : 0) || 0;
+          var txPps = parseInt(data[0] && data[0].pps ? data[0].pps : 0, 10) || 0;
+          var rxPps = parseInt(data[1] && data[1].pps ? data[1].pps : 0, 10) || 0;
 
-        if (rx > ptmPeakRx) ptmPeakRx = rx;
-        if (tx > ptmPeakTx) ptmPeakTx = tx;
+          if (rx > ptmPeakRx) ptmPeakRx = rx;
+          if (tx > ptmPeakTx) ptmPeakTx = tx;
 
-        var rxP = ptmFmtParts(rx);
-        var txP = ptmFmtParts(tx);
-        document.getElementById('ptmRxNum').textContent = rxP.num;
-        document.getElementById('ptmRxUnit').textContent = rxP.unit;
-        document.getElementById('ptmTxNum').textContent = txP.num;
-        document.getElementById('ptmTxUnit').textContent = txP.unit;
+          var rxP = ptmFmtParts(rx);
+          var txP = ptmFmtParts(tx);
+          document.getElementById('ptmRxNum').textContent = rxP.num;
+          document.getElementById('ptmRxUnit').textContent = rxP.unit;
+          document.getElementById('ptmTxNum').textContent = txP.num;
+          document.getElementById('ptmTxUnit').textContent = txP.unit;
 
-        document.getElementById('ptmRxBar').style.transform = 'scaleX(' + ptmBarRatio(rx, ptmPeakRx).toFixed(3) + ')';
-        document.getElementById('ptmTxBar').style.transform = 'scaleX(' + ptmBarRatio(tx, ptmPeakTx).toFixed(3) + ')';
+          document.getElementById('ptmRxBar').style.transform = 'scaleX(' + ptmBarRatio(rx, ptmPeakRx).toFixed(3) + ')';
+          document.getElementById('ptmTxBar').style.transform = 'scaleX(' + ptmBarRatio(tx, ptmPeakTx).toFixed(3) + ')';
 
-        var peakLbl = ptmIsBn ? 'পিক' : 'Peak';
-        document.getElementById('ptmRxMeta').textContent = peakLbl + ': ' + ptmFmtSpeed(ptmPeakRx) + ' · ' + rxPps + ' pps';
-        document.getElementById('ptmTxMeta').textContent = peakLbl + ': ' + ptmFmtSpeed(ptmPeakTx) + ' · ' + txPps + ' pps';
-        document.getElementById('ptmTotalSpeed').textContent = (ptmIsBn ? 'মোট স্পিড: ' : 'Total Speed: ') + ptmFmtSpeed(rx + tx);
+          var peakLbl = ptmIsBn ? 'পিক' : 'Peak';
+          document.getElementById('ptmRxMeta').textContent = peakLbl + ': ' + ptmFmtSpeed(ptmPeakRx) + ' · ' + rxPps + ' pps';
+          document.getElementById('ptmTxMeta').textContent = peakLbl + ': ' + ptmFmtSpeed(ptmPeakTx) + ' · ' + txPps + ' pps';
+          document.getElementById('ptmTotalSpeed').textContent = (ptmIsBn ? 'মোট স্পিড: ' : 'Total Speed: ') + ptmFmtSpeed(rx + tx);
 
+          var badge = document.getElementById('ptmStatusBadge');
+          badge.className = 'ptm-state';
+          badge.innerHTML = '<i class="fa fa-circle" style="font-size:8px;"></i> ' + (ptmIsBn ? 'লাইভ' : 'Live');
+        }
+      },
+      error: function() {
         var badge = document.getElementById('ptmStatusBadge');
-        badge.className = 'ptm-state';
-        badge.innerHTML = '<i class="fa fa-circle" style="font-size:8px;"></i> ' + (ptmIsBn ? 'লাইভ (৩সে)' : 'Live (3s)');
+        badge.className = 'ptm-state is-wait';
+        badge.innerHTML = '<i class="fa fa-spinner fa-spin"></i> ' + (ptmIsBn ? 'সংযোগ হচ্ছে...' : 'Connecting...');
+      },
+      complete: function() {
+        ptmInFlight = false;
+        ptmXhr = null;
       }
-    },
-    error: function() {
-      var badge = document.getElementById('ptmStatusBadge');
-      badge.className = 'ptm-state is-wait';
-      badge.innerHTML = '<i class="fa fa-spinner fa-spin"></i> ' + (ptmIsBn ? 'সংযোগ হচ্ছে...' : 'Connecting...');
-    },
-    complete: function() {
-      ptmInFlight = false;
-      ptmXhr = null;
-    }
-  });
+    });
+  };
+  ptmXhr = (typeof window.ngwPaceIgnore === 'function') ? window.ngwPaceIgnore(doReq) : doReq();
 }
 
 function openPppoeLiveTraffic(uname, iface, ip) {
@@ -372,7 +375,7 @@ function openPppoeLiveTraffic(uname, iface, ip) {
 
   var badge = document.getElementById('ptmStatusBadge');
   badge.className = 'ptm-state';
-  badge.innerHTML = '<i class="fa fa-circle" style="font-size:8px;"></i> ' + (ptmIsBn ? 'লাইভ (৩সে)' : 'Live (3s)');
+  badge.innerHTML = '<i class="fa fa-circle" style="font-size:8px;"></i> ' + (ptmIsBn ? 'লাইভ' : 'Live');
 
   var modal = document.getElementById('pppoeTrafficModal');
   if (modal && modal.parentNode !== document.body) {
@@ -382,7 +385,7 @@ function openPppoeLiveTraffic(uname, iface, ip) {
 
   if (ptmTimer) clearInterval(ptmTimer);
   fetchPtmTraffic();
-  ptmTimer = setInterval(fetchPtmTraffic, 3000);
+  ptmTimer = setInterval(fetchPtmTraffic, 1500);
 }
 
 function closePppoeLiveTraffic() {

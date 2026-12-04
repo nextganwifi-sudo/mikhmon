@@ -52,7 +52,8 @@ include_once('../lib/routeros_api.class.php');
 include_once('../lib/formatbytesbites.php');
 $API = new RouterosAPI();
 $API->debug = false;
-$API->timeout = 5;
+$API->timeout = 3;
+$API->attempts = 1;
 header('Content-Type: application/json; charset=utf-8');
 $mode = isset($_GET['mode']) ? (string)$_GET['mode'] : '';
 
@@ -120,7 +121,7 @@ if ($mode === 'all') {
   $curBytes = array();
   $upStatic = array();
   $dt = ($baselineTs > 0) ? ($tNow - $baselineTs) : 0.0;
-  $useCachedRates = ($cache && !empty($cache['rates']) && $dt < 1.2);
+  $useCachedRates = ($cache && !empty($cache['rates']) && $dt < 1.0);
 
   foreach ($ifList as $r) {
     if (empty($r['name'])) continue;
