@@ -195,7 +195,7 @@ if (!isset($_SESSION["mikhmon"])) {
   }
 
   $pagehotspot = array('users','hosts','ipbinding','cookies','log','dhcp-leases');
-  $pageppp = array('secrets','profiles','active',);
+  $pageppp = array('users','secrets','profiles','active','history');
   $pagereport = array('userlog','selling');
 
   $ngwHotspotUsersNotice = null;
@@ -375,12 +375,7 @@ if (!isset($_SESSION["mikhmon"])) {
     include_once('./include/about.php');
   }
 
-// bad request
-  elseif (substr($url, -1) == "=") {
-    echo "<b class='cl-w'><i class='fa fa-circle-o-notch fa-spin' style='font-size:24px'></i> Bad request! redirect to Home......</b>";
-
-    echo "<script>window.location='./'</script>";
-  }
+// (Removed legacy trailing '=' trap that broke valid GET filters with empty optional params)
 
 // hotspot add users
   elseif ($hotspot == "add-user") {
@@ -695,7 +690,9 @@ elseif ($report == "export") {
 
 // PPPoE Users list
   elseif ($pppoe == "users" || $pppoe == "secrets") {
-    requireResellerPermission('view_pppoe_users', $defRedirect);
+    if (!hasResellerPermission('view_pppoe_users') && !hasResellerPermission('manage_pppoe')) {
+      requireResellerPermission('view_pppoe_users', $defRedirect);
+    }
     include_once('./include/pppoe_helper.php');
     include_once('./pppoe/users.php');
   }
@@ -717,36 +714,69 @@ elseif ($report == "export") {
 // Enable PPPoE User
   elseif ($enable_pppoe_user != "") {
     requireResellerPermission('enable_disable_pppoe_user', $defRedirect);
+    include_once('./include/pppoe_helper.php');
+    $sec = $API->comm("/ppp/secret/print", array("?.id" => $enable_pppoe_user));
     $API->comm("/ppp/secret/set", array(".id" => $enable_pppoe_user, "disabled" => "no"));
-    ngwRecordActivity('pppoe_user_enabled', array('router' => $session, 'target' => $enable_pppoe_user));
-    echo "<script>window.location='./?pppoe=users&session=" . $session . "&msg=enabled';</script>";
+    $secRow = (is_array($sec) && !empty($sec)) ? $sec[0] : array();
+    $uNm = isset($secRow['name']) ? $secRow['name'] : $enable_pppoe_user;
+    $pCmt = ngwParsePppoeComment(isset($secRow['comment']) ? $secRow['comment'] : '');
+    ngwRecordActivity('pppoe_user_enabled', array('router' => $session, 'target' => $uNm));
+    if (function_exists('ngwRecordPppoeHistory')) {
+      ngwRecordPppoeHistory($session, array(
+        'action' => 'enabled', 'username' => $uNm,
+        'customer_name' => $pCmt['customer_name'] !== '' ? $pCmt['customer_name'] : $uNm,
+        'phone' => $pCmt['phone'], 'area' => $pCmt['area'],
+        'profile' => isset($secRow['profile']) ? $secRow['profile'] : '',
+        'validity' => $pCmt['validity'], 'prev_expiry' => $pCmt['expiry_iso'], 'new_expiry' => $pCmt['expiry_iso'],
+        'note' => 'User enabled',
+      ));
+    }
+    echo "<script>window.location='./?pppoe=users&session=" . urlencode($session) . "&msg=enabled';</script>";
     exit;
   }
 
 // Disable PPPoE User
   elseif ($disable_pppoe_user != "") {
     requireResellerPermission('enable_disable_pppoe_user', $defRedirect);
-    $API->comm("/ppp/secret/set", array(".id" => $disable_pppoe_user, "disabled" => "yes"));
+    include_once('./include/pppoe_helper.php');
     $sec = $API->comm("/ppp/secret/print", array("?.id" => $disable_pppoe_user));
-    if (is_array($sec) && !empty($sec) && isset($sec[0]['name'])) {
-      $acts = $API->comm("/ppp/active/print", array("?name" => $sec[0]['name']));
+    $API->comm("/ppp/secret/set", array(".id" => $disable_pppoe_user, "disabled" => "yes"));
+    $secRow = (is_array($sec) && !empty($sec)) ? $sec[0] : array();
+    $uNm = isset($secRow['name']) ? $secRow['name'] : $disable_pppoe_user;
+    $pCmt = ngwParsePppoeComment(isset($secRow['comment']) ? $secRow['comment'] : '');
+    if (isset($secRow['name'])) {
+      $acts = $API->comm("/ppp/active/print", array("?name" => $secRow['name']));
       if (is_array($acts)) {
         foreach ($acts as $a) {
           if (isset($a['.id'])) $API->comm("/ppp/active/remove", array(".id" => $a['.id']));
         }
       }
     }
-    ngwRecordActivity('pppoe_user_disabled', array('router' => $session, 'target' => isset($sec[0]['name']) ? $sec[0]['name'] : $disable_pppoe_user));
-    echo "<script>window.location='./?pppoe=users&session=" . $session . "&msg=disabled';</script>";
+    ngwRecordActivity('pppoe_user_disabled', array('router' => $session, 'target' => $uNm));
+    if (function_exists('ngwRecordPppoeHistory')) {
+      ngwRecordPppoeHistory($session, array(
+        'action' => 'disabled', 'username' => $uNm,
+        'customer_name' => $pCmt['customer_name'] !== '' ? $pCmt['customer_name'] : $uNm,
+        'phone' => $pCmt['phone'], 'area' => $pCmt['area'],
+        'profile' => isset($secRow['profile']) ? $secRow['profile'] : '',
+        'validity' => $pCmt['validity'], 'prev_expiry' => $pCmt['expiry_iso'], 'new_expiry' => $pCmt['expiry_iso'],
+        'note' => 'User disabled',
+      ));
+    }
+    echo "<script>window.location='./?pppoe=users&session=" . urlencode($session) . "&msg=disabled';</script>";
     exit;
   }
 
 // Remove PPPoE User
   elseif ($remove_pppoe_user != "") {
     requireResellerPermission('delete_pppoe_user', $defRedirect);
+    include_once('./include/pppoe_helper.php');
     $sec = $API->comm("/ppp/secret/print", array("?.id" => $remove_pppoe_user));
-    if (is_array($sec) && !empty($sec) && isset($sec[0]['name'])) {
-      $acts = $API->comm("/ppp/active/print", array("?name" => $sec[0]['name']));
+    $secRow = (is_array($sec) && !empty($sec)) ? $sec[0] : array();
+    $uNm = isset($secRow['name']) ? $secRow['name'] : $remove_pppoe_user;
+    $pCmt = ngwParsePppoeComment(isset($secRow['comment']) ? $secRow['comment'] : '');
+    if (isset($secRow['name'])) {
+      $acts = $API->comm("/ppp/active/print", array("?name" => $secRow['name']));
       if (is_array($acts)) {
         foreach ($acts as $a) {
           if (isset($a['.id'])) $API->comm("/ppp/active/remove", array(".id" => $a['.id']));
@@ -754,8 +784,18 @@ elseif ($report == "export") {
       }
     }
     $API->comm("/ppp/secret/remove", array(".id" => $remove_pppoe_user));
-    ngwRecordActivity('pppoe_user_deleted', array('router' => $session, 'target' => isset($sec[0]['name']) ? $sec[0]['name'] : $remove_pppoe_user));
-    echo "<script>window.location='./?pppoe=users&session=" . $session . "&msg=deleted';</script>";
+    ngwRecordActivity('pppoe_user_deleted', array('router' => $session, 'target' => $uNm));
+    if (function_exists('ngwRecordPppoeHistory')) {
+      ngwRecordPppoeHistory($session, array(
+        'action' => 'deleted', 'username' => $uNm,
+        'customer_name' => $pCmt['customer_name'] !== '' ? $pCmt['customer_name'] : $uNm,
+        'phone' => $pCmt['phone'], 'area' => $pCmt['area'],
+        'profile' => isset($secRow['profile']) ? $secRow['profile'] : '',
+        'validity' => $pCmt['validity'], 'prev_expiry' => $pCmt['expiry_iso'], 'new_expiry' => '',
+        'note' => 'User permanently removed from router (history archived)',
+      ));
+    }
+    echo "<script>window.location='./?pppoe=users&session=" . urlencode($session) . "&msg=deleted';</script>";
     exit;
   }
 
@@ -805,6 +845,16 @@ elseif ($report == "export") {
     exit;
   }
 
+// PPPoE History (Recharge, User Creation & Deleted User Archive)
+  elseif ($pppoe == "history") {
+    if (!hasResellerPermission('view_pppoe_history') && !hasResellerPermission('view_pppoe_users') && !hasResellerPermission('manage_pppoe')) {
+      requireResellerPermission('view_pppoe_history', $defRedirect);
+    }
+    include_once('./include/pppoe_helper.php');
+    include_once('./include/pppoe_history.php');
+    include_once('./pppoe/history.php');
+  }
+
 // Legacy Reset PPPoE User route redirects to PPPoE Users list (Recharge lives in row action menu)
   elseif ($pppoe == "reset") {
     requireResellerPermission('view_pppoe_users', $defRedirect);
@@ -823,6 +873,9 @@ elseif ($report == "export") {
     echo "<b class='cl-w'><i class='fa fa-circle-o-notch fa-spin' style='font-size:24px'></i> Processing...</b>";
 
     include_once('./process/pscheduler.php');
+  }
+  else {
+    echo "<script>window.location='" . htmlspecialchars($defRedirect, ENT_QUOTES, 'UTF-8') . "'</script>";
   }
 
   ?>
@@ -854,8 +907,8 @@ elseif ($report == "export") {
 <?php
 if ($hotspot == "dashboard" || !empty($ngwIsRootSessionUrl) || substr(end(explode("/", $url)), 0, 8) == "?session") {
   $canSeeLogs = hasResellerPermission('view_logs');
-  $canSeeHotspotBox = (hasResellerPermission('view_active') || hasResellerPermission('view_users') || hasResellerPermission('add_user') || hasResellerPermission('generate_voucher'));
-  $canSeePppoeBox = hasResellerPermission('view_pppoe_dashboard');
+  $canSeeHotspotBox = hasResellerPermission('manage_hotspot') && (hasResellerPermission('view_active') || hasResellerPermission('view_users') || hasResellerPermission('add_user') || hasResellerPermission('generate_voucher'));
+  $canSeePppoeBox = hasResellerPermission('manage_pppoe') && hasResellerPermission('view_pppoe_dashboard');
   $canSeeReport = hasResellerPermission('view_report');
   $safeReloadSec = max(15, (int)$areload);
   $safeSessionJs = json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);

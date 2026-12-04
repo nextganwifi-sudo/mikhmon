@@ -13,12 +13,12 @@
         "device_type": "Desktop",
         "os": "Windows 10/11",
         "browser": "Chrome 158",
-        "current_page": "Router",
-        "router_session": "",
+        "current_page": "PPPoE Users",
+        "router_session": "Local",
         "login_at": "2026-12-03 21:47:26",
         "login_ts": 1796334446,
-        "last_active": "2026-12-03 21:47:26",
-        "last_active_ts": 1796334446,
+        "last_active": "2026-12-03 21:56:31",
+        "last_active_ts": 1796334991,
         "revoked": false
     }
 }

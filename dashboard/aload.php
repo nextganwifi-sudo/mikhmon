@@ -139,7 +139,7 @@ if ($langid !== 'en' && is_file('../lang/'.$langid.'.php')) {
 
 <?php 
 } else if ($load == "hotspot") {
-  if (!hasResellerPermission('view_dashboard') && !hasResellerPermission('view_active') && !hasResellerPermission('view_users')) {
+  if (!hasResellerPermission('manage_hotspot') || (!hasResellerPermission('view_active') && !hasResellerPermission('view_users') && !hasResellerPermission('add_user') && !hasResellerPermission('generate_voucher'))) {
     http_response_code(403);
     exit;
   }
@@ -265,14 +265,14 @@ if ($langid !== 'en' && is_file('../lang/'.$langid.'.php')) {
 
 <?php 
 } else if ($load == "pppoe") {
-  if (!hasResellerPermission('view_pppoe_dashboard')) {
+  if (!hasResellerPermission('manage_pppoe') || !hasResellerPermission('view_pppoe_dashboard')) {
     http_response_code(403);
     exit;
   }
 
   $API->connect($iphost, $userhost, decrypt($passwdhost));
   include_once('../include/pppoe_helper.php');
-  $pppoeStats = ngwGetPppoeDashboardStats($API, true);
+  $pppoeStats = ngwGetPppoeDashboardStats($API, true, $session);
   $API->disconnect();
 
   $pppoeTotalUnit = ($langid === 'bn') ? 'টি' : ($pppoeStats['total'] < 2 ? 'item' : 'items');

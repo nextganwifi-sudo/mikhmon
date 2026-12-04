@@ -152,25 +152,39 @@ if (!isset($_SESSION["mikhmon"])) {
     $idleto = $sidleto;
     $livereport = $slivereport;
 
+    $canUseHotspotRouterFields = !function_exists('hasResellerPermission') || hasResellerPermission('manage_hotspot');
+    if ($shotspotname === '' && $rawDisplaySes !== '') {
+      $shotspotname = $rawDisplaySes;
+      $hotspotname = $shotspotname;
+    }
+    if ($sdnsname === '') {
+      $sdnsname = $canUseHotspotRouterFields ? 'hotspot.local' : 'pppoe.local';
+      $dnsname = $sdnsname;
+    }
+    if (!$canUseHotspotRouterFields) {
+      $slivereport = 'disable';
+      $livereport = 'disable';
+    }
+
     if ($isNewRouterMode) {
       if ($rawDisplaySes === '' || strtolower($rawDisplaySes) === 'mikhmon' || strtolower($rawDisplaySes) === 'new' || preg_match('/^new-\d+$/i', $rawDisplaySes)) {
         $settingsSaveError = (isset($langid) && $langid === 'bn')
           ? 'অনুগ্রহ করে একটি সঠিক সেশন নাম লিখুন (খালি, "new" বা "mikhmon" দেওয়া যাবে না)।'
           : 'Please enter a valid Session Name (cannot be empty, "new", or "mikhmon").';
-      } elseif ($siphost === '' || $suserhost === '' || $rawPassPost === '' || $shotspotname === '' || $sdnsname === '') {
+      } elseif ($siphost === '' || $suserhost === '' || $rawPassPost === '') {
         $settingsSaveError = (isset($langid) && $langid === 'bn')
-          ? 'রাউটার সেভ করতে আইপি, ইউজারনেম, পাসওয়ার্ড, হটস্পট নাম ও ডিএনএস নাম সঠিকভাবে পূরণ করুন।'
-          : 'Please fill in IP, Username, Password, Hotspot Name, and DNS Name before saving.';
+          ? 'রাউটার সেভ করতে আইপি, ইউজারনেম ও পাসওয়ার্ড সঠিকভাবে পূরণ করুন।'
+          : 'Please fill in Router IP, Username, and Password before saving.';
       }
     } else {
       if ($rawDisplaySes === '' || strtolower($rawDisplaySes) === 'mikhmon') {
         $rawDisplaySes = $currentDisplaySes !== '' ? $currentDisplaySes : (string)$session;
         $postedDisplaySession = $rawDisplaySes;
       }
-      if ($siphost === '' || $suserhost === '' || $shotspotname === '' || $sdnsname === '') {
+      if ($siphost === '' || $suserhost === '') {
         $settingsSaveError = (isset($langid) && $langid === 'bn')
-          ? 'রাউটারের আইপি, ইউজারনেম, হটস্পট নাম ও ডিএনএস নাম খালি রাখা যাবে না।'
-          : 'Router IP, Username, Hotspot Name, and DNS Name cannot be empty.';
+          ? 'রাউটারের আইপি ও ইউজারনেম খালি রাখা যাবে না।'
+          : 'Router IP and Username cannot be empty.';
       }
     }
 
@@ -444,24 +458,30 @@ if (isset($data) && is_array($data)) {
         </div>
       </section>
 
-      <!-- Step 03: Hotspot & Display Preferences -->
+      <!-- Step 03: Router & Display Preferences -->
+      <?php $ngwShowHotspotSettingsFields = !function_exists('hasResellerPermission') || hasResellerPermission('manage_hotspot'); ?>
       <section class="ngw-gl-step-card">
         <div class="ngw-gl-step-head">
           <span class="ngw-gl-step-num">03</span>
           <div>
-            <h3 class="ngw-gl-step-title"><?= $isBnSettings ? 'হটস্পট ও লাইভ ডেটা সেটিংস' : 'Hotspot & Live Preferences'; ?></h3>
-            <div class="ngw-gl-step-desc"><?= $isBnSettings ? 'ভাউচারে প্রদর্শিত হটস্পট নাম, DNS, কারেন্সি এবং লাইভ ট্রাফিক ইন্টারফেস' : 'Hotspot branding, login DNS, currency, and live reporting options'; ?></div>
+            <h3 class="ngw-gl-step-title"><?= $ngwShowHotspotSettingsFields ? ($isBnSettings ? 'হটস্পট ও লাইভ ডেটা সেটিংস' : 'Hotspot & Live Preferences') : ($isBnSettings ? 'রাউটার ও ডিসপ্লে সেটিংস' : 'Router & Display Preferences'); ?></h3>
+            <div class="ngw-gl-step-desc"><?= $ngwShowHotspotSettingsFields ? ($isBnSettings ? 'হটস্পট নাম, DNS (ঐচ্ছিক), কারেন্সি এবং লাইভ ট্রাফিক ইন্টারফেস' : 'Hotspot branding, optional login DNS, currency, and live traffic options') : ($isBnSettings ? 'কারেন্সি, অটো রিলোড, আইডল টাইমআউট এবং ট্রাফিক ইন্টারফেস' : 'Currency, auto reload, idle timeout, and traffic interface'); ?></div>
           </div>
         </div>
         <div class="ngw-gl-form-grid">
+          <?php if ($ngwShowHotspotSettingsFields) { ?>
           <div class="ngw-gl-fgroup">
-            <label for="ngw_gl_hsname"><i class="fa fa-wifi" aria-hidden="true"></i> <?= $_hotspot_name ?></label>
-            <input class="form-control" id="ngw_gl_hsname" type="text" maxlength="50" name="hotspotname" title="Hotspot Name" value="<?= htmlspecialchars($hotspotname, ENT_QUOTES, 'UTF-8'); ?>" required="1"/>
+            <label for="ngw_gl_hsname"><i class="fa fa-wifi" aria-hidden="true"></i> <?= $_hotspot_name ?> <small style="opacity:.65;">(<?= $isBnSettings ? 'ঐচ্ছিক' : 'Optional'; ?>)</small></label>
+            <input class="form-control" id="ngw_gl_hsname" type="text" maxlength="50" name="hotspotname" title="Hotspot Name" value="<?= htmlspecialchars($hotspotname, ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?= $isBnSettings ? 'খালি রাখলে সেশন নাম ব্যবহৃত হবে' : 'Defaults to Session Name if blank'; ?>"/>
           </div>
           <div class="ngw-gl-fgroup">
-            <label for="ngw_gl_dns"><i class="fa fa-link" aria-hidden="true"></i> <?= $_dns_name ?></label>
-            <input class="form-control" id="ngw_gl_dns" type="text" maxlength="500" name="dnsname" title="DNS Name [IP->Hotspot->Server Profiles->DNS Name]" value="<?= htmlspecialchars($dnsname, ENT_QUOTES, 'UTF-8'); ?>" required="1"/>
+            <label for="ngw_gl_dns"><i class="fa fa-link" aria-hidden="true"></i> <?= $_dns_name ?> <small style="opacity:.65;">(<?= $isBnSettings ? 'ঐচ্ছিক' : 'Optional'; ?>)</small></label>
+            <input class="form-control" id="ngw_gl_dns" type="text" maxlength="500" name="dnsname" title="DNS Name [IP->Hotspot->Server Profiles->DNS Name]" value="<?= htmlspecialchars($dnsname, ENT_QUOTES, 'UTF-8'); ?>" placeholder="hotspot.local"/>
           </div>
+          <?php } else { ?>
+          <input type="hidden" name="hotspotname" value="<?= htmlspecialchars($hotspotname, ENT_QUOTES, 'UTF-8'); ?>"/>
+          <input type="hidden" name="dnsname" value="<?= htmlspecialchars($dnsname !== '' ? $dnsname : 'pppoe.local', ENT_QUOTES, 'UTF-8'); ?>"/>
+          <?php } ?>
           <div class="ngw-gl-fgroup">
             <label for="ngw_gl_curr"><i class="fa fa-money" aria-hidden="true"></i> <?= $_currency ?></label>
             <input class="form-control" id="ngw_gl_curr" type="text" maxlength="4" name="currency" title="currency" value="<?= htmlspecialchars($currency, ENT_QUOTES, 'UTF-8'); ?>" required="1"/>
@@ -491,7 +511,7 @@ if (isset($data) && is_array($data)) {
             <label><i class="fa fa-area-chart" aria-hidden="true"></i> <?= $_traffic_interface ?></label>
             <input class="form-control" type="number" min="1" max="99" name="iface" title="Traffic Interface" value="<?= htmlspecialchars($iface, ENT_QUOTES, 'UTF-8'); ?>" required="1"/>
           </div>
-          <?php if (!empty($livereport)) { ?>
+          <?php if ($ngwShowHotspotSettingsFields && !empty($livereport)) { ?>
           <div class="ngw-gl-fgroup is-full">
             <label><i class="fa fa-line-chart" aria-hidden="true"></i> <?= $_live_report ?></label>
             <select class="form-control" name="livereport">
@@ -500,6 +520,8 @@ if (isset($data) && is_array($data)) {
               <option value="disable"><?= isset($_disable) ? $_disable : 'Disable' ?></option>
             </select>
           </div>
+          <?php } elseif (!$ngwShowHotspotSettingsFields) { ?>
+          <input type="hidden" name="livereport" value="disable"/>
           <?php } ?>
         </div>
       </section>
@@ -515,7 +537,7 @@ if (isset($data) && is_array($data)) {
         <div class="ngw-gl-rcard-top">
           <div class="ngw-gl-rcard-ico" style="cursor:default;"><i class="fa fa-server"></i></div>
           <div class="ngw-gl-rcard-meta">
-            <div class="ngw-gl-rcard-name" id="ngwGlPrevHs"><?= htmlspecialchars($hotspotname !== '' ? $hotspotname : ($isBnSettings ? 'নতুন হটস্পট' : 'New Hotspot'), ENT_QUOTES, 'UTF-8'); ?></div>
+            <div class="ngw-gl-rcard-name" id="ngwGlPrevHs"><?= htmlspecialchars($hotspotname !== '' ? $hotspotname : ($ngwShowHotspotSettingsFields ? ($isBnSettings ? 'নতুন হটস্পট' : 'New Hotspot') : ($isBnSettings ? 'নতুন রাউটার' : 'New Router')), ENT_QUOTES, 'UTF-8'); ?></div>
             <div class="ngw-gl-rcard-sub">
               <span class="ngw-gl-chip is-accent" id="ngwGlPrevSess"><?= htmlspecialchars($inputDisplaySession !== '' ? $inputDisplaySession : ($isBnSettings ? 'সেশন গ্রুপ' : 'Session Group'), ENT_QUOTES, 'UTF-8'); ?></span>
             </div>
@@ -527,10 +549,12 @@ if (isset($data) && is_array($data)) {
             <span><?= $isBnSettings ? 'আইপি/হোস্ট' : 'Host IP'; ?></span>
             <b id="ngwGlPrevIp"><?= htmlspecialchars($display_iphost !== '' ? $display_iphost : '—', ENT_QUOTES, 'UTF-8'); ?></b>
           </div>
+          <?php if ($ngwShowHotspotSettingsFields) { ?>
           <div class="ngw-gl-preview-row">
             <span><?= $isBnSettings ? 'ডিএনএস' : 'DNS'; ?></span>
             <b id="ngwGlPrevDns"><?= htmlspecialchars($dnsname !== '' ? $dnsname : '—', ENT_QUOTES, 'UTF-8'); ?></b>
           </div>
+          <?php } ?>
           <div class="ngw-gl-preview-row">
             <span><?= $isBnSettings ? 'ইউজার' : 'API User'; ?></span>
             <b id="ngwGlPrevUser"><?= htmlspecialchars($userhost !== '' ? $userhost : '—', ENT_QUOTES, 'UTF-8'); ?></b>
@@ -677,19 +701,25 @@ if (isset($data) && is_array($data)) {
 	</div>
 </div>
 <div class="col-6">
+<?php $ngwShowHotspotClassicFields = !function_exists('hasResellerPermission') || hasResellerPermission('manage_hotspot'); ?>
 <div class="col-12">
 	<div class="card">
         <div class="card-header">
-            <h3 class="card-title"><?= isset($langid) && $langid === 'bn' ? 'হটস্পট তথ্য (NextGan WiFi Solution)' : 'NextGan WiFi Solution Data' ?></h3>
+            <h3 class="card-title"><?= $ngwShowHotspotClassicFields ? (isset($langid) && $langid === 'bn' ? 'হটস্পট ও রাউটার তথ্য (NextGan WiFi Solution)' : 'NextGan WiFi Solution Data') : (isset($langid) && $langid === 'bn' ? 'রাউটার সেটিংস (NextGan WiFi Solution)' : 'Router Settings (NextGan WiFi Solution)'); ?></h3>
         </div>
     <div class="card-body">    
 	<table class="table table-sm ngw-form-stack-table">
+	<?php if ($ngwShowHotspotClassicFields) { ?>
 	<tr>
-	<td class="align-middle"><?= $_hotspot_name ?>  </td><td><input class="form-control" type="text" size="15" maxlength="50" name="hotspotname" title="Hotspot Name" value="<?= htmlspecialchars($hotspotname, ENT_QUOTES, 'UTF-8'); ?>" required="1"/></td>
+	<td class="align-middle"><?= $_hotspot_name ?> <small style="opacity:.65;">(<?= isset($langid) && $langid === 'bn' ? 'ঐচ্ছিক' : 'Optional'; ?>)</small></td><td><input class="form-control" type="text" size="15" maxlength="50" name="hotspotname" title="Hotspot Name" value="<?= htmlspecialchars($hotspotname, ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?= isset($langid) && $langid === 'bn' ? 'খালি রাখলে সেশন নাম ব্যবহৃত হবে' : 'Defaults to Session Name'; ?>"/></td>
 	</tr>
 	<tr>
-	<td class="align-middle"><?= $_dns_name ?>  </td><td><input class="form-control" type="text" size="15" maxlength="500" name="dnsname" title="DNS Name [IP->Hotspot->Server Profiles->DNS Name]" value="<?= htmlspecialchars($dnsname, ENT_QUOTES, 'UTF-8'); ?>" required="1"/></td>
+	<td class="align-middle"><?= $_dns_name ?> <small style="opacity:.65;">(<?= isset($langid) && $langid === 'bn' ? 'ঐচ্ছিক' : 'Optional'; ?>)</small></td><td><input class="form-control" type="text" size="15" maxlength="500" name="dnsname" title="DNS Name [IP->Hotspot->Server Profiles->DNS Name]" value="<?= htmlspecialchars($dnsname, ENT_QUOTES, 'UTF-8'); ?>" placeholder="hotspot.local"/></td>
 	</tr>
+	<?php } else { ?>
+	<input type="hidden" name="hotspotname" value="<?= htmlspecialchars($hotspotname, ENT_QUOTES, 'UTF-8'); ?>"/>
+	<input type="hidden" name="dnsname" value="<?= htmlspecialchars($dnsname !== '' ? $dnsname : 'pppoe.local', ENT_QUOTES, 'UTF-8'); ?>"/>
+	<?php } ?>
 	<tr>
 	<td class="align-middle"><?= $_currency ?>  </td><td><input class="form-control" type="text" size="3" maxlength="4" name="currency" title="currency" value="<?= htmlspecialchars($currency, ENT_QUOTES, 'UTF-8'); ?>" required="1"/></td>
 	</tr>
@@ -728,8 +758,7 @@ if (isset($data) && is_array($data)) {
 	<tr>
 	<td class="align-middle"><?= $_traffic_interface ?></td><td><input class="form-control" type="number" min="1" max="99" name="iface" title="Traffic Interface" value="<?= htmlspecialchars($iface, ENT_QUOTES, 'UTF-8'); ?>" required="1"/></td>
 	</tr>
-  <?php if (empty($livereport)) {
-  } else { ?>
+  <?php if ($ngwShowHotspotClassicFields && !empty($livereport)) { ?>
   <tr>
     <td><?= $_live_report ?></td>
     <td>
@@ -740,8 +769,9 @@ if (isset($data) && is_array($data)) {
 		  </select>
     </td>
   </tr>
-  <?php 
-} ?>
+  <?php } elseif (!$ngwShowHotspotClassicFields) { ?>
+  <input type="hidden" name="livereport" value="disable"/>
+  <?php } ?>
 </table>
 </div>
 </div>

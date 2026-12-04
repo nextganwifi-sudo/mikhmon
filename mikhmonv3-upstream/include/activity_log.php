@@ -643,4 +643,3 @@
 {"time":"2026-12-03 21:09:34","actor":"test_res_viewres","role":"reseller","action":"login","details":{"status":"Login Successful","ip":"127.0.0.1","device":"Unknown OS · Browser (Desktop)"}}
 {"time":"2026-12-03 21:09:34","actor":"test_res_noproftrans","role":"reseller","action":"login","details":{"status":"Login Successful","ip":"127.0.0.1","device":"Unknown OS · Browser (Desktop)"}}
 {"time":"2026-12-03 21:09:34","actor":"test_res_pppread","role":"reseller","action":"login","details":{"status":"Login Successful","ip":"127.0.0.1","device":"Unknown OS · Browser (Desktop)"}}
-{"time":"2026-12-03 21:47:26","actor":"mikhmon","role":"admin","action":"login","details":{"status":"Login Successful","ip":"169.254.169.126","device":"Windows 10/11 · Chrome 158 (Desktop)"}}

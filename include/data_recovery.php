@@ -841,7 +841,7 @@ if (!function_exists('ngwPerformDeepDataRecoveryAndMerge')) {
         }
 
         if ($resModified) {
-            @file_put_contents($resFile, json_encode(array_values($resById), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            @file_put_contents($resFile, json_encode(array_values($resById), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
         }
         $report['total_resellers_now'] = count($resById);
 
@@ -872,7 +872,7 @@ if (!function_exists('ngwPerformDeepDataRecoveryAndMerge')) {
             }
         }
         if ($admModified) {
-            @file_put_contents($admFile, json_encode(array_values($admByUser), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+            @file_put_contents($admFile, json_encode(array_values($admByUser), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
         }
 
         // --- D. Merge include/vpn_routers.json & include/pppoe_areas.json ---
@@ -900,7 +900,7 @@ if (!function_exists('ngwPerformDeepDataRecoveryAndMerge')) {
                 }
             }
             if ($mod) {
-                @file_put_contents($targetPath, json_encode(array_values($byKey), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+                @file_put_contents($targetPath, json_encode(array_values($byKey), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE), LOCK_EX);
             }
         }
 

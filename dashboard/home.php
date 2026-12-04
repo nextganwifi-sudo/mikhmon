@@ -96,36 +96,45 @@ if (!isset($_SESSION["mikhmon"])) {
       @session_write_close();
     }
   }
-  $allhotspotusers = $API->comm("/ip/hotspot/user/print");
-  $rawUserCount = is_array($allhotspotusers) ? count($allhotspotusers) : 0;
-  $hasDefaultTrial = ($rawUserCount > 0 && isset($allhotspotusers[0]['name']) && $allhotspotusers[0]['name'] === 'default-trial');
-  $countallusers = $hasDefaultTrial ? ($rawUserCount - 1) : $rawUserCount;
-  if ($countallusers < 2) {
-    $uunit = ($langid === 'bn') ? "টি" : "item";
-  } elseif ($countallusers > 1) {
-    $uunit = ($langid === 'bn') ? "টি" : "items";
-  }
-  $countusedusers = countUsedHotspotVouchers($allhotspotusers);
+  $canViewHotspotDash = hasResellerPermission('manage_hotspot') && (hasResellerPermission('view_active') || hasResellerPermission('view_users') || hasResellerPermission('add_user') || hasResellerPermission('generate_voucher'));
+  $countallusers = 0;
+  $countusedusers = 0;
+  $counthotspotactive = 0;
+  $uunit = ($langid === 'bn') ? "টি" : "item";
+  $hunit = ($langid === 'bn') ? "টি" : "item";
 
-// get & counting hotspot active
-  $counthotspotactiveList = $API->comm("/ip/hotspot/active/print");
-  $counthotspotactive = is_array($counthotspotactiveList) ? count($counthotspotactiveList) : 0;
-  include_once('./include/voucher_history.php');
-  if (!empty($API->connected) && is_array($allhotspotusers)) {
-    ngwSyncVoucherHistorySnapshot($API, $session, $allhotspotusers, is_array($counthotspotactiveList) ? $counthotspotactiveList : null, time(), 60);
-  }
-  if ($counthotspotactive < 2) {
-    $hunit = ($langid === 'bn') ? "টি" : "item";
-  } elseif ($counthotspotactive > 1) {
-    $hunit = ($langid === 'bn') ? "টি" : "items";
+  if ($canViewHotspotDash && !empty($API->connected)) {
+    $allhotspotusers = $API->comm("/ip/hotspot/user/print");
+    $rawUserCount = is_array($allhotspotusers) ? count($allhotspotusers) : 0;
+    $hasDefaultTrial = ($rawUserCount > 0 && isset($allhotspotusers[0]['name']) && $allhotspotusers[0]['name'] === 'default-trial');
+    $countallusers = $hasDefaultTrial ? ($rawUserCount - 1) : $rawUserCount;
+    if ($countallusers < 2) {
+      $uunit = ($langid === 'bn') ? "টি" : "item";
+    } elseif ($countallusers > 1) {
+      $uunit = ($langid === 'bn') ? "টি" : "items";
+    }
+    $countusedusers = countUsedHotspotVouchers($allhotspotusers);
+
+    // get & counting hotspot active
+    $counthotspotactiveList = $API->comm("/ip/hotspot/active/print");
+    $counthotspotactive = is_array($counthotspotactiveList) ? count($counthotspotactiveList) : 0;
+    include_once('./include/voucher_history.php');
+    if (is_array($allhotspotusers)) {
+      ngwSyncVoucherHistorySnapshot($API, $session, $allhotspotusers, is_array($counthotspotactiveList) ? $counthotspotactiveList : null, time(), 60);
+    }
+    if ($counthotspotactive < 2) {
+      $hunit = ($langid === 'bn') ? "টি" : "item";
+    } elseif ($counthotspotactive > 1) {
+      $hunit = ($langid === 'bn') ? "টি" : "items";
+    }
   }
 
-  $canViewPppoeDash = hasResellerPermission('view_pppoe_dashboard');
+  $canViewPppoeDash = hasResellerPermission('manage_pppoe') && hasResellerPermission('view_pppoe_dashboard');
   $pppoeStats = array('total' => 0, 'active' => 0, 'online' => 0, 'expired' => 0, 'disabled' => 0);
   if ($canViewPppoeDash && !empty($API->connected)) {
     include_once('./include/pppoe_helper.php');
     if (function_exists('ngwGetPppoeDashboardStats')) {
-      $pppoeStats = ngwGetPppoeDashboardStats($API, true);
+      $pppoeStats = ngwGetPppoeDashboardStats($API, true, $session);
     }
   }
 
@@ -234,10 +243,11 @@ if (!isset($_SESSION["mikhmon"])) {
           </div> 
       </div>
 
+        <?php $hasRightDashCol = hasResellerPermission('view_report') || hasResellerPermission('view_logs'); ?>
         <div class="row">
-          <div  class="col-8">
+          <div class="<?= $hasRightDashCol ? 'col-8' : 'col-12'; ?>">
             <div id="r_2" class="row">
-            <?php if (hasResellerPermission('view_active') || hasResellerPermission('view_users') || hasResellerPermission('add_user') || hasResellerPermission('generate_voucher')) { ?>
+            <?php if (!empty($canViewHotspotDash)) { ?>
             <div class="card">
               <div class="card-header"><h3><i class="fa fa-wifi"></i> <?= isset($_hotspot) ? $_hotspot : 'Hotspot'; ?></h3></div>
                 <div class="card-body">
@@ -656,6 +666,7 @@ if (!isset($_SESSION["mikhmon"])) {
             </script>
             <?php } ?>
             </div>  
+            <?php if ($hasRightDashCol) { ?>
             <div class="col-4">
             <?php if (hasResellerPermission('view_report')) { ?>
             <div id="r_4" class="row">
@@ -710,5 +721,6 @@ if (!isset($_SESSION["mikhmon"])) {
               </div>
             <?php } ?>
             </div>
+            <?php } ?>
 </div>
 </div>

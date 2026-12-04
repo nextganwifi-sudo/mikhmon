@@ -11,6 +11,7 @@ if (!defined('NGW_PPPOE_HELPER')) {
 
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/reseller_acl.php';
+require_once __DIR__ . '/pppoe_history.php';
 
 /**
  * Normalize validity string into clean token (e.g. "30" -> "30d", "1m" -> "1m", "none" -> "").
@@ -445,7 +446,7 @@ function ngwGetPppoeAreas($session = 'all') {
         $defaults = array(
             'default' => array('Zone-A', 'Zone-B', 'Central', 'North', 'South')
         );
-        @file_put_contents($filePath, json_encode($defaults, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        @file_put_contents($filePath, json_encode($defaults, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX);
         return $defaults['default'];
     }
     $raw = @file_get_contents($filePath);
@@ -487,7 +488,7 @@ function ngwAddPppoeArea($session, $areaName) {
     if (!in_array($areaName, $data[$sessKey], true)) {
         $data[$sessKey][] = $areaName;
         sort($data[$sessKey]);
-        @file_put_contents($filePath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        @file_put_contents($filePath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX);
     }
     return true;
 }
@@ -515,7 +516,7 @@ function ngwDeletePppoeArea($session, $areaName) {
             return $a !== $areaName;
         }));
     }
-    @file_put_contents($filePath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    @file_put_contents($filePath, json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX);
     return true;
 }
 
@@ -538,11 +539,33 @@ function ngwDetectRouterOsMajorVersion($API) {
 
 /**
  * Deploy or update the NextGan automated PPPoE expiry check script and scheduler on the MikroTik router.
+ * Throttled per router (every 6 hours) and only writes to RouterOS flash if missing or changed.
  */
-function ngwDeployPppoeMonitorScript($API) {
-    if (!is_object($API)) {
+function ngwDeployPppoeMonitorScript($API, $session = '') {
+    if (!is_object($API) || empty($API->connected)) {
         return false;
     }
+    if ($session === '' && isset($_GET['session'])) {
+        $session = trim((string)$_GET['session']);
+    }
+    $cacheKey = $session !== '' ? preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $session) : 'default';
+    $cacheDir = dirname(__DIR__) . '/data';
+    if (!is_dir($cacheDir)) {
+        @mkdir($cacheDir, 0750, true);
+    }
+    $stampFile = $cacheDir . '/pppoe_monitor_sync.json';
+    $stamps = array();
+    if (file_exists($stampFile)) {
+        $decoded = @json_decode(@file_get_contents($stampFile), true);
+        if (is_array($decoded)) {
+            $stamps = $decoded;
+        }
+    }
+    $nowTs = time();
+    if (isset($stamps[$cacheKey]) && ($nowTs - (int)$stamps[$cacheKey]) < 21600) {
+        return true;
+    }
+
     $scriptName = 'NGW-PPPoE-Monitor';
     $schedName = 'NGW-PPPoE-Scheduler';
 
@@ -557,12 +580,15 @@ function ngwDeployPppoeMonitorScript($API) {
 
     $existingScript = $API->comm('/system/script/print', array('?name' => $scriptName));
     if (is_array($existingScript) && !empty($existingScript)) {
-        $sId = $existingScript[0]['.id'];
-        $API->comm('/system/script/set', array(
-            '.id' => $sId,
-            'source' => $scriptSource,
-            'dont-require-permissions' => 'no',
-        ));
+        $curSrc = isset($existingScript[0]['source']) ? (string)$existingScript[0]['source'] : '';
+        if (trim(str_replace("\r", '', $curSrc)) !== trim(str_replace("\r", '', $scriptSource))) {
+            $sId = $existingScript[0]['.id'];
+            $API->comm('/system/script/set', array(
+                '.id' => $sId,
+                'source' => $scriptSource,
+                'dont-require-permissions' => 'no',
+            ));
+        }
     } else {
         $API->comm('/system/script/add', array(
             'name' => $scriptName,
@@ -573,12 +599,17 @@ function ngwDeployPppoeMonitorScript($API) {
 
     $existingSched = $API->comm('/system/scheduler/print', array('?name' => $schedName));
     if (is_array($existingSched) && !empty($existingSched)) {
-        $API->comm('/system/scheduler/set', array(
-            '.id' => $existingSched[0]['.id'],
-            'interval' => '00:05:00',
-            'on-event' => $scriptName,
-            'disabled' => 'no',
-        ));
+        $curInt = isset($existingSched[0]['interval']) ? (string)$existingSched[0]['interval'] : '';
+        $curEvt = isset($existingSched[0]['on-event']) ? (string)$existingSched[0]['on-event'] : '';
+        $curDis = isset($existingSched[0]['disabled']) ? strtolower((string)$existingSched[0]['disabled']) : '';
+        if ($curInt !== '00:05:00' || $curEvt !== $scriptName || ($curDis === 'true' || $curDis === 'yes')) {
+            $API->comm('/system/scheduler/set', array(
+                '.id' => $existingSched[0]['.id'],
+                'interval' => '00:05:00',
+                'on-event' => $scriptName,
+                'disabled' => 'no',
+            ));
+        }
     } else {
         $API->comm('/system/scheduler/add', array(
             'name' => $schedName,
@@ -589,6 +620,9 @@ function ngwDeployPppoeMonitorScript($API) {
         ));
     }
 
+    $stamps[$cacheKey] = $nowTs;
+    @file_put_contents($stampFile, json_encode($stamps, JSON_PRETTY_PRINT), LOCK_EX);
+
     return true;
 }
 
@@ -596,7 +630,7 @@ function ngwEnsurePppoeMonitorInstalled($API, $session = '') {
     if (!is_object($API) || empty($API->connected)) {
         return false;
     }
-    return ngwDeployPppoeMonitorScript($API);
+    return ngwDeployPppoeMonitorScript($API, $session);
 }
 
 /**
@@ -608,7 +642,10 @@ function ngwEnsurePppoeMonitorInstalled($API, $session = '') {
  * 3) Expiration Enforcement: disables (or removes if profile exp_mode=remove) expired secrets and
  *    disconnects live sessions.
  */
-function ngwSyncPppoeLifecycle($API, &$prefetchedSecrets = null, &$prefetchedActive = null, &$prefetchedProfiles = null) {
+function ngwSyncPppoeLifecycle($API, &$prefetchedSecrets = null, &$prefetchedActive = null, &$prefetchedProfiles = null, $session = '') {
+    if ($session === '' && isset($_GET['session'])) {
+        $session = trim((string)$_GET['session']);
+    }
     $summary = array(
         'activated_count'    => 0,
         'mac_locked_count'   => 0,
@@ -717,6 +754,22 @@ function ngwSyncPppoeLifecycle($API, &$prefetchedSecrets = null, &$prefetchedAct
                             'status'  => $needsExpiryStamp ? ('Activated ' . $useVal) : 'MAC Locked',
                         ));
                     }
+                    if ($needsExpiryStamp && function_exists('ngwRecordPppoeHistory')) {
+                        ngwRecordPppoeHistory($session, array(
+                            'action'        => 'activated',
+                            'username'      => $uName,
+                            'customer_name' => $parsed['customer_name'],
+                            'phone'         => $parsed['phone'],
+                            'area'          => $parsed['area'],
+                            'profile'       => $profName,
+                            'validity'      => $useVal,
+                            'prev_expiry'   => 'Pending (' . $useVal . ')',
+                            'new_expiry'    => $parsed['expiry_iso'],
+                            'actor'         => 'system',
+                            'actor_role'    => 'system',
+                            'note'          => 'First login activated (' . $useVal . ')' . ($needsMacLock ? ' & MAC locked' : ''),
+                        ));
+                    }
                 }
             }
         }
@@ -740,6 +793,22 @@ function ngwSyncPppoeLifecycle($API, &$prefetchedSecrets = null, &$prefetchedAct
                         'target'  => $uName,
                         'profile' => $profName,
                         'status'  => 'Auto-Removed on Expiry',
+                    ));
+                }
+                if (function_exists('ngwRecordPppoeHistory')) {
+                    ngwRecordPppoeHistory($session, array(
+                        'action'        => 'expired',
+                        'username'      => $uName,
+                        'customer_name' => $parsed['customer_name'],
+                        'phone'         => $parsed['phone'],
+                        'area'          => $parsed['area'],
+                        'profile'       => $profName,
+                        'validity'      => $parsed['validity'],
+                        'prev_expiry'   => $parsed['expiry_iso'],
+                        'new_expiry'    => '',
+                        'actor'         => 'system',
+                        'actor_role'    => 'system',
+                        'note'          => 'Auto-removed on expiry (profile policy)',
                     ));
                 }
             } else {
@@ -768,6 +837,22 @@ function ngwSyncPppoeLifecycle($API, &$prefetchedSecrets = null, &$prefetchedAct
                             'target'  => $uName,
                             'profile' => $profName,
                             'status'  => 'Auto-Disabled on Expiry',
+                        ));
+                    }
+                    if (function_exists('ngwRecordPppoeHistory')) {
+                        ngwRecordPppoeHistory($session, array(
+                            'action'        => 'expired',
+                            'username'      => $uName,
+                            'customer_name' => $parsed['customer_name'],
+                            'phone'         => $parsed['phone'],
+                            'area'          => $parsed['area'],
+                            'profile'       => $profName,
+                            'validity'      => $parsed['validity'],
+                            'prev_expiry'   => $parsed['expiry_iso'],
+                            'new_expiry'    => '',
+                            'actor'         => 'system',
+                            'actor_role'    => 'system',
+                            'note'          => 'Auto-disabled on expiry',
                         ));
                     }
                 }
@@ -845,7 +930,10 @@ function ngwClassifyPppoeSecret($s, $activeUserMap, $profilesByName = array(), $
 /**
  * Compute Dashboard PPPoE Summary Box metrics consistently with pppoe/users.php.
  */
-function ngwGetPppoeDashboardStats($API, $runSync = true) {
+function ngwGetPppoeDashboardStats($API, $runSync = true, $session = '') {
+    if ($session === '' && isset($_GET['session'])) {
+        $session = trim((string)$_GET['session']);
+    }
     $stats = array(
         'total'    => 0,
         'active'   => 0,
@@ -862,7 +950,21 @@ function ngwGetPppoeDashboardStats($API, $runSync = true) {
     $actives = $API->comm('/ppp/active/print');
 
     if ($runSync) {
-        ngwSyncPppoeLifecycle($API, $secrets, $actives, $profiles);
+        // Throttle automatic dashboard lifecycle writes to at most once every 60s per router
+        $shouldSync = true;
+        $syncKey = $session !== '' ? preg_replace('/[^a-zA-Z0-9_\-\.]/', '_', $session) : 'default';
+        $syncStampFile = dirname(__DIR__) . '/data/pppoe_lifecycle_sync.json';
+        $syncStamps = file_exists($syncStampFile) ? @json_decode(@file_get_contents($syncStampFile), true) : array();
+        if (!is_array($syncStamps)) $syncStamps = array();
+        $nowS = time();
+        if (isset($syncStamps[$syncKey]) && ($nowS - (int)$syncStamps[$syncKey]) < 60) {
+            $shouldSync = false;
+        }
+        if ($shouldSync) {
+            ngwSyncPppoeLifecycle($API, $secrets, $actives, $profiles, $session);
+            $syncStamps[$syncKey] = $nowS;
+            @file_put_contents($syncStampFile, json_encode($syncStamps), LOCK_EX);
+        }
     }
 
     $profilesByName = ngwMapProfilesByName($profiles);

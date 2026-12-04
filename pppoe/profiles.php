@@ -49,18 +49,18 @@ if (is_array($secrets)) {
       <div class="card-header">
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
           <h3 style="margin:0;">
-            <i class="fa fa-pie-chart"></i> <?= $isBn ? 'পিপিপিওই প্রোফাইল' : 'PPPoE Profiles'; ?>
+            <i class="fa fa-pie-chart"></i> <?= $isBn ? 'পিপিপিওই প্যাকেজ' : 'PPPoE Packages'; ?>
             <span style="font-size:12px; opacity:0.85; font-weight:normal;">(<?= (int)$totalProfiles . ($isBn ? ' টি' : ($totalProfiles < 2 ? ' item' : ' items')); ?>)</span>
             <span style="font-size: 14px">
               <?php if ($canManageProfiles) { ?>
-              &nbsp; | &nbsp; <a href="./?pppoe=add-profile&session=<?= urlencode($session); ?>" title="Add PPPoE Profile"><i class="fa fa-plus-circle"></i> <?= $isBn ? 'প্রোফাইল যুক্ত করুন' : 'Add Profile'; ?></a>
+              &nbsp; | &nbsp; <a href="./?pppoe=add-profile&session=<?= urlencode($session); ?>" title="Add PPPoE Package"><i class="fa fa-plus-circle"></i> <?= $isBn ? 'প্যাকেজ যুক্ত করুন' : 'Add Package'; ?></a>
               <?php } ?>
               &nbsp; | &nbsp; <a href="./?pppoe=profiles&session=<?= urlencode($session); ?>" title="Refresh"><i class="fa fa-refresh"></i> <?= $isBn ? 'রিলোড' : 'Reload'; ?></a>
             </span>
             <small id="loader" style="display: none;"><i><i class='fa fa-circle-o-notch fa-spin'></i> Processing... </i></small>
           </h3>
           <div style="display:inline-flex; align-items:center; gap:4px;">
-            <input type="text" id="filterTable" class="form-control" style="width:180px; height:28px; font-size:11px; padding:2px 8px; border-radius:3px;" placeholder="<?= $isBn ? 'প্রোফাইল সার্চ...' : 'Search profiles...'; ?>">
+            <input type="text" id="filterTable" class="form-control" style="width:180px; height:28px; font-size:11px; padding:2px 8px; border-radius:3px;" placeholder="<?= $isBn ? 'প্যাকেজ সার্চ...' : 'Search packages...'; ?>">
           </div>
         </div>
       </div>

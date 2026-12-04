@@ -360,7 +360,7 @@
             "remote-address": "",
             "caller-id": "B0:BE:76:12:34:08",
             "disabled": "true",
-            "comment": "exp:2026-11-29 21:46:39 | val:30d | cust:Jamal Hossain | phone:01833-998877 | area:Block-B South | by:admin | note:Expired Account (EXPIRED)"
+            "comment": "exp:2026-11-29 21:46:39 | val:30d | cust:Jamal Hossain | phone:01833-998877 | area:Block-B South | by:admin | note:Expired Account"
         },
         {
             ".id": "*9",
@@ -444,14 +444,6 @@
             "interval": "00:02:00",
             "on-event": ":log info \"Virtual Monitor OK\"",
             "disabled": "false"
-        },
-        {
-            "name": "NGW-PPPoE-Scheduler",
-            "start-time": "startup",
-            "interval": "00:05:00",
-            "on-event": "NGW-PPPoE-Monitor",
-            "policy": "read,write,policy,test",
-            ".id": "*1C4A"
         }
     ],
     "scripts": [

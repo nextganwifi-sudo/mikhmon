@@ -56,6 +56,7 @@ if (!function_exists('password_verify')) {
 function getAllMikhmonPermissionCategories() {
     return array(
         'Hotspot Management' => array(
+            'manage_hotspot'      => 'Hotspot Master Access (Enable/Disable Entire Hotspot Section)',
             'view_dashboard'      => 'View Dashboard & System Resource',
             'view_users'          => 'View Hotspot Users & Voucher Lists',
             'add_user'            => 'Add Single Hotspot User',
@@ -93,6 +94,7 @@ function getAllMikhmonPermissionCategories() {
             'manage_pppoe_profiles'     => 'Add, Edit & Delete PPPoE Profiles (Validity, MAC Lock & IP Pool)',
             'view_pppoe_active'         => 'View Online / Active PPPoE Sessions',
             'disconnect_pppoe_active'   => 'Disconnect Online PPPoE User',
+            'view_pppoe_history'        => 'View PPPoE Recharge & User Activity History (Includes Deleted Users)',
         ),
         'Template & Logo Management' => array(
             'use_assigned_template'     => 'Use Assigned Voucher Template',
@@ -159,6 +161,7 @@ function getMikhmonPermissionSectionsMeta() {
             'short_en' => 'Hotspot',
             'short_bn' => 'হটস্পট',
             'items_bn' => array(
+                'manage_hotspot'      => 'হটস্পট মাস্টার অ্যাক্সেস (পুরো Hotspot সেকশন চালু/বন্ধ)',
                 'view_dashboard'      => 'ড্যাশবোর্ড ও সিস্টেম রিসোর্স দেখা',
                 'view_users'          => 'হটস্পট ইউজার ও ভাউচার লিস্ট দেখা',
                 'add_user'            => 'সিঙ্গেল হটস্পট ইউজার যোগ করা',
@@ -218,6 +221,7 @@ function getMikhmonPermissionSectionsMeta() {
                 'manage_pppoe_profiles'     => 'পিপিপি প্রোফাইল তৈরি, এডিট ও ডিলিট (মেয়াদ, ম্যাক লক ও IP পুল)',
                 'view_pppoe_active'         => 'অনলাইন / অ্যাক্টিভ পিপিপি সেশন দেখা',
                 'disconnect_pppoe_active'   => 'অনলাইন পিপিপি ইউজার ডিসকানেক্ট করা',
+                'view_pppoe_history'        => 'পিপিপি রিচার্জ ও ইউজার অ্যাক্টিভিটি হিস্ট্রি দেখা (ডিলিট ইউজারসহ)',
             ),
         ),
         'Template & Logo Management' => array(
@@ -449,6 +453,17 @@ function sanitizeResellerPermissions($permMap) {
         if (!array_key_exists('switch_language_theme', $permMap)) {
             $permMap['switch_language_theme'] = true;
         }
+        if (!array_key_exists('manage_hotspot', $permMap)) {
+            $permMap['manage_hotspot'] = !empty($permMap['view_users'])
+                || !empty($permMap['add_user'])
+                || !empty($permMap['generate_voucher'])
+                || !empty($permMap['reset_voucher'])
+                || !empty($permMap['view_profiles'])
+                || !empty($permMap['view_active'])
+                || !empty($permMap['view_hosts'])
+                || !empty($permMap['view_ipbinding'])
+                || !empty($permMap['view_cookies']);
+        }
         if (!array_key_exists('view_pppoe_dashboard', $permMap) && !empty($permMap['manage_pppoe']) && !empty($permMap['view_dashboard']) && !empty($permMap['view_pppoe_users'])) {
             $permMap['view_pppoe_dashboard'] = true;
         }
@@ -460,8 +475,180 @@ function sanitizeResellerPermissions($permMap) {
                 $clean[$k] = !empty($permMap[$k]);
             }
         }
+        // Strict Master Module Gates: if Hotspot or PPPoE master is OFF, zero out all sub-permissions of that module
+        if (empty($clean['manage_hotspot'])) {
+            foreach (ngwGetHotspotModulePermissionKeys() as $hsSubKey) {
+                if (array_key_exists($hsSubKey, $clean)) {
+                    $clean[$hsSubKey] = false;
+                }
+            }
+        }
+        if (empty($clean['manage_pppoe'])) {
+            foreach (ngwGetPppoeModulePermissionKeys() as $ppSubKey) {
+                if (array_key_exists($ppSubKey, $clean)) {
+                    $clean[$ppSubKey] = false;
+                }
+            }
+        }
     }
     return $clean;
+}
+
+/**
+ * Central list of all Hotspot-only permission keys gated by manage_hotspot.
+ * Shared router/system permissions (view_dashboard, view_dhcp, view_traffic, scheduler, reboot, own profile/theme)
+ * remain independent so PPPoE-only users still get a clean, full-featured Dashboard & Router experience.
+ */
+function ngwGetHotspotModulePermissionKeys() {
+    return array(
+        'view_users',
+        'add_user',
+        'generate_voucher',
+        'edit_user',
+        'delete_user',
+        'enable_disable_user',
+        'reset_mac_address',
+        'reset_voucher',
+        'print_voucher',
+        'view_profiles',
+        'add_profile',
+        'edit_profile',
+        'delete_profile',
+        'view_active',
+        'disconnect_active',
+        'transfer_users_access',
+        'export_users',
+        'export_rsc_users',
+        'import_transfer_users',
+        'auto_activate_transfer_users',
+        'same_router_profile_transfer',
+        'use_assigned_template',
+        'preview_assigned_template',
+        'edit_own_template',
+        'save_own_template',
+        'publish_own_template',
+        'restore_own_template',
+        'assign_template',
+        'manage_global_templates',
+        'view_hosts',
+        'manage_hosts',
+        'bind_host_ip',
+        'view_ipbinding',
+        'manage_ipbinding',
+        'edit_ipbinding',
+        'view_cookies',
+        'delete_cookies',
+        'view_logs',
+        'view_report',
+        'export_report',
+        'delete_report',
+    );
+}
+
+/**
+ * Central list of all PPPoE-only permission keys gated by manage_pppoe.
+ */
+function ngwGetPppoeModulePermissionKeys() {
+    return array(
+        'view_pppoe_dashboard',
+        'view_pppoe_users',
+        'add_pppoe_user',
+        'edit_pppoe_user',
+        'enable_disable_pppoe_user',
+        'delete_pppoe_user',
+        'view_pppoe_profiles',
+        'manage_pppoe_profiles',
+        'view_pppoe_active',
+        'disconnect_pppoe_active',
+        'view_pppoe_history',
+    );
+}
+
+/**
+ * Resolve module_access ['hotspot' => bool, 'pppoe' => bool] for a reseller record.
+ */
+function ngwResolveResellerModuleAccess($reseller) {
+    if (is_array($reseller) && isset($reseller['module_access']) && is_array($reseller['module_access'])) {
+        return array(
+            'hotspot' => !empty($reseller['module_access']['hotspot']),
+            'pppoe'   => !empty($reseller['module_access']['pppoe']),
+        );
+    }
+    $perms = (is_array($reseller) && isset($reseller['permissions']) && is_array($reseller['permissions']))
+        ? $reseller['permissions']
+        : array();
+    $hasHs = array_key_exists('manage_hotspot', $perms)
+        ? !empty($perms['manage_hotspot'])
+        : (!empty($perms['view_users']) || !empty($perms['add_user']) || !empty($perms['generate_voucher']) || !empty($perms['reset_voucher']) || !empty($perms['view_profiles']) || !empty($perms['view_active']));
+    $hasPp = !empty($perms['manage_pppoe']);
+    return array(
+        'hotspot' => $hasHs,
+        'pppoe'   => $hasPp,
+    );
+}
+
+/**
+ * Apply master Hotspot / PPPoE module switches onto a permission map (supports Read / Write / Full / Custom modes).
+ */
+function ngwApplyResellerModuleGates($permMap, $moduleAccess = null, $mode = 'Custom') {
+    if (!is_array($permMap)) {
+        $permMap = getDefaultPermissionMap(false);
+    }
+    if (!is_array($moduleAccess)) {
+        return sanitizeResellerPermissions($permMap);
+    }
+    $allowHotspot = !empty($moduleAccess['hotspot']);
+    $allowPppoe   = !empty($moduleAccess['pppoe']);
+
+    $defaults = getDefaultPermissionGroupDefinitions();
+    $fallbackMode = in_array($mode, array('Read', 'Write', 'Full', 'Reset Voucher'), true) ? $mode : 'Write';
+    $defaultModeMap = isset($defaults[$fallbackMode]) ? $defaults[$fallbackMode] : $defaults['Write'];
+
+    if (!$allowHotspot) {
+        $permMap['manage_hotspot'] = false;
+        foreach (ngwGetHotspotModulePermissionKeys() as $hk) {
+            $permMap[$hk] = false;
+        }
+    } else {
+        $permMap['manage_hotspot'] = true;
+        if ($mode !== 'Custom') {
+            $anyHs = false;
+            foreach (ngwGetHotspotModulePermissionKeys() as $hk) {
+                if (!empty($permMap[$hk])) { $anyHs = true; break; }
+            }
+            if (!$anyHs) {
+                foreach (ngwGetHotspotModulePermissionKeys() as $hk) {
+                    if (!empty($defaultModeMap[$hk])) {
+                        $permMap[$hk] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    if (!$allowPppoe) {
+        $permMap['manage_pppoe'] = false;
+        foreach (ngwGetPppoeModulePermissionKeys() as $pk) {
+            $permMap[$pk] = false;
+        }
+    } else {
+        $permMap['manage_pppoe'] = true;
+        if ($mode !== 'Custom') {
+            $anyPp = false;
+            foreach (ngwGetPppoeModulePermissionKeys() as $pk) {
+                if (!empty($permMap[$pk])) { $anyPp = true; break; }
+            }
+            if (!$anyPp) {
+                foreach (ngwGetPppoeModulePermissionKeys() as $pk) {
+                    if (!empty($defaultModeMap[$pk])) {
+                        $permMap[$pk] = true;
+                    }
+                }
+            }
+        }
+    }
+
+    return sanitizeResellerPermissions($permMap);
 }
 
 /**
@@ -469,6 +656,7 @@ function sanitizeResellerPermissions($permMap) {
  */
 function getDefaultPermissionGroupDefinitions() {
     $readKeys = array(
+        'manage_hotspot',
         'view_dashboard',
         'view_users',
         'view_profiles',
@@ -485,6 +673,7 @@ function getDefaultPermissionGroupDefinitions() {
         'view_pppoe_users',
         'view_pppoe_profiles',
         'view_pppoe_active',
+        'view_pppoe_history',
         'use_assigned_template',
         'preview_assigned_template',
         'manage_own_profile',
@@ -536,6 +725,7 @@ function getDefaultPermissionGroupDefinitions() {
     }
 
     $resetOnlyMap = getDefaultPermissionMap(false);
+    $resetOnlyMap['manage_hotspot'] = true;
     $resetOnlyMap['reset_voucher'] = true;
     $resetOnlyMap['switch_language_theme'] = true;
 
@@ -564,7 +754,7 @@ function loadPermissionGroups($forceReload = false) {
     $defaults = getDefaultPermissionGroupDefinitions();
     $path = getPermissionGroupsStoragePath();
     if (!file_exists($path)) {
-        @file_put_contents($path, json_encode($defaults, JSON_PRETTY_PRINT));
+        @file_put_contents($path, json_encode($defaults, JSON_PRETTY_PRINT), LOCK_EX);
         $GLOBALS['NGW_CACHE_PERM_GROUPS'] = $defaults;
         return $defaults;
     }
@@ -596,7 +786,7 @@ function savePermissionGroups($groups) {
         $src = isset($groups[$mode]) && is_array($groups[$mode]) ? $groups[$mode] : $defaults[$mode];
         $toSave[$mode] = sanitizeResellerPermissions($src);
     }
-    $ok = @file_put_contents(getPermissionGroupsStoragePath(), json_encode($toSave, JSON_PRETTY_PRINT)) !== false;
+    $ok = @file_put_contents(getPermissionGroupsStoragePath(), json_encode($toSave, JSON_PRETTY_PRINT), LOCK_EX) !== false;
     $GLOBALS['NGW_CACHE_PERM_GROUPS'] = $toSave;
     unset($GLOBALS['NGW_RESELLER_SYNCED']);
     return $ok;
@@ -622,6 +812,10 @@ function resolveEffectiveResellerPermissions($reseller) {
         $rawPerms = isset($reseller['permissions']) && is_array($reseller['permissions']) ? $reseller['permissions'] : getStandardSellerPermissions();
         $effective = sanitizeResellerPermissions($rawPerms);
     }
+    // Apply per-reseller Hotspot / PPPoE master module toggles if configured
+    if (is_array($reseller) && isset($reseller['module_access']) && is_array($reseller['module_access'])) {
+        $effective = ngwApplyResellerModuleGates($effective, $reseller['module_access'], $mode);
+    }
     if (is_array($reseller)) {
         $creatorId = isset($reseller['created_by_admin_id']) ? trim((string)$reseller['created_by_admin_id']) : '';
         $creatorUser = isset($reseller['created_by_admin_username']) ? trim((string)$reseller['created_by_admin_username']) : '';
@@ -637,7 +831,7 @@ function resolveEffectiveResellerPermissions($reseller) {
             }
         }
     }
-    return $effective;
+    return sanitizeResellerPermissions($effective);
 }
 
 /**
@@ -891,7 +1085,7 @@ function loadResellers($forceReload = false) {
         // Never provision publicly known demo reseller credentials on a fresh installation.
         // Existing deployments retain their resellers.json through the safe-update backup/restore flow.
         $seed = array();
-        @file_put_contents($path, json_encode($seed, JSON_PRETTY_PRINT));
+        @file_put_contents($path, json_encode($seed, JSON_PRETTY_PRINT), LOCK_EX);
         return $seed;
     }
 
@@ -959,7 +1153,7 @@ function loadResellers($forceReload = false) {
     }
 
     if ($needsSave) {
-        @file_put_contents($path, json_encode(array_values($decoded), JSON_PRETTY_PRINT));
+        @file_put_contents($path, json_encode(array_values($decoded), JSON_PRETTY_PRINT), LOCK_EX);
     }
     $GLOBALS['NGW_CACHE_RESELLERS'] = $decoded;
     return $decoded;
@@ -1006,7 +1200,7 @@ function getNextResellerId($resellers) {
 function saveResellers($resellers) {
     $path = getResellersStoragePath();
     $cleanList = array_values($resellers);
-    $ok = @file_put_contents($path, json_encode($cleanList, JSON_PRETTY_PRINT)) !== false;
+    $ok = @file_put_contents($path, json_encode($cleanList, JSON_PRETTY_PRINT), LOCK_EX) !== false;
     $GLOBALS['NGW_CACHE_RESELLERS'] = $cleanList;
     unset($GLOBALS['NGW_RESELLER_SYNCED']);
     return $ok;
@@ -1128,7 +1322,7 @@ function saveBackupAdminCredentials($username2, $plainPassword2) {
         'password_hash' => $pHash,
         'updated_at' => date('Y-m-d H:i:s'),
     );
-    return @file_put_contents(getBackupAdminStoragePath(), json_encode($data, JSON_PRETTY_PRINT)) !== false;
+    return @file_put_contents(getBackupAdminStoragePath(), json_encode($data, JSON_PRETTY_PRINT), LOCK_EX) !== false;
 }
 
 /**
@@ -1236,7 +1430,7 @@ function getAdminShortcutPermissionGroups() {
             'icon'     => 'fa-wifi',
             'color'    => '#0ea5e9',
             'keys'     => array(
-                'view_users', 'add_user', 'generate_voucher', 'edit_user', 'delete_user',
+                'manage_hotspot', 'view_users', 'add_user', 'generate_voucher', 'edit_user', 'delete_user',
                 'enable_disable_user', 'reset_voucher', 'reset_mac_address', 'print_voucher',
                 'transfer_users_access', 'export_users', 'export_rsc_users', 'import_transfer_users',
                 'auto_activate_transfer_users', 'same_router_profile_transfer', 'view_profiles',
@@ -1244,7 +1438,8 @@ function getAdminShortcutPermissionGroups() {
                 'view_hosts', 'manage_hosts', 'bind_host_ip', 'view_ipbinding', 'manage_ipbinding',
                 'edit_ipbinding', 'view_cookies', 'delete_cookies', 'use_assigned_template',
                 'preview_assigned_template', 'edit_own_template', 'save_own_template',
-                'publish_own_template', 'restore_own_template', 'assign_template', 'manage_global_templates'
+                'publish_own_template', 'restore_own_template', 'assign_template', 'manage_global_templates',
+                'view_logs', 'view_report', 'export_report', 'delete_report'
             ),
         ),
         'pppoe' => array(
@@ -1252,15 +1447,15 @@ function getAdminShortcutPermissionGroups() {
             'title_bn' => 'পিপিপি পারমিশন (PPP / PPPoE)',
             'short_en' => 'PPP',
             'short_bn' => 'পিপিপি',
-            'desc_en'  => 'Full PPPoE access (Dashboard Box, Users, Profiles & Online Sessions)',
-            'desc_bn'  => 'পিপিপি (PPPoE)-এর সবকিছু করতে পারবে (ড্যাশবোর্ড বক্স, ইউজার, প্রোফাইল ও অনলাইন সেশন)',
+            'desc_en'  => 'Full PPPoE access (Dashboard Box, Users, Packages, Online Sessions & History)',
+            'desc_bn'  => 'পিপিপি (PPPoE)-এর সবকিছু করতে পারবে (ড্যাশবোর্ড বক্স, ইউজার, প্যাকেজ, অনলাইন ও হিস্ট্রি)',
             'icon'     => 'fa-plug',
             'color'    => '#8b5cf6',
             'keys'     => array(
                 'manage_pppoe', 'view_pppoe_dashboard', 'view_pppoe_users', 'add_pppoe_user',
                 'edit_pppoe_user', 'delete_pppoe_user', 'enable_disable_pppoe_user',
                 'view_pppoe_profiles', 'manage_pppoe_profiles', 'view_pppoe_active',
-                'disconnect_pppoe_active'
+                'disconnect_pppoe_active', 'view_pppoe_history'
             ),
         ),
         'reseller' => array(
@@ -1405,6 +1600,21 @@ function resolveEffectiveAdminPermissions($admRecord) {
             $map[$disKey] = false;
         }
     }
+    // Enforce strict master module gates for Sub-Admin
+    if (empty($map['manage_hotspot'])) {
+        foreach (ngwGetHotspotModulePermissionKeys() as $hsSubKey) {
+            if (array_key_exists($hsSubKey, $map)) {
+                $map[$hsSubKey] = false;
+            }
+        }
+    }
+    if (empty($map['manage_pppoe'])) {
+        foreach (ngwGetPppoeModulePermissionKeys() as $ppSubKey) {
+            if (array_key_exists($ppSubKey, $map)) {
+                $map[$ppSubKey] = false;
+            }
+        }
+    }
     return $map;
 }
 
@@ -1496,7 +1706,7 @@ function loadAdminUsers($forceReload = false) {
                 'updated_at' => date('Y-m-d H:i:s'),
             );
         }
-        @file_put_contents($path, json_encode($admins, JSON_PRETTY_PRINT));
+        @file_put_contents($path, json_encode($admins, JSON_PRETTY_PRINT), LOCK_EX);
     }
 
     // Guarantee at least one Super Admin account always exists
@@ -2447,8 +2657,15 @@ function hasResellerPermission($permKey) {
         $admPerms = isset($_SESSION['mikhmon_permissions']) && is_array($_SESSION['mikhmon_permissions'])
             ? $_SESSION['mikhmon_permissions']
             : resolveEffectiveAdminPermissions(getCurrentAdminRecord());
-        if ($permKey !== 'manage_pppoe' && strpos($permKey, 'pppoe') !== false) {
+        // Strict Master PPPoE Gate: when manage_pppoe is OFF, ALL PPPoE permissions (including view_*) are denied
+        if ($permKey !== 'manage_pppoe' && in_array($permKey, ngwGetPppoeModulePermissionKeys(), true)) {
             if (empty($admPerms['manage_pppoe'])) {
+                return false;
+            }
+        }
+        // Strict Master Hotspot Gate: when manage_hotspot is OFF, ALL Hotspot permissions are denied
+        if ($permKey !== 'manage_hotspot' && in_array($permKey, ngwGetHotspotModulePermissionKeys(), true)) {
+            if (empty($admPerms['manage_hotspot'])) {
                 return false;
             }
         }
@@ -2465,9 +2682,15 @@ function hasResellerPermission($permKey) {
 
     $perms = isset($_SESSION['mikhmon_permissions']) && is_array($_SESSION['mikhmon_permissions']) ? $_SESSION['mikhmon_permissions'] : array();
 
-    // Master PPPoE Gate: If the reseller lacks master PPPoE permission, all PPPoE features are hidden and denied
-    if ($permKey !== 'manage_pppoe' && strpos($permKey, 'pppoe') !== false) {
+    // Strict Master PPPoE Gate: when manage_pppoe is OFF, ALL PPPoE permissions (including view_*) are denied
+    if ($permKey !== 'manage_pppoe' && in_array($permKey, ngwGetPppoeModulePermissionKeys(), true)) {
         if (empty($perms['manage_pppoe'])) {
+            return false;
+        }
+    }
+    // Strict Master Hotspot Gate: when manage_hotspot is OFF, ALL Hotspot permissions are denied
+    if ($permKey !== 'manage_hotspot' && in_array($permKey, ngwGetHotspotModulePermissionKeys(), true)) {
+        if (empty($perms['manage_hotspot'])) {
             return false;
         }
     }
@@ -2777,6 +3000,7 @@ function isResetOnlyReseller() {
         'manage_pppoe_profiles',
         'view_pppoe_active',
         'disconnect_pppoe_active',
+        'view_pppoe_history',
         'edit_own_template',
         'save_own_template',
         'publish_own_template',
@@ -2802,6 +3026,18 @@ function getResellerDefaultFallbackUrl($session = '') {
     if ($safeSession !== '' && canAccessRouterSession($safeSession)) {
         if (hasResellerPermission('view_dashboard')) {
             return './?session=' . urlencode($safeSession);
+        }
+        if (hasResellerPermission('view_pppoe_users')) {
+            return './?pppoe=users&session=' . urlencode($safeSession);
+        }
+        if (hasResellerPermission('view_pppoe_active')) {
+            return './?pppoe=active&session=' . urlencode($safeSession);
+        }
+        if (hasResellerPermission('view_pppoe_profiles')) {
+            return './?pppoe=profiles&session=' . urlencode($safeSession);
+        }
+        if (hasResellerPermission('view_pppoe_history')) {
+            return './?pppoe=history&session=' . urlencode($safeSession);
         }
         if (hasResellerPermission('view_users')) {
             return './?hotspot=users&profile=all&session=' . urlencode($safeSession);

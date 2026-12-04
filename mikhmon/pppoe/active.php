@@ -28,13 +28,13 @@ if ($session === '' || !canAccessRouterSession($session)) {
 $isRouterConnected = (isset($API) && is_object($API) && !empty($API->connected));
 $isBn = (isset($langid) && $langid === 'bn');
 
-// Sync first-login activations, MAC locks & expiry on connected router
-if ($isRouterConnected) {
-  @ngwSyncPppoeLifecycle($API);
-}
-
-// Fetch active sessions from MikroTik
+// Fetch active sessions once and sync first-login activations, MAC locks & expiry
 $actives = $isRouterConnected ? $API->comm("/ppp/active/print") : array();
+if ($isRouterConnected) {
+  $prefSecrets = null;
+  $prefProfiles = null;
+  @ngwSyncPppoeLifecycle($API, $prefSecrets, $actives, $prefProfiles, $session);
+}
 $pppoeActives = array();
 if (is_array($actives)) {
   foreach ($actives as $act) {
@@ -77,19 +77,7 @@ $canDisconnectActive = hasResellerPermission('disconnect_pppoe_active');
           </div>
         <?php } ?>
 
-        <!-- Stat Box -->
-        <div class="row mr-b-10">
-          <div class="col-4 col-box-6">
-            <div class="box bg-blue bmh-75">
-              <a href="./?pppoe=active&session=<?= urlencode($session); ?>">
-                <h1><?= $totalActive; ?> <span style="font-size: 14px;"><?= $isBn ? 'অনলাইন' : 'Online'; ?></span></h1>
-                <div><i class="fa fa-wifi"></i> <?= $isBn ? 'অনলাইন ইউজার' : 'Online Users'; ?></div>
-              </a>
-            </div>
-          </div>
-        </div>
-
-        <div class="overflow box-bordered" style="max-height:72vh;">
+        <div class="overflow box-bordered" style="max-height:74vh;">
           <table class="table table-bordered table-hover text-nowrap" id="dataTable" style="font-size:12px; margin-bottom:0;">
             <thead style="background:rgba(255,255,255,0.04);">
               <tr>

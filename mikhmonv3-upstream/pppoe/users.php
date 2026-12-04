@@ -20,8 +20,9 @@ include_once __DIR__ . '/../include/reseller_acl.php';
 include_once __DIR__ . '/../include/pppoe_helper.php';
 include_once __DIR__ . '/../lib/formatbytesbites.php';
 
-requireResellerPermission('manage_pppoe', './admin.php?id=sessions');
-requireResellerPermission('view_pppoe_users', './admin.php?id=sessions');
+if (!hasResellerPermission('view_pppoe_users') && !hasResellerPermission('manage_pppoe')) {
+    requireResellerPermission('view_pppoe_users', './admin.php?id=sessions');
+}
 
 $session = isset($_GET['session']) ? (string)$_GET['session'] : '';
 if ($session === '' || !canAccessRouterSession($session)) {
@@ -47,11 +48,19 @@ if (!$isRouterConnected) {
         ? "রাউটার <b>" . htmlspecialchars($session) . "</b> অফলাইন অথবা API পোর্ট ৮৭২৮ এ পৌঁছানো যাচ্ছে না।"
         : "Router <b>" . htmlspecialchars($session) . "</b> is offline or unreachable via API port 8728.";
 } else {
-    @ngwDeployPppoeMonitorScript($API);
+    @ngwDeployPppoeMonitorScript($API, $session);
 }
 
 $actionMsg = '';
 $actionErr = '';
+if (isset($_GET['msg']) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    $gMsg = trim((string)$_GET['msg']);
+    if ($gMsg === 'created')  $actionMsg = $isBn ? 'নতুন পিপিওই ইউজার সফলভাবে তৈরি হয়েছে।' : 'New PPPoE user created successfully.';
+    elseif ($gMsg === 'updated')  $actionMsg = $isBn ? 'পিপিওই ইউজার সফলভাবে আপডেট হয়েছে।' : 'PPPoE user updated successfully.';
+    elseif ($gMsg === 'enabled')  $actionMsg = $isBn ? 'পিপিওই ইউজার সক্রিয় (Enabled) করা হয়েছে।' : 'PPPoE user enabled successfully.';
+    elseif ($gMsg === 'disabled') $actionMsg = $isBn ? 'পিপিওই ইউজার নিষ্ক্রিয় (Disabled) করা হয়েছে।' : 'PPPoE user disabled successfully.';
+    elseif ($gMsg === 'deleted')  $actionMsg = $isBn ? 'পিপিওই ইউজার মুছে ফেলা হয়েছে (হিস্ট্রি সংরক্ষিত আছে)।' : 'PPPoE user deleted successfully (history archived).';
+}
 
 // Process POST Actions: Toggle, Delete, Recharge, Add Area, Delete Area
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -90,12 +99,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($postAction === 'toggle' && $targetId !== '') {
             requireResellerPermission('enable_disable_pppoe_user', './?pppoe=users&session=' . urlencode($session));
             $toState = (isset($_POST['to_state']) && $_POST['to_state'] === 'yes') ? 'yes' : 'no';
+            $secSnapToggle = $API->comm('/ppp/secret/print', array('?.id' => $targetId));
+            $snapRowT = (is_array($secSnapToggle) && !empty($secSnapToggle)) ? $secSnapToggle[0] : array();
+            $parsedSnapT = ngwParsePppoeComment(isset($snapRowT['comment']) ? $snapRowT['comment'] : '');
+            $uNameT = !empty($snapRowT['name']) ? (string)$snapRowT['name'] : $targetName;
+            $uProfT = !empty($snapRowT['profile']) ? (string)$snapRowT['profile'] : 'default';
+
             $API->comm('/ppp/secret/set', array(
                 '.id' => $targetId,
                 'disabled' => $toState,
             ));
             if ($toState === 'yes') {
-                $liveActs = $API->comm('/ppp/active/print', array('?name' => $targetName));
+                $liveActs = $API->comm('/ppp/active/print', array('?name' => $uNameT));
                 if (is_array($liveActs)) {
                     foreach ($liveActs as $la) {
                         if (!empty($la['.id'])) {
@@ -105,13 +120,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             }
             $actionMsg = $isBn
-                ? "ইউজার <b>" . htmlspecialchars($targetName) . "</b> সফলভাবে " . ($toState === 'yes' ? 'নিষ্ক্রিয় (Disabled)' : 'সক্রিয় (Enabled)') . " করা হয়েছে।"
-                : "User <b>" . htmlspecialchars($targetName) . "</b> has been " . ($toState === 'yes' ? 'disabled' : 'enabled') . ".";
+                ? "ইউজার <b>" . htmlspecialchars($uNameT) . "</b> সফলভাবে " . ($toState === 'yes' ? 'নিষ্ক্রিয় (Disabled)' : 'সক্রিয় (Enabled)') . " করা হয়েছে।"
+                : "User <b>" . htmlspecialchars($uNameT) . "</b> has been " . ($toState === 'yes' ? 'disabled' : 'enabled') . ".";
             if (function_exists('ngwRecordActivity')) {
                 ngwRecordActivity('pppoe_status_changed', array(
-                    'target' => $targetName,
+                    'target' => $uNameT,
                     'status' => $toState === 'yes' ? 'Disabled' : 'Enabled',
                     'router' => $session,
+                ));
+            }
+            if (function_exists('ngwRecordPppoeHistory')) {
+                ngwRecordPppoeHistory($session, array(
+                    'action'        => ($toState === 'yes') ? 'disabled' : 'enabled',
+                    'username'      => $uNameT,
+                    'customer_name' => $parsedSnapT['customer_name'] !== '' ? $parsedSnapT['customer_name'] : $uNameT,
+                    'phone'         => $parsedSnapT['phone'],
+                    'area'          => $parsedSnapT['area'],
+                    'profile'       => $uProfT,
+                    'validity'      => $parsedSnapT['validity'],
+                    'prev_expiry'   => $parsedSnapT['expiry_iso'],
+                    'new_expiry'    => $parsedSnapT['expiry_iso'],
+                    'note'          => ($toState === 'yes') ? 'User manually disabled' : 'User manually enabled',
                 ));
             }
         } elseif ($postAction === 'recharge' && $targetId !== '') {
@@ -127,7 +156,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $uNameRec = isset($secRow['name']) ? (string)$secRow['name'] : $targetName;
                 $uProfRec = isset($secRow['profile']) && $secRow['profile'] !== '' ? (string)$secRow['profile'] : 'default';
                 $parsedPrev = ngwParsePppoeComment(isset($secRow['comment']) ? $secRow['comment'] : '');
-                $actor = isset($_SESSION['mikhmon_reseller_user']) ? $_SESSION['mikhmon_reseller_user'] : 'admin';
+                $actorInfoRc = function_exists('ngwPppoeCurrentActor') ? ngwPppoeCurrentActor() : array('username' => 'admin', 'role' => 'admin');
+                $actor = $actorInfoRc['username'];
 
                 if ($rechargeMode === 'full_cycle') {
                     $rawProfsRc = $API->comm('/ppp/profile/print');
@@ -165,6 +195,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 'validity' => $cycleVal,
                             ));
                         }
+                        if (function_exists('ngwRecordPppoeHistory')) {
+                            ngwRecordPppoeHistory($session, array(
+                                'action'        => 'recharged',
+                                'username'      => $uNameRec,
+                                'customer_name' => $parsedPrev['customer_name'] !== '' ? $parsedPrev['customer_name'] : $uNameRec,
+                                'phone'         => $parsedPrev['phone'],
+                                'area'          => $parsedPrev['area'],
+                                'profile'       => $uProfRec,
+                                'recharge_mode' => 'full_cycle',
+                                'recharge_days' => ngwPppoeValidityToDays($cycleVal),
+                                'validity'      => $cycleVal,
+                                'prev_expiry'   => $parsedPrev['expiry_iso'],
+                                'new_expiry'    => 'Pending (' . $cycleVal . ')',
+                                'note'          => 'Full cycle recharge (' . $cycleVal . ')',
+                            ));
+                        }
                     }
                 } else {
                     $rcDays = isset($_POST['recharge_days']) ? (int)trim((string)$_POST['recharge_days']) : 0;
@@ -197,12 +243,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 'expiry' => $expData['iso'],
                             ));
                         }
+                        if (function_exists('ngwRecordPppoeHistory')) {
+                            ngwRecordPppoeHistory($session, array(
+                                'action'        => 'recharged',
+                                'username'      => $uNameRec,
+                                'customer_name' => $parsedPrev['customer_name'] !== '' ? $parsedPrev['customer_name'] : $uNameRec,
+                                'phone'         => $parsedPrev['phone'],
+                                'area'          => $parsedPrev['area'],
+                                'profile'       => $uProfRec,
+                                'recharge_mode' => 'manual_days',
+                                'recharge_days' => $rcDays,
+                                'validity'      => $rcDays . 'd',
+                                'prev_expiry'   => $parsedPrev['expiry_iso'],
+                                'new_expiry'    => $expData['iso'],
+                                'note'          => 'Manual recharge: +' . $rcDays . ' day(s)',
+                            ));
+                        }
                     }
                 }
             }
         } elseif ($postAction === 'delete' && $targetId !== '') {
             requireResellerPermission('delete_pppoe_user', './?pppoe=users&session=' . urlencode($session));
-            $liveActs = $API->comm('/ppp/active/print', array('?name' => $targetName));
+            // Capture full snapshot BEFORE removing so history remains permanently intact
+            $secSnapDel = $API->comm('/ppp/secret/print', array('?.id' => $targetId));
+            $snapRowD = (is_array($secSnapDel) && !empty($secSnapDel)) ? $secSnapDel[0] : array();
+            $parsedSnapD = ngwParsePppoeComment(isset($snapRowD['comment']) ? $snapRowD['comment'] : '');
+            $uNameD = !empty($snapRowD['name']) ? (string)$snapRowD['name'] : $targetName;
+            $uProfD = !empty($snapRowD['profile']) ? (string)$snapRowD['profile'] : 'default';
+
+            $liveActs = $API->comm('/ppp/active/print', array('?name' => $uNameD));
             if (is_array($liveActs)) {
                 foreach ($liveActs as $la) {
                     if (!empty($la['.id'])) {
@@ -212,11 +281,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $API->comm('/ppp/secret/remove', array('.id' => $targetId));
             $actionMsg = $isBn
-                ? "ইউজার <b>" . htmlspecialchars($targetName) . "</b> সফলভাবে মুছে ফেলা হয়েছে।"
-                : "User <b>" . htmlspecialchars($targetName) . "</b> deleted successfully.";
+                ? "ইউজার <b>" . htmlspecialchars($uNameD) . "</b> সফলভাবে মুছে ফেলা হয়েছে (হিস্ট্রি সংরক্ষিত আছে)।"
+                : "User <b>" . htmlspecialchars($uNameD) . "</b> deleted successfully (history archived).";
             if (function_exists('ngwRecordActivity')) {
                 ngwRecordActivity('pppoe_user_deleted', array(
-                    'target' => $targetName,
+                    'target' => $uNameD,
+                    'router' => $session,
+                ));
+            }
+            if (function_exists('ngwRecordPppoeHistory')) {
+                ngwRecordPppoeHistory($session, array(
+                    'action'        => 'deleted',
+                    'username'      => $uNameD,
+                    'customer_name' => $parsedSnapD['customer_name'] !== '' ? $parsedSnapD['customer_name'] : $uNameD,
+                    'phone'         => $parsedSnapD['phone'],
+                    'area'          => $parsedSnapD['area'],
+                    'profile'       => $uProfD,
+                    'validity'      => $parsedSnapD['validity'],
+                    'prev_expiry'   => $parsedSnapD['expiry_iso'],
+                    'new_expiry'    => '',
+                    'note'          => 'User permanently removed from router (history archived)',
                 ));
             }
         }
@@ -229,7 +313,7 @@ $rawSecrets  = $isRouterConnected ? $API->comm('/ppp/secret/print') : array();
 $rawActive   = $isRouterConnected ? $API->comm('/ppp/active/print') : array();
 
 if ($isRouterConnected) {
-    @ngwSyncPppoeLifecycle($API, $rawSecrets, $rawActive, $rawProfiles);
+    @ngwSyncPppoeLifecycle($API, $rawSecrets, $rawActive, $rawProfiles, $session);
 }
 
 $profilesByName = ngwMapProfilesByName($rawProfiles);
@@ -250,6 +334,7 @@ $profileList = array();
 $countTotal = 0;
 $countActive = 0;
 $countOnline = 0;
+$countOffline = 0;
 $countExpired = 0;
 $countDisabled = 0;
 
@@ -288,10 +373,13 @@ if (is_array($rawSecrets)) {
             $countDisabled++;
         } else {
             $countActive++;
+            if ($isOffline) {
+                $countOffline++;
+            }
         }
 
         if ($filterStatus === 'active' && $status !== 'active') continue;
-        if ($filterStatus === 'offline' && !$isOffline) continue;
+        if ($filterStatus === 'offline' && ($status !== 'active' || !$isOffline)) continue;
         if ($filterStatus === 'expired' && $status !== 'expired') continue;
         if ($filterStatus === 'disabled' && $status !== 'disabled') continue;
         if ($filterProfile !== '' && $prof !== $filterProfile) continue;
@@ -560,26 +648,38 @@ body[data-ngw-theme="light"] .ngw-pppoe-modal-backdrop {
           <div class="bg-danger pd-5 radius-3 mr-b-10 text-white"><i class="fa fa-exclamation-triangle"></i> <?= $actionErr; ?></div>
         <?php } ?>
 
-        <!-- Compact Filter Chips & Toolbar (No Big Stat Boxes) -->
+        <?php
+          $ngwPppoeTabUrl = function ($targetStatus) use ($session, $filterProfile, $filterArea, $searchQuery) {
+            $params = array(
+              'pppoe'   => 'users',
+              'status'  => $targetStatus,
+            );
+            if ($filterProfile !== '') $params['profile'] = $filterProfile;
+            if ($filterArea !== '')    $params['area']    = $filterArea;
+            if ($searchQuery !== '')   $params['q']       = $searchQuery;
+            $params['session'] = $session;
+            return './?' . http_build_query($params);
+          };
+        ?>
+        <!-- Compact Filter Chips & Toolbar -->
         <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
           <div class="ngw-pppoe-tabs">
-            <a href="./?pppoe=users&session=<?= urlencode($session); ?>&status=all&profile=<?= urlencode($filterProfile); ?>&area=<?= urlencode($filterArea); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'all' ? 'is-active' : ''; ?>">
+            <a href="<?= htmlspecialchars($ngwPppoeTabUrl('all'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'all' ? 'is-active' : ''; ?>">
               <?= $isBn ? 'সব' : 'All'; ?> (<?= (int)$countTotal; ?>)
             </a>
-            <a href="./?pppoe=users&session=<?= urlencode($session); ?>&status=active&profile=<?= urlencode($filterProfile); ?>&area=<?= urlencode($filterArea); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'active' ? 'is-active' : ''; ?>">
+            <a href="<?= htmlspecialchars($ngwPppoeTabUrl('active'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'active' ? 'is-active' : ''; ?>">
               <i class="fa fa-check-circle text-success"></i> <?= $isBn ? 'অ্যাক্টিভ' : 'Active'; ?> (<?= (int)$countActive; ?>)
             </a>
-            <a href="./?pppoe=users&session=<?= urlencode($session); ?>&status=offline&profile=<?= urlencode($filterProfile); ?>&area=<?= urlencode($filterArea); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'offline' ? 'is-active' : ''; ?>">
-              <i class="fa fa-power-off text-warning"></i> <?= $isBn ? 'অফলাইন' : 'Offline'; ?> (<?= (int)$countTotalOffline; ?>)
+            <a href="<?= htmlspecialchars($ngwPppoeTabUrl('offline'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'offline' ? 'is-active' : ''; ?>">
+              <i class="fa fa-power-off text-warning"></i> <?= $isBn ? 'অফলাইন' : 'Offline'; ?> (<?= (int)$countOffline; ?>)
             </a>
-            <a href="./?pppoe=users&session=<?= urlencode($session); ?>&status=expired&profile=<?= urlencode($filterProfile); ?>&area=<?= urlencode($filterArea); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'expired' ? 'is-active' : ''; ?>">
+            <a href="<?= htmlspecialchars($ngwPppoeTabUrl('expired'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'expired' ? 'is-active' : ''; ?>">
               <i class="fa fa-hourglass-end text-danger"></i> <?= $isBn ? 'মেয়াদোত্তীর্ণ' : 'Expired'; ?> (<?= (int)$countExpired; ?>)
             </a>
-            <a href="./?pppoe=users&session=<?= urlencode($session); ?>&status=disabled&profile=<?= urlencode($filterProfile); ?>&area=<?= urlencode($filterArea); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'disabled' ? 'is-active' : ''; ?>">
+            <a href="<?= htmlspecialchars($ngwPppoeTabUrl('disabled'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'disabled' ? 'is-active' : ''; ?>">
               <i class="fa fa-ban text-warning"></i> <?= $isBn ? 'নিষ্ক্রিয়' : 'Disabled'; ?> (<?= (int)$countDisabled; ?>)
             </a>
           </div>
-
           <form method="get" action="./" style="display:inline-flex; align-items:center; gap:5px; margin:0; flex-wrap:wrap;">
             <input type="hidden" name="pppoe" value="users">
             <input type="hidden" name="session" value="<?= htmlspecialchars($session, ENT_QUOTES); ?>">

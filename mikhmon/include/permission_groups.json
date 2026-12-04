@@ -1,5 +1,6 @@
 {
     "Read": {
+        "manage_hotspot": true,
         "view_dashboard": true,
         "view_users": true,
         "add_user": false,
@@ -33,6 +34,7 @@
         "manage_pppoe_profiles": false,
         "view_pppoe_active": true,
         "disconnect_pppoe_active": false,
+        "view_pppoe_history": true,
         "use_assigned_template": true,
         "preview_assigned_template": true,
         "edit_own_template": false,
@@ -69,6 +71,7 @@
         "manage_global_security": false
     },
     "Write": {
+        "manage_hotspot": true,
         "view_dashboard": true,
         "view_users": true,
         "add_user": true,
@@ -102,6 +105,7 @@
         "manage_pppoe_profiles": false,
         "view_pppoe_active": true,
         "disconnect_pppoe_active": true,
+        "view_pppoe_history": true,
         "use_assigned_template": true,
         "preview_assigned_template": true,
         "edit_own_template": true,
@@ -138,6 +142,7 @@
         "manage_global_security": false
     },
     "Full": {
+        "manage_hotspot": true,
         "view_dashboard": true,
         "view_users": true,
         "add_user": true,
@@ -171,6 +176,7 @@
         "manage_pppoe_profiles": true,
         "view_pppoe_active": true,
         "disconnect_pppoe_active": true,
+        "view_pppoe_history": true,
         "use_assigned_template": true,
         "preview_assigned_template": true,
         "edit_own_template": true,
@@ -207,6 +213,7 @@
         "manage_global_security": false
     },
     "Reset Voucher": {
+        "manage_hotspot": true,
         "view_dashboard": false,
         "view_users": false,
         "add_user": false,
@@ -240,6 +247,7 @@
         "manage_pppoe_profiles": false,
         "view_pppoe_active": false,
         "disconnect_pppoe_active": false,
+        "view_pppoe_history": false,
         "use_assigned_template": false,
         "preview_assigned_template": false,
         "edit_own_template": false,

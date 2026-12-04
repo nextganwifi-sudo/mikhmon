@@ -643,9 +643,3 @@
 {"time":"2026-12-03 21:09:34","actor":"test_res_viewres","role":"reseller","action":"login","details":{"status":"Login Successful","ip":"127.0.0.1","device":"Unknown OS · Browser (Desktop)"}}
 {"time":"2026-12-03 21:09:34","actor":"test_res_noproftrans","role":"reseller","action":"login","details":{"status":"Login Successful","ip":"127.0.0.1","device":"Unknown OS · Browser (Desktop)"}}
 {"time":"2026-12-03 21:09:34","actor":"test_res_pppread","role":"reseller","action":"login","details":{"status":"Login Successful","ip":"127.0.0.1","device":"Unknown OS · Browser (Desktop)"}}
-{"time":"2026-12-03 21:47:26","actor":"mikhmon","role":"admin","action":"login","details":{"status":"Login Successful","ip":"169.254.169.126","device":"Windows 10/11 · Chrome 158 (Desktop)"}}
-{"time":"2026-12-03 21:47:29","actor":"mikhmon","role":"admin","action":"router_connected","details":{"router":"Virtual Test Lab (Local)","host":"127.0.0.2","ip":"169.254.169.126","device":"Windows 10/11 · Chrome 158 (Desktop)"}}
-{"time":"2026-12-04 03:47:30","actor":"mikhmon","role":"admin","action":"pppoe_user_expired","details":{"profile":"5Mbps-Home-500Tk","target":"jamal_old","status":"Auto-Disabled on Expiry","ip":"169.254.169.126","device":"Windows 10/11 · Chrome 158 (Desktop)"}}
-{"time":"2026-12-03 21:48:13","actor":"mikhmon","role":"admin","action":"router_connected","details":{"router":"Virtual Test Lab (Local)","host":"127.0.0.2","ip":"169.254.169.126","device":"Windows 10/11 · Chrome 158 (Desktop)"}}
-{"time":"2026-12-03 21:48:18","actor":"mikhmon","role":"admin","action":"router_connected","details":{"router":"Virtual Test Lab (Local)","host":"127.0.0.2","ip":"169.254.169.126","device":"Windows 10/11 · Chrome 158 (Desktop)"}}
-{"time":"2026-12-03 21:48:27","actor":"mikhmon","role":"admin","action":"router_connected","details":{"router":"Virtual Test Lab (Local)","host":"127.0.0.2","ip":"169.254.169.126","device":"Windows 10/11 · Chrome 158 (Desktop)"}}

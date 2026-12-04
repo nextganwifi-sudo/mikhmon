@@ -129,6 +129,11 @@ if (!isset($_SESSION["mikhmon"])) {
     $spppoe_active = "active";
     $mpage = isset($_pppoe_active) ? $_pppoe_active : "Online Users";
     $pppoemenu = "menu-open";
+  } elseif ($pppoe == "history") {
+    $mpppoe = "active";
+    $spppoe_history = "active";
+    $mpage = isset($_pppoe_history) ? $_pppoe_history : "History";
+    $pppoemenu = "menu-open";
   } elseif ($pppoe == "reset") {
     $mpppoe = "active";
     $spppoe_reset = "active";
@@ -720,7 +725,7 @@ $(document).ready(function(){
   <a href="./?session=<?= $session; ?>" class="menu <?= $shome; ?>"><i class="fa fa-dashboard"></i> <?= $_dashboard ?></a>
   <?php } ?>
   <!--hotspot-->
-  <?php if (hasResellerPermission('view_users') || hasResellerPermission('add_user') || hasResellerPermission('generate_voucher') || hasResellerPermission('view_profiles') || hasResellerPermission('add_profile') || hasResellerPermission('view_active') || hasResellerPermission('view_hosts') || hasResellerPermission('view_ipbinding') || hasResellerPermission('view_cookies')) { ?>
+  <?php if (hasResellerPermission('manage_hotspot') && (hasResellerPermission('view_users') || hasResellerPermission('add_user') || hasResellerPermission('generate_voucher') || hasResellerPermission('view_profiles') || hasResellerPermission('add_profile') || hasResellerPermission('view_active') || hasResellerPermission('view_hosts') || hasResellerPermission('view_ipbinding') || hasResellerPermission('view_cookies'))) { ?>
   <div class="dropdown-btn <?= $susers . $suserprof . $sactive . $shosts . $sipbind . $scookies; ?>"><i class="fa fa-wifi"></i> <?= isset($_hotspot_menu_label) ? $_hotspot_menu_label : (($langid === 'bn') ? 'হটস্পট' : 'Hotspot'); ?>
     <i class="fa fa-caret-down"></i>
   </div>
@@ -784,19 +789,29 @@ $(document).ready(function(){
   <?php } ?>
 
   <!--pppoe management (router-scoped)-->
-  <?php if (hasResellerPermission('manage_pppoe')) { ?>
+  <?php
+    $canSeePppoeMenu = hasResellerPermission('manage_pppoe')
+      && (hasResellerPermission('view_pppoe_users')
+      || hasResellerPermission('view_pppoe_profiles')
+      || hasResellerPermission('view_pppoe_active')
+      || hasResellerPermission('view_pppoe_history'));
+  ?>
+  <?php if ($canSeePppoeMenu) { ?>
   <div class="dropdown-btn <?= $mpppoe; ?>"><i class="fa fa-plug"></i> <?= isset($_pppoe) ? $_pppoe : 'PPPoE'; ?>
     <i class="fa fa-caret-down"></i>
   </div>
   <div class="dropdown-container <?= $pppoemenu; ?>">
     <?php if (hasResellerPermission('view_pppoe_users')) { ?>
-    <a href="./?pppoe=users&session=<?= $session; ?>" class="<?= $spppoe_users; ?>"><i class="fa fa-users"></i> <?= isset($_pppoe_users) ? $_pppoe_users : 'PPPoE Users'; ?></a>
+    <a href="./?pppoe=users&session=<?= $session; ?>" class="<?= $spppoe_users; ?>"><i class="fa fa-users"></i> <?= isset($_pppoe_users) ? $_pppoe_users : 'Users'; ?></a>
     <?php } ?>
     <?php if (hasResellerPermission('view_pppoe_profiles')) { ?>
-    <a href="./?pppoe=profiles&session=<?= $session; ?>" class="<?= $spppoe_profiles; ?>"><i class="fa fa-pie-chart"></i> <?= isset($_pppoe_profiles) ? $_pppoe_profiles : 'PPPoE Profiles'; ?></a>
+    <a href="./?pppoe=profiles&session=<?= $session; ?>" class="<?= $spppoe_profiles; ?>"><i class="fa fa-cube"></i> <?= isset($_pppoe_profiles) ? $_pppoe_profiles : 'Packages'; ?></a>
     <?php } ?>
     <?php if (hasResellerPermission('view_pppoe_active')) { ?>
-    <a href="./?pppoe=active&session=<?= $session; ?>" class="<?= $spppoe_active; ?>"><i class="fa fa-bolt"></i> <?= isset($_pppoe_active) ? $_pppoe_active : 'Active Sessions'; ?></a>
+    <a href="./?pppoe=active&session=<?= $session; ?>" class="<?= $spppoe_active; ?>"><i class="fa fa-bolt"></i> <?= isset($_pppoe_active) ? $_pppoe_active : 'Online Users'; ?></a>
+    <?php } ?>
+    <?php if (hasResellerPermission('view_pppoe_history')) { ?>
+    <a href="./?pppoe=history&session=<?= $session; ?>" class="<?= isset($spppoe_history) ? $spppoe_history : ''; ?>"><i class="fa fa-history"></i> <?= isset($_pppoe_history) ? $_pppoe_history : 'History'; ?></a>
     <?php } ?>
   </div>
   <?php } ?>

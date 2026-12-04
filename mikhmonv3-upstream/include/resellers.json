@@ -19,6 +19,7 @@
             "MikroTik-ROS6"
         ],
         "permissions": {
+            "manage_hotspot": true,
             "view_dashboard": true,
             "view_users": true,
             "add_user": true,
@@ -52,6 +53,7 @@
             "manage_pppoe_profiles": false,
             "view_pppoe_active": false,
             "disconnect_pppoe_active": false,
+            "view_pppoe_history": false,
             "use_assigned_template": true,
             "preview_assigned_template": true,
             "edit_own_template": true,
@@ -109,6 +111,7 @@
             "test"
         ],
         "permissions": {
+            "manage_hotspot": true,
             "view_dashboard": false,
             "view_users": false,
             "add_user": false,
@@ -142,6 +145,7 @@
             "manage_pppoe_profiles": false,
             "view_pppoe_active": false,
             "disconnect_pppoe_active": false,
+            "view_pppoe_history": false,
             "use_assigned_template": false,
             "preview_assigned_template": false,
             "edit_own_template": false,
@@ -199,6 +203,7 @@
             "Maruf"
         ],
         "permissions": {
+            "manage_hotspot": true,
             "view_dashboard": true,
             "view_users": true,
             "add_user": true,
@@ -232,6 +237,7 @@
             "manage_pppoe_profiles": false,
             "view_pppoe_active": false,
             "disconnect_pppoe_active": false,
+            "view_pppoe_history": false,
             "use_assigned_template": true,
             "preview_assigned_template": false,
             "edit_own_template": false,
@@ -286,6 +292,7 @@
             "Masud"
         ],
         "permissions": {
+            "manage_hotspot": true,
             "view_dashboard": false,
             "view_users": false,
             "add_user": false,
@@ -319,6 +326,7 @@
             "manage_pppoe_profiles": false,
             "view_pppoe_active": false,
             "disconnect_pppoe_active": false,
+            "view_pppoe_history": false,
             "use_assigned_template": false,
             "preview_assigned_template": false,
             "edit_own_template": false,
@@ -394,6 +402,7 @@
             "AlMidda2"
         ],
         "permissions": {
+            "manage_hotspot": true,
             "view_dashboard": true,
             "view_users": true,
             "add_user": true,
@@ -427,6 +436,7 @@
             "manage_pppoe_profiles": false,
             "view_pppoe_active": false,
             "disconnect_pppoe_active": false,
+            "view_pppoe_history": false,
             "use_assigned_template": true,
             "preview_assigned_template": true,
             "edit_own_template": false,
@@ -481,6 +491,7 @@
             "Azharul"
         ],
         "permissions": {
+            "manage_hotspot": true,
             "view_dashboard": true,
             "view_users": true,
             "add_user": true,
@@ -514,6 +525,7 @@
             "manage_pppoe_profiles": false,
             "view_pppoe_active": false,
             "disconnect_pppoe_active": false,
+            "view_pppoe_history": false,
             "use_assigned_template": false,
             "preview_assigned_template": false,
             "edit_own_template": false,

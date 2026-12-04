@@ -186,6 +186,15 @@ function collectProtectedDataFiles($rootDir) {
                 $protectedFiles[$rel] = @file_get_contents($vhFile);
             }
         }
+        $pppoeHistDir = $dataDir . '/pppoe_history';
+        if (is_dir($pppoeHistDir)) {
+            foreach (glob($pppoeHistDir . '/*.json') as $phFile) {
+                if (is_file($phFile)) {
+                    $rel = 'data/pppoe_history/' . basename($phFile);
+                    $protectedFiles[$rel] = @file_get_contents($phFile);
+                }
+            }
+        }
     }
     return $protectedFiles;
 }
@@ -201,7 +210,7 @@ function restoreProtectedDataFiles($rootDir, $protectedMap) {
         if (!is_dir($parent)) {
             @mkdir($parent, 0755, true);
         }
-        @file_put_contents($dest, $content);
+        @file_put_contents($dest, $content, LOCK_EX);
     }
 }
 

@@ -23,6 +23,7 @@ $isRouterConnected = (isset($API) && is_object($API) && !empty($API->connected))
 $profileId = isset($_GET['id']) ? trim((string)$_GET['id']) : '';
 $isEdit = ($profileId !== '');
 $isBn = (isset($langid) && $langid === 'bn');
+$pppoeProfCsrf = function_exists('ngwCsrfToken') ? ngwCsrfToken('ngw_csrf_token') : '';
 
 // Fetch IP pools for dropdown
 $pools = $isRouterConnected ? $API->comm("/ip/pool/print") : array();
@@ -45,6 +46,10 @@ if (!$isRouterConnected) {
 
 // Handle Form Submission
 if (isset($_POST['save_profile']) && $isRouterConnected) {
+  $postedProfCsrf = isset($_POST['csrf_token']) ? (string)$_POST['csrf_token'] : '';
+  if (function_exists('ngwValidateCsrf') && !ngwValidateCsrf($postedProfCsrf, 'ngw_csrf_token')) {
+    $profileError = $isBn ? 'সিকিউরিটি টোকেনের মেয়াদ শেষ বা অবৈধ। পেজ রিলোড করে আবার চেষ্টা করুন।' : 'Security token expired or invalid. Please reload the page and try again.';
+  } else {
   $name = trim((string)$_POST['name']);
   $localAddress = trim((string)$_POST['local_address']);
   $remoteAddress = trim((string)$_POST['remote_address']);
@@ -114,6 +119,7 @@ if (isset($_POST['save_profile']) && $isRouterConnected) {
       }
     }
   }
+  }
 }
 
 // Current values
@@ -159,6 +165,7 @@ $isSystem = ($valName === 'default' || $valName === 'default-encryption');
         <?php } ?>
 
         <form method="post" action="" autocomplete="off">
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($pppoeProfCsrf, ENT_QUOTES, 'UTF-8'); ?>">
           <table class="table" style="margin-bottom:0; width:100%;">
             <tr>
               <td style="width:36%; vertical-align:middle; font-weight:600; padding:8px 4px;"><?= $isBn ? 'প্রোফাইল নাম *' : 'Profile Name *'; ?></td>

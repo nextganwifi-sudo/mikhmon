@@ -36,8 +36,10 @@ if ($userId !== '' || $userNameParam !== '') {
   requireResellerPermission('add_pppoe_user', './?pppoe=users&session=' . urlencode($session));
 }
 
+$pppoeUserCsrf = function_exists('ngwCsrfToken') ? ngwCsrfToken('ngw_csrf_token') : '';
+
 if ($isRouterConnected) {
-  @ngwDeployPppoeMonitorScript($API);
+  @ngwDeployPppoeMonitorScript($API, $session);
 }
 
 // Fetch profiles, IP pools, and available areas
@@ -74,6 +76,10 @@ if ($isEdit && $isRouterConnected) {
 
 // Handle Form Submission
 if (isset($_POST['save_pppoe_user']) && $isRouterConnected) {
+  $postedCsrf = isset($_POST['csrf_token']) ? (string)$_POST['csrf_token'] : '';
+  if (function_exists('ngwValidateCsrf') && !ngwValidateCsrf($postedCsrf, 'ngw_csrf_token')) {
+    $userError = $isBn ? 'সিকিউরিটি টোকেনের মেয়াদ শেষ বা অবৈধ। পেজ রিলোড করে আবার চেষ্টা করুন।' : 'Security token expired or invalid. Please reload the page and try again.';
+  } else {
   $name = trim((string)$_POST['name']);
   $password = trim((string)$_POST['password']);
   $customerName = trim((string)$_POST['customer_name']);
@@ -110,7 +116,8 @@ if (isset($_POST['save_pppoe_user']) && $isRouterConnected) {
     }
 
     if ($userError === '') {
-      $resellerUser = isset($_SESSION['mikhmon_reseller_user']) ? $_SESSION['mikhmon_reseller_user'] : 'admin';
+      $actorData = function_exists('ngwPppoeCurrentActor') ? ngwPppoeCurrentActor() : array('username' => 'admin', 'role' => 'admin');
+      $resellerUser = $actorData['username'];
       $profMeta = isset($profilesByName[$profile]) ? $profilesByName[$profile] : array('exp_mode' => '0', 'validity' => '', 'mac_lock' => false);
       $profHasValidity = ($profMeta['exp_mode'] !== '0' && $profMeta['validity'] !== '');
 
@@ -188,6 +195,24 @@ if (isset($_POST['save_pppoe_user']) && $isRouterConnected) {
           $userError = 'Failed to update PPPoE secret: ' . (isset($res['!trap'][0]['message']) ? $res['!trap'][0]['message'] : 'MikroTik error');
         } else {
           ngwRecordActivity('pppoe_user_updated', array('router' => $session, 'user' => $name, 'profile' => $profile, 'area' => $area));
+          if (function_exists('ngwRecordPppoeHistory')) {
+            $oldProf = isset($existingUser['profile']) ? (string)$existingUser['profile'] : '';
+            $changes = array();
+            if ($oldProf !== '' && $oldProf !== $profile) $changes[] = 'Package: ' . $oldProf . ' -> ' . $profile;
+            $noteTxt = !empty($changes) ? implode(', ', $changes) : 'User details updated';
+            ngwRecordPppoeHistory($session, array(
+              'action'        => 'updated',
+              'username'      => $name,
+              'customer_name' => $customerName !== '' ? $customerName : $name,
+              'phone'         => $customerPhone,
+              'area'          => $area,
+              'profile'       => $profile,
+              'validity'      => isset($prevParsed['validity']) ? $prevParsed['validity'] : '',
+              'prev_expiry'   => isset($prevParsed['expiry_iso']) ? $prevParsed['expiry_iso'] : '',
+              'new_expiry'    => isset($prevParsed['expiry_iso']) ? $prevParsed['expiry_iso'] : '',
+              'note'          => $noteTxt,
+            ));
+          }
           echo "<script>window.location='./?pppoe=users&session=" . urlencode($session) . "&msg=updated';</script>";
           exit;
         }
@@ -197,11 +222,25 @@ if (isset($_POST['save_pppoe_user']) && $isRouterConnected) {
           $userError = 'Failed to create PPPoE secret: ' . (isset($res['!trap'][0]['message']) ? $res['!trap'][0]['message'] : 'MikroTik error');
         } else {
           ngwRecordActivity('pppoe_user_created', array('router' => $session, 'user' => $name, 'profile' => $profile, 'area' => $area));
+          if (function_exists('ngwRecordPppoeHistory')) {
+            ngwRecordPppoeHistory($session, array(
+              'action'        => 'created',
+              'username'      => $name,
+              'customer_name' => $customerName !== '' ? $customerName : $name,
+              'phone'         => $customerPhone,
+              'area'          => $area,
+              'profile'       => $profile,
+              'validity'      => $profHasValidity ? $profMeta['validity'] : '',
+              'new_expiry'    => $profHasValidity ? ('Pending (' . $profMeta['validity'] . ')') : 'Unlimited',
+              'note'          => 'New PPPoE user created' . ($profHasValidity ? (' (Pending ' . $profMeta['validity'] . ')') : ' (Unlimited)'),
+            ));
+          }
           echo "<script>window.location='./?pppoe=users&session=" . urlencode($session) . "&msg=created';</script>";
           exit;
         }
       }
     }
+  }
   }
 }
 
@@ -268,6 +307,7 @@ $valArea = isset($parsedComment['area']) ? $parsedComment['area'] : '';
         <?php } ?>
 
         <form method="post" action="" autocomplete="off">
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($pppoeUserCsrf, ENT_QUOTES, 'UTF-8'); ?>">
           <table class="table" style="margin-bottom:0; width:100%;">
             <!-- 1. Customer Name (Optional) -->
             <tr>

@@ -166,7 +166,7 @@ class VirtualRouterOS {
     }
 
     protected function saveData() {
-        @file_put_contents($this->dataFile, json_encode($this->data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        @file_put_contents($this->dataFile, json_encode($this->data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES), LOCK_EX);
     }
 
     public function execute($command, $params = array()) {
