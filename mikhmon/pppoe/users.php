@@ -624,7 +624,7 @@ body[data-ngw-theme="light"] .ngw-pppoe-modal-backdrop {
       <div class="card-header">
         <h3>
           <i class="fa fa-sitemap"></i> <?= $isBn ? 'পিপিপিওই ইউজার' : 'PPPoE Users'; ?>
-          <span style="font-size: 14px">
+          <span class="ngw-pppoe-hdr-links">
             <?php if ($canAddUser) { ?>
             &nbsp; | &nbsp; <a href="./?pppoe=add-user&session=<?= urlencode($session); ?>" title="Add PPPoE User"><i class="fa fa-user-plus"></i> <?= $isBn ? 'ইউজার যুক্ত করুন' : 'Add User'; ?></a>
             <?php } ?>
@@ -639,13 +639,13 @@ body[data-ngw-theme="light"] .ngw-pppoe-modal-backdrop {
 
       <div class="card-body">
         <?php if ($routerOfflineNotice !== '') { ?>
-          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white"><i class="fa fa-plug"></i> <?= $routerOfflineNotice; ?> &mdash; <?= $isBn ? 'দয়া করে রাউটার আইপি/পোর্ট চেক করুন অথবা ভিপিএন দিয়ে সংযুক্ত হোন।' : 'Please check router IP/Port or connect via VPN.'; ?></div>
+          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white ngw-pppoe-alert"><i class="fa fa-plug"></i> <?= $routerOfflineNotice; ?> &mdash; <?= $isBn ? 'দয়া করে রাউটার আইপি/পোর্ট চেক করুন অথবা ভিপিএন দিয়ে সংযুক্ত হোন।' : 'Please check router IP/Port or connect via VPN.'; ?></div>
         <?php } ?>
         <?php if ($actionMsg !== '') { ?>
-          <div class="bg-green pd-5 radius-3 mr-b-10 text-white"><i class="fa fa-check-circle"></i> <?= $actionMsg; ?></div>
+          <div class="bg-green pd-5 radius-3 mr-b-10 text-white ngw-pppoe-alert"><i class="fa fa-check-circle"></i> <?= $actionMsg; ?></div>
         <?php } ?>
         <?php if ($actionErr !== '') { ?>
-          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white"><i class="fa fa-exclamation-triangle"></i> <?= $actionErr; ?></div>
+          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white ngw-pppoe-alert"><i class="fa fa-exclamation-triangle"></i> <?= $actionErr; ?></div>
         <?php } ?>
 
         <?php
@@ -662,7 +662,7 @@ body[data-ngw-theme="light"] .ngw-pppoe-modal-backdrop {
           };
         ?>
         <!-- Compact Filter Chips & Toolbar -->
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div class="ngw-pppoe-toolbar-row">
           <div class="ngw-pppoe-tabs">
             <a href="<?= htmlspecialchars($ngwPppoeTabUrl('all'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-tab <?= $filterStatus === 'all' ? 'is-active' : ''; ?>">
               <?= $isBn ? 'সব' : 'All'; ?> (<?= (int)$countTotal; ?>)
@@ -680,13 +680,13 @@ body[data-ngw-theme="light"] .ngw-pppoe-modal-backdrop {
               <i class="fa fa-ban text-warning"></i> <?= $isBn ? 'নিষ্ক্রিয়' : 'Disabled'; ?> (<?= (int)$countDisabled; ?>)
             </a>
           </div>
-          <form method="get" action="./" style="display:inline-flex; align-items:center; gap:5px; margin:0; flex-wrap:wrap;">
+          <form method="get" action="./" class="ngw-pppoe-filter-form">
             <input type="hidden" name="pppoe" value="users">
             <input type="hidden" name="session" value="<?= htmlspecialchars($session, ENT_QUOTES); ?>">
             <input type="hidden" name="status" value="<?= htmlspecialchars($filterStatus, ENT_QUOTES); ?>">
 
             <?php if (!empty($availableAreas)) { ?>
-              <select name="area" class="form-control" style="height:28px; padding:2px 6px; font-size:11px; width:auto;" onchange="this.form.submit()">
+              <select name="area" class="form-control ngw-pppoe-ctl" onchange="this.form.submit()">
                 <option value=""><?= $isBn ? 'সব এরিয়া' : 'All Areas'; ?></option>
                 <?php foreach ($availableAreas as $ar) { ?>
                   <option value="<?= htmlspecialchars($ar); ?>" <?= strtolower($filterArea) === strtolower($ar) ? 'selected' : ''; ?>>
@@ -697,7 +697,7 @@ body[data-ngw-theme="light"] .ngw-pppoe-modal-backdrop {
             <?php } ?>
 
             <?php if (!empty($profileList)) { ?>
-              <select name="profile" class="form-control" style="height:28px; padding:2px 6px; font-size:11px; width:auto;" onchange="this.form.submit()">
+              <select name="profile" class="form-control ngw-pppoe-ctl" onchange="this.form.submit()">
                 <option value=""><?= $isBn ? 'সব প্রোফাইল' : 'All Profiles'; ?></option>
                 <?php foreach ($profileList as $pl) { ?>
                   <option value="<?= htmlspecialchars($pl); ?>" <?= $filterProfile === $pl ? 'selected' : ''; ?>>
@@ -707,18 +707,18 @@ body[data-ngw-theme="light"] .ngw-pppoe-modal-backdrop {
               </select>
             <?php } ?>
 
-            <input type="search" id="filterTable" name="q" value="<?= htmlspecialchars($searchQuery); ?>" placeholder="<?= $isBn ? 'ইউজার, নাম, ফোন খুঁজুন...' : 'Search user, name, phone...'; ?>" style="height:28px; padding:2px 8px; font-size:11px; border-radius:4px; border:1px solid rgba(148,163,184,0.3); background:rgba(148,163,184,0.12); color:inherit; width:150px;">
-            <button type="submit" class="btn bg-primary pd-2p5 radius-3" style="height:28px; font-size:11px; margin:0;"><i class="fa fa-search"></i></button>
+            <input type="search" id="filterTable" name="q" value="<?= htmlspecialchars($searchQuery); ?>" class="form-control ngw-pppoe-search" placeholder="<?= $isBn ? 'ইউজার, নাম, ফোন খুঁজুন...' : 'Search user, name, phone...'; ?>" style="width:160px;">
+            <button type="submit" class="btn bg-primary ngw-pppoe-ctl-btn"><i class="fa fa-search"></i></button>
             <?php if ($searchQuery !== '' || $filterProfile !== '' || $filterArea !== '') { ?>
-              <a href="./?pppoe=users&session=<?= urlencode($session); ?>&status=<?= urlencode($filterStatus); ?>" class="btn bg-secondary pd-2p5 radius-3" style="height:28px; font-size:11px; margin:0;"><i class="fa fa-times"></i></a>
+              <a href="./?pppoe=users&session=<?= urlencode($session); ?>&status=<?= urlencode($filterStatus); ?>" class="btn bg-secondary ngw-pppoe-ctl-btn"><i class="fa fa-times"></i></a>
             <?php } ?>
           </form>
         </div>
 
         <!-- PPPoE Users Table (Leftmost Action Column) -->
         <div class="overflow box-bordered" style="max-height:74vh;">
-          <table class="table table-bordered table-hover text-nowrap" id="dataTable" style="font-size:12px; margin-bottom:0;">
-            <thead style="background:rgba(255,255,255,0.04);">
+          <table class="table table-bordered table-hover text-nowrap ngw-pppoe-table" id="dataTable" style="font-size:12px; margin-bottom:0;">
+            <thead>
               <tr>
                 <th style="width:1%; text-align:center;" class="align-middle"><?= $isBn ? 'অ্যাকশন' : 'Action'; ?></th>
                 <th style="width:34px;" class="text-center align-middle">#</th>
@@ -880,7 +880,7 @@ body[data-ngw-theme="light"] .ngw-pppoe-modal-backdrop {
   </button>
 
   <?php if ($canRechargeUser) { ?>
-  <button type="button" id="ngwPppoeMenuRechargeBtn" class="ngw-floating-action-item ngw-gl-raw" role="menuitem" style="color:#10b981 !important;">
+  <button type="button" id="ngwPppoeMenuRechargeBtn" class="ngw-floating-action-item is-success ngw-gl-raw" role="menuitem">
     <i class="fa fa-bolt"></i><span><?= $isBn ? 'রিচার্জ (Recharge)' : 'Recharge'; ?></span>
   </button>
   <?php } ?>
@@ -936,7 +936,7 @@ body[data-ngw-theme="light"] .ngw-pppoe-modal-backdrop {
         </div>
         <div>
           <div style="font-size:11px; color:var(--pm-muted);"><?= $isBn ? 'প্রোফাইল ও সাইকেল' : 'Profile & Cycle'; ?></div>
-          <b id="rcProfileCycle" style="font-size:13px; color:#38bdf8;">-</b>
+          <b id="rcProfileCycle" style="font-size:13px; color:var(--pm-accent, #0284c7);">-</b>
         </div>
         <div>
           <div style="font-size:11px; color:var(--pm-muted);"><?= $isBn ? 'বর্তমান মেয়াদ' : 'Current Expiry'; ?></div>
@@ -1001,7 +1001,7 @@ body[data-ngw-theme="light"] .ngw-pppoe-modal-backdrop {
         <tbody>
           <tr>
             <td style="width:38%; font-weight:600;"><?= $isBn ? 'কাস্টমার নাম' : 'Customer Name'; ?></td>
-            <td id="dtCustomerName" style="font-weight:700; color:#38bdf8;">-</td>
+            <td id="dtCustomerName" style="font-weight:700; color:var(--pm-accent, #0284c7);">-</td>
           </tr>
           <tr>
             <td style="font-weight:600;"><?= $isBn ? 'মোবাইল নাম্বার' : 'Mobile Number'; ?></td>

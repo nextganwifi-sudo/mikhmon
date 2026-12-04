@@ -1199,6 +1199,7 @@ body[data-ngw-ui="aurora"] .form-control,
 body[data-ngw-ui="aurora"] input[type="text"],
 body[data-ngw-ui="aurora"] input[type="password"],
 body[data-ngw-ui="aurora"] input[type="search"],
+body[data-ngw-ui="aurora"] input[type="date"],
 body[data-ngw-ui="aurora"] input[type="number"],
 body[data-ngw-ui="aurora"] input[type="email"],
 body[data-ngw-ui="aurora"] select,
@@ -2911,6 +2912,307 @@ body[data-ngw-ui="aurora"] .ngw-ui-option-card.is-selected {
   }
 }
 
+/* ==========================================================================
+   16. PPPoE MODULE CRYSTAL GLASS UNIFICATION (Users, Packages, Active, History, Logs)
+   ========================================================================== */
+body[data-ngw-ui="aurora"] .ngw-pppoe-hdr-links a {
+  color: var(--gl-accent) !important;
+  font-weight: 600;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-hdr-links a:hover {
+  color: var(--gl-accent-text) !important;
+  text-decoration: underline !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-pppoe-tab,
+body[data-ngw-ui="aurora"] .ngw-pppoe-hist-tab,
+body[data-ngw-ui="aurora"] .ngw-pppoe-log-tab {
+  height: 31px !important;
+  padding: 4px 12px !important;
+  border-radius: 11px !important;
+  background: var(--gl-btn-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text-secondary) !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular-soft), 0 3px 10px rgba(0, 0, 0, 0.08) !important;
+  backdrop-filter: blur(12px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(155%) !important;
+  font-weight: 600 !important;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-tab:hover,
+body[data-ngw-ui="aurora"] .ngw-pppoe-hist-tab:hover,
+body[data-ngw-ui="aurora"] .ngw-pppoe-log-tab:hover {
+  background: var(--gl-btn-hover) !important;
+  border-color: var(--gl-border-strong) !important;
+  color: var(--gl-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-tab.is-active,
+body[data-ngw-ui="aurora"] .ngw-pppoe-hist-tab.is-active,
+body[data-ngw-ui="aurora"] .ngw-pppoe-log-tab.is-active {
+  background: linear-gradient(135deg, var(--gl-accent-bg), rgba(56, 189, 248, 0.30)) !important;
+  border-color: var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular), 0 6px 18px -6px rgba(14, 165, 233, 0.42) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-log-tab.is-active-err {
+  background: linear-gradient(135deg, var(--gl-danger-bg), rgba(244, 63, 94, 0.32)) !important;
+  border-color: var(--gl-danger-border) !important;
+  color: var(--gl-danger-text) !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular), 0 6px 18px -6px rgba(244, 63, 94, 0.36) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-pppoe-ctl,
+body[data-ngw-ui="aurora"] .ngw-pppoe-search,
+body[data-ngw-ui="aurora"] .ngw-pppoe-ctl-btn {
+  height: 31px !important;
+  min-height: 31px !important;
+  border-radius: 10px !important;
+  font-size: 12px !important;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-ctl,
+body[data-ngw-ui="aurora"] .ngw-pppoe-search {
+  background: var(--gl-input-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+  padding: 3px 10px !important;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-form-eye {
+  height: 38px !important;
+  min-height: 38px !important;
+  border-radius: 11px !important;
+}
+
+/* Semantic Frosted Badges */
+body[data-ngw-ui="aurora"] .badge {
+  border-radius: 7px !important;
+  padding: 3px 8px !important;
+  font-weight: 700 !important;
+  border: 1px solid var(--gl-border);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+body[data-ngw-ui="aurora"] .badge.bg-green,
+body[data-ngw-ui="aurora"] .badge.bg-success {
+  background: var(--gl-success-bg) !important;
+  border-color: var(--gl-success-border) !important;
+  color: var(--gl-success-text) !important;
+}
+body[data-ngw-ui="aurora"] .badge.bg-blue,
+body[data-ngw-ui="aurora"] .badge.bg-primary,
+body[data-ngw-ui="aurora"] .badge.bg-info {
+  background: var(--gl-accent-bg) !important;
+  border-color: var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+}
+body[data-ngw-ui="aurora"] .badge.bg-yellow,
+body[data-ngw-ui="aurora"] .badge.bg-warning {
+  background: var(--gl-warning-bg) !important;
+  border-color: var(--gl-warning-border) !important;
+  color: var(--gl-warning-text) !important;
+}
+body[data-ngw-ui="aurora"] .badge.bg-red,
+body[data-ngw-ui="aurora"] .badge.bg-danger {
+  background: var(--gl-danger-bg) !important;
+  border-color: var(--gl-danger-border) !important;
+  color: var(--gl-danger-text) !important;
+}
+body[data-ngw-ui="aurora"] .badge.bg-secondary,
+body[data-ngw-ui="aurora"] .badge.bg-grey {
+  background: var(--gl-surface-soft) !important;
+  border-color: var(--gl-border) !important;
+  color: var(--gl-text-secondary) !important;
+}
+
+/* PPPoE Frosted Banners */
+body[data-ngw-ui="aurora"] .ngw-pppoe-alert {
+  border-radius: 13px !important;
+  padding: 10px 14px !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid var(--gl-border) !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular-soft) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-alert.bg-green {
+  background: var(--gl-success-bg) !important;
+  border-color: var(--gl-success-border) !important;
+  color: var(--gl-success-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-alert.bg-danger,
+body[data-ngw-ui="aurora"] .alert.bg-red {
+  background: var(--gl-danger-bg) !important;
+  border-color: var(--gl-danger-border) !important;
+  color: var(--gl-danger-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-alert.bg-blue {
+  background: var(--gl-accent-bg) !important;
+  border-color: var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-pppoe-cust-name,
+body[data-ngw-ui="aurora"] .ngw-hist-user-link,
+body[data-ngw-ui="aurora"] .ngw-log-user-link {
+  color: var(--gl-accent) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-log-terminal-msg {
+  background: var(--gl-input-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  border-radius: 10px !important;
+  color: var(--gl-text) !important;
+  font-family: var(--gl-font-mono) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-log-terminal-msg.is-err {
+  border-left: 3px solid var(--gl-danger) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-log-terminal-msg.is-ok {
+  border-left: 3px solid var(--gl-success) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-log-terminal-msg.is-disc {
+  border-left: 3px solid var(--gl-warning) !important;
+}
+
+/* 3-Dot Button & Floating Action Menu in Crystal Glass */
+body[data-ngw-ui="aurora"] .ngw-dots-btn {
+  border-radius: 9px !important;
+  background: var(--gl-btn-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular-soft) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-dots-btn:hover,
+body[data-ngw-ui="aurora"] .ngw-dots-btn.is-open {
+  background: var(--gl-accent-bg) !important;
+  border-color: var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-menu {
+  background: var(--gl-surface-strong) !important;
+  backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  border: 1px solid var(--gl-border-strong) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--gl-shadow), inset 0 1px 0 var(--gl-specular) !important;
+  color: var(--gl-text) !important;
+  padding: 6px !important;
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-item {
+  border-radius: 9px !important;
+  color: var(--gl-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-item:hover {
+  background: var(--gl-accent-bg) !important;
+  color: var(--gl-accent-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-item.is-danger {
+  color: var(--gl-danger) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-item.is-danger:hover {
+  background: var(--gl-danger-bg) !important;
+  color: var(--gl-danger-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-item.is-warning {
+  color: var(--gl-warning) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-item.is-warning:hover {
+  background: var(--gl-warning-bg) !important;
+  color: var(--gl-warning-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-item.is-info {
+  color: var(--gl-accent) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-item.is-success {
+  color: var(--gl-success) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-floating-action-item.is-success:hover {
+  background: var(--gl-success-bg) !important;
+  color: var(--gl-success-text) !important;
+}
+
+/* Crystal Glass Modals (PPPoE Users, Active Traffic, History Timeline) */
+body[data-ngw-ui="aurora"] .ngw-pppoe-modal-backdrop,
+body[data-ngw-ui="aurora"] #pppoeTrafficModal,
+body[data-ngw-ui="aurora"] .ngw-hist-modal-overlay {
+  background: rgba(4, 8, 20, 0.58) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  --pm-bg: transparent;
+  --pm-hdr: var(--gl-surface-soft);
+  --pm-card: var(--gl-surface-soft);
+  --pm-bd: var(--gl-border);
+  --pm-fg: var(--gl-text);
+  --pm-muted: var(--gl-text-muted);
+  --pm-accent: var(--gl-accent);
+  --ptm-bg: transparent;
+  --ptm-hdr: var(--gl-surface-soft);
+  --ptm-card: var(--gl-surface-soft);
+  --ptm-bd: var(--gl-border);
+  --ptm-fg: var(--gl-text);
+  --ptm-muted: var(--gl-text-muted);
+  --ptm-dl: var(--gl-success);
+  --ptm-ul: var(--gl-accent);
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-modal-box,
+body[data-ngw-ui="aurora"] .ptm-dialog,
+body[data-ngw-ui="aurora"] .ngw-hist-modal-card {
+  background: var(--gl-surface-strong) !important;
+  backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  border: 1px solid var(--gl-border-strong) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--gl-shadow), inset 0 1px 0 var(--gl-specular) !important;
+  color: var(--gl-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-modal-hdr,
+body[data-ngw-ui="aurora"] .ptm-hdr,
+body[data-ngw-ui="aurora"] .ngw-hist-modal-head {
+  background: var(--gl-surface-soft) !important;
+  border-bottom: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-rc-summary,
+body[data-ngw-ui="aurora"] .ngw-rc-section,
+body[data-ngw-ui="aurora"] .ptm-card,
+body[data-ngw-ui="aurora"] .ngw-hist-summary-cell,
+body[data-ngw-ui="aurora"] .ngw-hist-timeline-item {
+  background: var(--gl-surface-soft) !important;
+  border: 1px solid var(--gl-border) !important;
+  border-radius: 13px !important;
+  color: var(--gl-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-hist-timeline-item {
+  border-left: 3px solid var(--gl-accent) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-hist-timeline-item.is-recharged { border-left-color: var(--gl-success) !important; }
+body[data-ngw-ui="aurora"] .ngw-hist-timeline-item.is-deleted,
+body[data-ngw-ui="aurora"] .ngw-hist-timeline-item.is-expired   { border-left-color: var(--gl-danger) !important; }
+body[data-ngw-ui="aurora"] .ngw-hist-timeline-item.is-disabled  { border-left-color: var(--gl-warning) !important; }
+body[data-ngw-ui="aurora"] .ngw-pppoe-modal-close,
+body[data-ngw-ui="aurora"] .ptm-close,
+body[data-ngw-ui="aurora"] .ptm-btn {
+  background: var(--gl-btn-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+  border-radius: 10px !important;
+}
+body[data-ngw-ui="aurora"] .ngw-pppoe-modal-close:hover,
+body[data-ngw-ui="aurora"] .ptm-close:hover,
+body[data-ngw-ui="aurora"] .ptm-btn:hover {
+  background: var(--gl-btn-hover) !important;
+  border-color: var(--gl-border-strong) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-rc-btn-days {
+  background: linear-gradient(135deg, var(--gl-accent-bg), rgba(56, 189, 248, 0.34)) !important;
+  border: 1px solid var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+  border-radius: 10px !important;
+}
+body[data-ngw-ui="aurora"] .ngw-rc-btn-cycle {
+  background: linear-gradient(135deg, var(--gl-success-bg), rgba(16, 185, 129, 0.34)) !important;
+  border: 1px solid var(--gl-success-border) !important;
+  color: var(--gl-success-text) !important;
+  border-radius: 11px !important;
+}
+
 /* Reduced Motion Respect */
 @media (prefers-reduced-motion: reduce) {
   body[data-ngw-ui="aurora"] *,
@@ -2920,3 +3222,4 @@ body[data-ngw-ui="aurora"] .ngw-ui-option-card.is-selected {
     animation-duration: 0.01ms !important;
   }
 }
+

@@ -1545,7 +1545,10 @@ body[data-ngw-ui="modern"] .ngw-act-filterbar {
   padding: 10px 12px !important;
 }
 body[data-ngw-ui="modern"] .ngw-act-tab,
-body[data-ngw-ui="modern"] .ngw-pppoe-tab {
+body[data-ngw-ui="modern"] .ngw-pppoe-tab,
+body[data-ngw-ui="modern"] .ngw-pppoe-hist-tab,
+body[data-ngw-ui="modern"] .ngw-pppoe-log-tab {
+  height: 30px;
   border-radius: 8px !important;
   background: var(--ngw-card-bg) !important;
   border: 1px solid var(--ngw-border) !important;
@@ -1553,14 +1556,23 @@ body[data-ngw-ui="modern"] .ngw-pppoe-tab {
   font-weight: 600;
 }
 body[data-ngw-ui="modern"] .ngw-act-tab:hover,
-body[data-ngw-ui="modern"] .ngw-pppoe-tab:hover {
+body[data-ngw-ui="modern"] .ngw-pppoe-tab:hover,
+body[data-ngw-ui="modern"] .ngw-pppoe-hist-tab:hover,
+body[data-ngw-ui="modern"] .ngw-pppoe-log-tab:hover {
   background: var(--ngw-surface-hover) !important;
   color: var(--ngw-text) !important;
 }
 body[data-ngw-ui="modern"] .ngw-act-tab.is-active,
-body[data-ngw-ui="modern"] .ngw-pppoe-tab.is-active {
+body[data-ngw-ui="modern"] .ngw-pppoe-tab.is-active,
+body[data-ngw-ui="modern"] .ngw-pppoe-hist-tab.is-active,
+body[data-ngw-ui="modern"] .ngw-pppoe-log-tab.is-active {
   background: var(--ngw-accent) !important;
   border-color: var(--ngw-accent) !important;
+  color: var(--ngw-accent-contrast, #ffffff) !important;
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-log-tab.is-active-err {
+  background: var(--ngw-danger) !important;
+  border-color: var(--ngw-danger) !important;
   color: #ffffff !important;
 }
 
@@ -1573,13 +1585,15 @@ body[data-ngw-ui="modern"] .ngw-dots-btn {
   color: var(--ngw-text-secondary) !important;
 }
 body[data-ngw-ui="modern"] .ngw-ipb-dots-btn:hover,
-body[data-ngw-ui="modern"] .ngw-dots-btn:hover {
+body[data-ngw-ui="modern"] .ngw-dots-btn:hover,
+body[data-ngw-ui="modern"] .ngw-dots-btn.is-open {
   background: var(--ngw-accent) !important;
   border-color: var(--ngw-accent) !important;
-  color: #ffffff !important;
+  color: var(--ngw-accent-contrast, #ffffff) !important;
 }
 body[data-ngw-ui="modern"] .ngw-ipb-dropdown-menu,
 body[data-ngw-ui="modern"] .ngw-action-dropdown-menu,
+body[data-ngw-ui="modern"] .ngw-floating-action-menu,
 body[data-ngw-ui="modern"] #actionFloatingMenu {
   background: var(--ngw-dropdown-bg) !important;
   color: var(--ngw-text) !important;
@@ -1590,12 +1604,14 @@ body[data-ngw-ui="modern"] #actionFloatingMenu {
 }
 body[data-ngw-ui="modern"] .ngw-ipb-dropdown-item,
 body[data-ngw-ui="modern"] .ngw-action-dropdown-item,
+body[data-ngw-ui="modern"] .ngw-floating-action-item,
 body[data-ngw-ui="modern"] .floating-menu-item {
   color: var(--ngw-text-secondary) !important;
   border-radius: 8px !important;
 }
 body[data-ngw-ui="modern"] .ngw-ipb-dropdown-item:hover,
 body[data-ngw-ui="modern"] .ngw-action-dropdown-item:hover,
+body[data-ngw-ui="modern"] .ngw-floating-action-item:hover,
 body[data-ngw-ui="modern"] .floating-menu-item:hover {
   background: var(--ngw-surface-hover) !important;
   color: var(--ngw-text) !important;
@@ -2897,5 +2913,301 @@ body[data-ngw-ui="modern"] .ngw-router-preview-item {
   color: var(--ngw-accent-text) !important;
 }
 
+/* ---------- 18. PPPoE Module Full Unification (Modern Studio & Nova Command) ---------- */
+body[data-ngw-ui="modern"] .ngw-pppoe-hdr-links a {
+  color: var(--ngw-link) !important;
+  font-weight: 600;
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-hdr-links a:hover {
+  color: var(--ngw-accent-hover) !important;
+  text-decoration: underline !important;
+}
 
+body[data-ngw-ui="modern"] .ngw-pppoe-ctl,
+body[data-ngw-ui="modern"] .ngw-pppoe-search,
+body[data-ngw-ui="modern"] .ngw-pppoe-ctl-btn {
+  height: 31px !important;
+  min-height: 31px !important;
+  border-radius: 8px !important;
+  font-size: 12px !important;
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-ctl,
+body[data-ngw-ui="modern"] .ngw-pppoe-search {
+  background: var(--ngw-input-bg) !important;
+  border: 1px solid var(--ngw-input-border) !important;
+  color: var(--ngw-input-text) !important;
+  padding: 3px 10px !important;
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-ctl:focus,
+body[data-ngw-ui="modern"] .ngw-pppoe-search:focus {
+  border-color: var(--ngw-accent) !important;
+  box-shadow: 0 0 0 3px var(--ngw-focus-ring) !important;
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-form-eye {
+  height: 38px !important;
+  min-height: 38px !important;
+  border-radius: 9px !important;
+}
+
+/* Crisp Semantic Badges across Modern & Compact */
+body[data-ngw-ui="modern"] .badge {
+  border-radius: 7px !important;
+  padding: 3px 8px !important;
+  font-weight: 700 !important;
+  font-size: 11px !important;
+  border: 1px solid transparent;
+}
+body[data-ngw-ui="modern"] .badge.bg-green,
+body[data-ngw-ui="modern"] .badge.bg-success {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.36) !important;
+  color: #34d399 !important;
+}
+body[data-ngw-ui="modern"]:not([data-ngw-theme="dark"]) .badge.bg-green,
+body[data-ngw-ui="modern"]:not([data-ngw-theme="dark"]) .badge.bg-success {
+  background: #dcfce7 !important;
+  border-color: #86efac !important;
+  color: #065f46 !important;
+}
+body[data-ngw-ui="modern"] .badge.bg-blue,
+body[data-ngw-ui="modern"] .badge.bg-primary,
+body[data-ngw-ui="modern"] .badge.bg-info {
+  background: var(--ngw-accent-soft) !important;
+  border-color: var(--ngw-border-strong) !important;
+  color: var(--ngw-accent-text) !important;
+}
+body[data-ngw-ui="modern"] .badge.bg-yellow,
+body[data-ngw-ui="modern"] .badge.bg-warning {
+  background: rgba(245, 158, 11, 0.18) !important;
+  border-color: rgba(245, 158, 11, 0.38) !important;
+  color: #fbbf24 !important;
+}
+body[data-ngw-ui="modern"]:not([data-ngw-theme="dark"]) .badge.bg-yellow,
+body[data-ngw-ui="modern"]:not([data-ngw-theme="dark"]) .badge.bg-warning {
+  background: #fef3c7 !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+}
+body[data-ngw-ui="modern"] .badge.bg-red,
+body[data-ngw-ui="modern"] .badge.bg-danger {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(239, 68, 68, 0.36) !important;
+  color: #f87171 !important;
+}
+body[data-ngw-ui="modern"]:not([data-ngw-theme="dark"]) .badge.bg-red,
+body[data-ngw-ui="modern"]:not([data-ngw-theme="dark"]) .badge.bg-danger {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #991b1b !important;
+}
+body[data-ngw-ui="modern"] .badge.bg-secondary,
+body[data-ngw-ui="modern"] .badge.bg-grey {
+  background: var(--ngw-surface-2) !important;
+  border-color: var(--ngw-border-strong) !important;
+  color: var(--ngw-text-secondary) !important;
+}
+
+/* PPPoE Banners & Terminal Alerts */
+body[data-ngw-ui="modern"] .ngw-pppoe-alert {
+  border-radius: 10px !important;
+  padding: 10px 14px !important;
+  border: 1px solid var(--ngw-border) !important;
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-alert.bg-green {
+  background: rgba(16, 185, 129, 0.16) !important;
+  border-color: rgba(16, 185, 129, 0.35) !important;
+  color: #6ee7b7 !important;
+}
+body[data-ngw-ui="modern"]:not([data-ngw-theme="dark"]) .ngw-pppoe-alert.bg-green {
+  background: #dcfce7 !important;
+  border-color: #86efac !important;
+  color: #065f46 !important;
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-alert.bg-danger,
+body[data-ngw-ui="modern"] .alert.bg-red {
+  background: rgba(239, 68, 68, 0.16) !important;
+  border-color: rgba(239, 68, 68, 0.35) !important;
+  color: #fca5a5 !important;
+}
+body[data-ngw-ui="modern"]:not([data-ngw-theme="dark"]) .ngw-pppoe-alert.bg-danger,
+body[data-ngw-ui="modern"]:not([data-ngw-theme="dark"]) .alert.bg-red {
+  background: #fee2e2 !important;
+  border-color: #fca5a5 !important;
+  color: #991b1b !important;
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-alert.bg-blue {
+  background: var(--ngw-accent-soft) !important;
+  border-color: var(--ngw-border-strong) !important;
+  color: var(--ngw-accent-text) !important;
+}
+
+body[data-ngw-ui="modern"] .ngw-pppoe-cust-name,
+body[data-ngw-ui="modern"] .ngw-hist-user-link,
+body[data-ngw-ui="modern"] .ngw-log-user-link {
+  color: var(--ngw-link) !important;
+}
+
+body[data-ngw-ui="modern"] .ngw-log-terminal-msg {
+  background: var(--ngw-input-bg) !important;
+  border: 1px solid var(--ngw-border-strong) !important;
+  border-radius: 8px !important;
+  color: var(--ngw-text) !important;
+  font-family: var(--ngw-font-mono) !important;
+}
+body[data-ngw-ui="modern"] .ngw-log-terminal-msg.is-err {
+  border-left: 3px solid var(--ngw-danger) !important;
+}
+body[data-ngw-ui="modern"] .ngw-log-terminal-msg.is-ok {
+  border-left: 3px solid var(--ngw-success) !important;
+}
+body[data-ngw-ui="modern"] .ngw-log-terminal-msg.is-disc {
+  border-left: 3px solid var(--ngw-warning) !important;
+}
+
+/* Floating Action Item Semantic Colors */
+body[data-ngw-ui="modern"] .ngw-floating-action-item.is-info {
+  color: var(--ngw-accent-text) !important;
+}
+body[data-ngw-ui="modern"] .ngw-floating-action-item.is-info:hover {
+  background: var(--ngw-accent-soft) !important;
+  color: var(--ngw-accent-text) !important;
+}
+body[data-ngw-ui="modern"] .ngw-floating-action-item.is-success {
+  color: var(--ngw-success) !important;
+}
+body[data-ngw-ui="modern"] .ngw-floating-action-item.is-success:hover {
+  background: rgba(16, 185, 129, 0.14) !important;
+  color: var(--ngw-success) !important;
+}
+body[data-ngw-ui="modern"] .ngw-floating-action-item.is-warning {
+  color: var(--ngw-warning) !important;
+}
+body[data-ngw-ui="modern"] .ngw-floating-action-item.is-warning:hover {
+  background: rgba(245, 158, 11, 0.14) !important;
+  color: var(--ngw-warning) !important;
+}
+body[data-ngw-ui="modern"] .ngw-floating-action-item.is-danger {
+  color: var(--ngw-danger) !important;
+}
+body[data-ngw-ui="modern"] .ngw-floating-action-item.is-danger:hover {
+  background: rgba(239, 68, 68, 0.14) !important;
+  color: var(--ngw-danger) !important;
+}
+
+/* Unified Modals (Users Details/Recharge/Area, Active Live Traffic, History Timeline) */
+body[data-ngw-ui="modern"] .ngw-pppoe-modal-backdrop,
+body[data-ngw-ui="modern"] #pppoeTrafficModal,
+body[data-ngw-ui="modern"] .ngw-hist-modal-overlay {
+  background: rgba(6, 10, 18, 0.62) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+  --pm-bg: var(--ngw-card-bg);
+  --pm-hdr: var(--ngw-card-header-bg);
+  --pm-card: var(--ngw-surface-2);
+  --pm-bd: var(--ngw-border);
+  --pm-fg: var(--ngw-text);
+  --pm-muted: var(--ngw-text-muted);
+  --pm-accent: var(--ngw-accent-text);
+  --ptm-bg: var(--ngw-card-bg);
+  --ptm-hdr: var(--ngw-card-header-bg);
+  --ptm-card: var(--ngw-surface-2);
+  --ptm-bd: var(--ngw-border);
+  --ptm-fg: var(--ngw-text);
+  --ptm-muted: var(--ngw-text-muted);
+  --ptm-dl: var(--ngw-success);
+  --ptm-ul: var(--ngw-accent-text);
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-modal-box,
+body[data-ngw-ui="modern"] .ptm-dialog,
+body[data-ngw-ui="modern"] .ngw-hist-modal-card {
+  background: var(--ngw-card-bg) !important;
+  color: var(--ngw-text) !important;
+  border: 1px solid var(--ngw-border-strong) !important;
+  border-radius: var(--ngw-radius-lg) !important;
+  box-shadow: var(--ngw-dropdown-shadow) !important;
+  font-family: var(--ngw-font-body);
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-modal-hdr,
+body[data-ngw-ui="modern"] .ptm-hdr,
+body[data-ngw-ui="modern"] .ngw-hist-modal-head {
+  background: var(--ngw-card-header-bg) !important;
+  border-bottom: 1px solid var(--ngw-border) !important;
+  color: var(--ngw-text) !important;
+}
+body[data-ngw-ui="modern"] .ngw-rc-summary,
+body[data-ngw-ui="modern"] .ngw-rc-section,
+body[data-ngw-ui="modern"] .ptm-card,
+body[data-ngw-ui="modern"] .ngw-hist-summary-cell,
+body[data-ngw-ui="modern"] .ngw-hist-timeline-item {
+  background: var(--ngw-surface-2) !important;
+  border: 1px solid var(--ngw-border) !important;
+  border-radius: var(--ngw-radius-sm) !important;
+  color: var(--ngw-text) !important;
+}
+body[data-ngw-ui="modern"] .ngw-hist-timeline-item {
+  border-left: 3px solid var(--ngw-accent) !important;
+}
+body[data-ngw-ui="modern"] .ngw-hist-timeline-item.is-recharged { border-left-color: var(--ngw-success) !important; }
+body[data-ngw-ui="modern"] .ngw-hist-timeline-item.is-deleted,
+body[data-ngw-ui="modern"] .ngw-hist-timeline-item.is-expired   { border-left-color: var(--ngw-danger) !important; }
+body[data-ngw-ui="modern"] .ngw-hist-timeline-item.is-disabled  { border-left-color: var(--ngw-warning) !important; }
+
+body[data-ngw-ui="modern"] .ngw-pppoe-modal-close,
+body[data-ngw-ui="modern"] .ptm-close,
+body[data-ngw-ui="modern"] .ptm-btn {
+  background: var(--ngw-surface-2) !important;
+  border: 1px solid var(--ngw-border-strong) !important;
+  color: var(--ngw-text) !important;
+  border-radius: 8px !important;
+}
+body[data-ngw-ui="modern"] .ngw-pppoe-modal-close:hover,
+body[data-ngw-ui="modern"] .ptm-close:hover,
+body[data-ngw-ui="modern"] .ptm-btn:hover {
+  background: var(--ngw-surface-hover) !important;
+  border-color: var(--ngw-accent) !important;
+}
+body[data-ngw-ui="modern"] .ngw-rc-btn-days {
+  background: var(--ngw-accent) !important;
+  color: var(--ngw-accent-contrast, #ffffff) !important;
+  border-radius: 8px !important;
+}
+body[data-ngw-ui="modern"] .ngw-rc-btn-cycle {
+  background: var(--ngw-success) !important;
+  color: #ffffff !important;
+  border-radius: 9px !important;
+}
+
+/* Nova Command (UI 3 — Compact) Editorial Sharp/Pill Overrides */
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-pppoe-tab,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-pppoe-hist-tab,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-pppoe-log-tab {
+  border-radius: 999px !important;
+  border-width: 1.5px !important;
+  padding: 4px 12px !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-pppoe-ctl-btn,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-rc-btn-days,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-rc-btn-cycle,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ptm-btn {
+  border-radius: 999px !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-pppoe-ctl,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-pppoe-search {
+  border-width: 1.5px !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-pppoe-modal-box,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ptm-dialog,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-hist-modal-card {
+  border: 2px solid var(--ngw-border-strong) !important;
+  border-radius: 12px !important;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35) !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-pppoe-modal-hdr h3,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ptm-hdr h3,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-hist-modal-head h4 {
+  font-family: var(--ngw-font-mono) !important;
+  font-size: 13px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
 

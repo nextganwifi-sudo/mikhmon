@@ -269,7 +269,7 @@ $valArea = isset($parsedComment['area']) ? $parsedComment['area'] : '';
       <div class="card-header">
         <h3>
           <i class="fa fa-plug"></i> <?= $isEdit ? ($isBn ? 'পিপিপি সিক্রেট এডিট' : 'Edit PPPoE Secret') : ($isBn ? 'নতুন পিপিপি সিক্রেট যোগ' : 'Add New PPPoE Secret'); ?>
-          <span style="font-size: 14px">
+          <span class="ngw-pppoe-hdr-links">
             &nbsp; | &nbsp; <a href="./?pppoe=users&session=<?= urlencode($session); ?>"><i class="fa fa-arrow-left"></i> <?= $isBn ? 'ইউজার তালিকায় ফিরুন' : 'Back to Users'; ?></a>
           </span>
         </h3>
@@ -277,7 +277,7 @@ $valArea = isset($parsedComment['area']) ? $parsedComment['area'] : '';
 
       <div class="card-body">
         <?php if ($userError !== '') { ?>
-          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white">
+          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white ngw-pppoe-alert">
             <i class="fa fa-exclamation-triangle"></i> <?= htmlspecialchars($userError, ENT_QUOTES, 'UTF-8'); ?>
           </div>
         <?php } ?>
@@ -286,7 +286,7 @@ $valArea = isset($parsedComment['area']) ? $parsedComment['area'] : '';
           $expTs = $parsedComment['expiry'];
           $isExp = time() >= $expTs;
         ?>
-          <div class="<?= $isExp ? 'bg-danger' : 'bg-blue'; ?> pd-5 radius-3 mr-b-10 text-white">
+          <div class="<?= $isExp ? 'bg-danger' : 'bg-blue'; ?> pd-5 radius-3 mr-b-10 text-white ngw-pppoe-alert">
             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
               <div>
                 <strong><i class="fa fa-clock-o"></i> <?= $isBn ? 'মেয়াদঃ ' : 'Expiry: '; ?><?= date('Y-m-d H:i', $expTs); ?></strong>
@@ -308,7 +308,7 @@ $valArea = isset($parsedComment['area']) ? $parsedComment['area'] : '';
 
         <form method="post" action="" autocomplete="off">
           <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($pppoeUserCsrf, ENT_QUOTES, 'UTF-8'); ?>">
-          <table class="table" style="margin-bottom:0; width:100%;">
+          <table class="table ngw-form-stack-table" style="margin-bottom:0; width:100%;">
             <!-- 1. Customer Name (Optional) -->
             <tr>
               <td style="width:35%; vertical-align:middle; font-weight:600; padding:8px 4px;"><?= $isBn ? 'কাস্টমার নাম' : 'Customer Name'; ?></td>
@@ -341,10 +341,10 @@ $valArea = isset($parsedComment['area']) ? $parsedComment['area'] : '';
                 <?= $isBn ? 'পাসওয়ার্ড' : 'PPPoE Password'; ?> <span class="text-danger">*</span>
               </td>
               <td style="padding:8px 4px;">
-                <div class="input-group" style="display:flex;">
+                <div class="input-group" style="display:flex; gap:6px; align-items:center;">
                   <input type="password" id="pppoePass" name="password" class="form-control" value="<?= htmlspecialchars($valPass); ?>" placeholder="<?= $isBn ? 'সিক্রেট পাসওয়ার্ড' : 'Secret password'; ?>" <?= $isEdit ? '' : 'required'; ?> style="flex:1;">
                   <span class="input-group-btn">
-                    <button type="button" class="btn bg-secondary pd-5 radius-3" style="height:34px; margin:0;" onclick="togglePassVisibility()" title="Show/Hide Password">
+                    <button type="button" class="btn bg-secondary ngw-pppoe-form-eye" onclick="togglePassVisibility()" title="Show/Hide Password">
                       <i class="fa fa-eye" id="passToggleIcon"></i>
                     </button>
                   </span>

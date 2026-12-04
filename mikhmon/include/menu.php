@@ -110,6 +110,7 @@ if (!isset($_SESSION["mikhmon"])) {
     $mpppoe = "active";
     if ($pppoe == "add-user" || $pppoe == "addsecret") {
       $spppoe_adduser = "active";
+      $spppoe_users = "active";
     } else {
       $spppoe_users = "active";
     }
@@ -119,6 +120,7 @@ if (!isset($_SESSION["mikhmon"])) {
     $mpppoe = "active";
     if ($pppoe == "add-profile") {
       $spppoe_addprofile = "active";
+      $spppoe_profiles = "active";
     } else {
       $spppoe_profiles = "active";
     }

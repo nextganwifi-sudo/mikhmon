@@ -300,11 +300,11 @@ body[data-ngw-theme="light"] .ngw-hist-timeline-item {
   <div class="col-12">
     <div class="card box-bordered">
       <div class="card-header">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div class="ngw-pppoe-hdr-row">
           <h3 style="margin:0;">
             <i class="fa fa-history"></i> <?= $isBn ? 'পিপিপিওই হিস্ট্রি' : 'PPPoE History'; ?>
             <span style="font-size:12px; opacity:0.85; font-weight:normal;">(<?= count($filteredEvents) . ($isBn ? ' টি রেকর্ড' : ' records'); ?>)</span>
-            <span style="font-size: 14px">
+            <span class="ngw-pppoe-hdr-links">
               &nbsp; | &nbsp; <a href="javascript:void(0)" onclick="ngwExportPppoeHistoryCsv()" title="<?= $isBn ? 'CSV ডাউনলোড' : 'Export CSV'; ?>"><i class="fa fa-download"></i> <?= $isBn ? 'এক্সপোর্ট CSV' : 'Export CSV'; ?></a>
               &nbsp; | &nbsp; <a href="./?pppoe=history&session=<?= urlencode($session); ?>" title="<?= $isBn ? 'রিলোড' : 'Reload'; ?>"><i class="fa fa-refresh"></i> <?= $isBn ? 'রিলোড' : 'Reload'; ?></a>
             </span>
@@ -318,7 +318,7 @@ body[data-ngw-theme="light"] .ngw-hist-timeline-item {
 
       <div class="card-body">
         <!-- Compact Filter Chips & Filter Toolbar -->
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div class="ngw-pppoe-toolbar-row">
           <div class="ngw-pppoe-hist-tabs">
             <a href="<?= htmlspecialchars($buildHistUrl('all'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-hist-tab <?= $filterType === 'all' ? 'is-active' : ''; ?>">
               <?= $isBn ? 'সব' : 'All'; ?> (<?= (int)$cntAll; ?>)
@@ -340,12 +340,12 @@ body[data-ngw-theme="light"] .ngw-hist-timeline-item {
             </a>
           </div>
 
-          <form method="get" action="./" style="display:inline-flex; align-items:center; gap:5px; margin:0; flex-wrap:wrap;">
+          <form method="get" action="./" class="ngw-pppoe-filter-form">
             <input type="hidden" name="pppoe" value="history">
             <input type="hidden" name="type" value="<?= htmlspecialchars($filterType, ENT_QUOTES, 'UTF-8'); ?>">
             <input type="hidden" name="session" value="<?= htmlspecialchars($session, ENT_QUOTES, 'UTF-8'); ?>">
 
-            <select name="user" class="form-control" style="height:28px; padding:2px 6px; font-size:11px; width:auto; max-width:165px;" onchange="this.form.submit()">
+            <select name="user" class="form-control ngw-pppoe-ctl" style="max-width:165px;" onchange="this.form.submit()">
               <option value=""><?= $isBn ? 'সব ইউজার' : 'All Users'; ?></option>
               <?php foreach ($userOptions as $uo) {
                 $delTag = !empty($uo['is_deleted']) ? ($isBn ? ' [ডিলিট]' : ' [Deleted]') : '';
@@ -356,21 +356,21 @@ body[data-ngw-theme="light"] .ngw-hist-timeline-item {
               <?php } ?>
             </select>
 
-            <input type="date" name="from" value="<?= htmlspecialchars($filterFrom, ENT_QUOTES, 'UTF-8'); ?>" class="form-control" style="height:28px; padding:2px 6px; font-size:11px; width:120px;" title="<?= $isBn ? 'শুরুর তারিখ' : 'From Date'; ?>">
-            <input type="date" name="to" value="<?= htmlspecialchars($filterTo, ENT_QUOTES, 'UTF-8'); ?>" class="form-control" style="height:28px; padding:2px 6px; font-size:11px; width:120px;" title="<?= $isBn ? 'শেষ তারিখ' : 'To Date'; ?>">
+            <input type="date" name="from" value="<?= htmlspecialchars($filterFrom, ENT_QUOTES, 'UTF-8'); ?>" class="form-control ngw-pppoe-ctl" style="width:128px;" title="<?= $isBn ? 'শুরুর তারিখ' : 'From Date'; ?>">
+            <input type="date" name="to" value="<?= htmlspecialchars($filterTo, ENT_QUOTES, 'UTF-8'); ?>" class="form-control ngw-pppoe-ctl" style="width:128px;" title="<?= $isBn ? 'শেষ তারিখ' : 'To Date'; ?>">
 
-            <input type="search" id="filterTable" name="q" value="<?= htmlspecialchars($searchQ, ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?= $isBn ? 'ইউজার, নাম, ফোন খুঁজুন...' : 'Search user, name, phone...'; ?>" style="height:28px; padding:2px 8px; font-size:11px; border-radius:4px; border:1px solid rgba(148,163,184,0.3); background:rgba(148,163,184,0.12); color:inherit; width:150px;">
-            <button type="submit" class="btn bg-primary pd-2p5 radius-3" style="height:28px; font-size:11px; margin:0;"><i class="fa fa-search"></i></button>
+            <input type="search" id="filterTable" name="q" value="<?= htmlspecialchars($searchQ, ENT_QUOTES, 'UTF-8'); ?>" class="form-control ngw-pppoe-search" style="width:160px;" placeholder="<?= $isBn ? 'ইউজার, নাম, ফোন খুঁজুন...' : 'Search user, name, phone...'; ?>">
+            <button type="submit" class="btn bg-primary ngw-pppoe-ctl-btn"><i class="fa fa-search"></i></button>
             <?php if ($filterUser !== '' || $filterFrom !== '' || $filterTo !== '' || $searchQ !== '') { ?>
-              <a href="./?pppoe=history&type=<?= urlencode($filterType); ?>&session=<?= urlencode($session); ?>" class="btn bg-secondary pd-2p5 radius-3" style="height:28px; font-size:11px; margin:0;" title="<?= $isBn ? 'ফিল্টার মুছুন' : 'Clear filters'; ?>"><i class="fa fa-times"></i></a>
+              <a href="./?pppoe=history&type=<?= urlencode($filterType); ?>&session=<?= urlencode($session); ?>" class="btn bg-secondary ngw-pppoe-ctl-btn" title="<?= $isBn ? 'ফিল্টার মুছুন' : 'Clear filters'; ?>"><i class="fa fa-times"></i></a>
             <?php } ?>
           </form>
         </div>
 
         <!-- History Table -->
         <div class="overflow box-bordered" style="max-height:74vh;">
-          <table class="table table-bordered table-hover text-nowrap" id="dataTable" style="font-size:12px; margin-bottom:0;">
-            <thead style="background:rgba(255,255,255,0.04);">
+          <table class="table table-bordered table-hover text-nowrap ngw-pppoe-table" id="dataTable" style="font-size:12px; margin-bottom:0;">
+            <thead>
               <tr>
                 <th style="width:36px;" class="text-center align-middle">#</th>
                 <th class="align-middle"><?= $isBn ? 'তারিখ ও সময়' : 'Date & Time'; ?></th>
@@ -487,7 +487,7 @@ body[data-ngw-theme="light"] .ngw-hist-timeline-item {
         <i class="fa fa-history text-info"></i>
         <span id="ngwTlTitle"><?= $isBn ? 'ইউজার অ্যাক্টিভিটি হিস্ট্রি' : 'User Activity Timeline'; ?></span>
       </h4>
-      <button type="button" class="btn btn-sm bg-secondary" style="margin:0; padding:3px 9px;" onclick="ngwClosePppoeTimeline()"><i class="fa fa-times"></i></button>
+      <button type="button" class="btn btn-sm bg-secondary ngw-pppoe-ctl-btn ngw-gl-raw" onclick="ngwClosePppoeTimeline()"><i class="fa fa-times"></i></button>
     </div>
     <div class="ngw-hist-modal-body" id="ngwTlBody"></div>
   </div>

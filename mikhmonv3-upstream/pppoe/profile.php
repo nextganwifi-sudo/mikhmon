@@ -148,25 +148,27 @@ $isSystem = ($valName === 'default' || $valName === 'default-encryption');
 <div class="row">
   <div class="col-12 col-md-9 col-lg-8" style="max-width: 760px; margin: 0 auto;">
     <div class="card box-bordered">
-      <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <h3 style="margin:0;">
-          <i class="fa fa-pie-chart"></i> <?= $isEdit ? ($isBn ? 'পিপিপিওই প্রোফাইল এডিট' : 'Edit PPPoE Profile') : ($isBn ? 'নতুন পিপিপিওই প্রোফাইল যোগ' : 'Add New PPPoE Profile'); ?>
-        </h3>
-        <a class="btn btn-sm bg-warning text-white" href="./?pppoe=profiles&session=<?= urlencode($session); ?>">
-          <i class="fa fa-arrow-left"></i> <?= $isBn ? 'ফিরে যান' : 'Back'; ?>
-        </a>
+      <div class="card-header">
+        <div class="ngw-pppoe-hdr-row">
+          <h3 style="margin:0;">
+            <i class="fa fa-pie-chart"></i> <?= $isEdit ? ($isBn ? 'পিপিপিওই প্রোফাইল এডিট' : 'Edit PPPoE Profile') : ($isBn ? 'নতুন পিপিপিওই প্রোফাইল যোগ' : 'Add New PPPoE Profile'); ?>
+          </h3>
+          <a class="btn btn-sm bg-secondary" href="./?pppoe=profiles&session=<?= urlencode($session); ?>">
+            <i class="fa fa-arrow-left"></i> <?= $isBn ? 'ফিরে যান' : 'Back'; ?>
+          </a>
+        </div>
       </div>
 
       <div class="card-body">
         <?php if ($profileError !== '') { ?>
-          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white">
+          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white ngw-pppoe-alert">
             <i class="fa fa-exclamation-triangle"></i> <?= htmlspecialchars($profileError, ENT_QUOTES, 'UTF-8'); ?>
           </div>
         <?php } ?>
 
         <form method="post" action="" autocomplete="off">
           <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($pppoeProfCsrf, ENT_QUOTES, 'UTF-8'); ?>">
-          <table class="table" style="margin-bottom:0; width:100%;">
+          <table class="table ngw-form-stack-table" style="margin-bottom:0; width:100%;">
             <tr>
               <td style="width:36%; vertical-align:middle; font-weight:600; padding:8px 4px;"><?= $isBn ? 'প্রোফাইল নাম *' : 'Profile Name *'; ?></td>
               <td style="padding:8px 4px;">

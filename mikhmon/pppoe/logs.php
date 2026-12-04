@@ -441,11 +441,11 @@ body[data-ngw-theme="light"] .ngw-log-user-link {
   <div class="col-12">
     <div class="card box-bordered">
       <div class="card-header">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div class="ngw-pppoe-hdr-row">
           <h3 style="margin:0;">
             <i class="fa fa-terminal"></i> <?= $isBn ? 'পিপিপিওই টার্মিনাল লগ (PPPoE Logs)' : 'PPPoE Terminal Logs'; ?>
             <span style="font-size:12px; opacity:0.85; font-weight:normal;">(<?= count($filteredLogs) . ($isBn ? ' টি লগ' : ' entries'); ?>)</span>
-            <span style="font-size: 13px;">
+            <span class="ngw-pppoe-hdr-links">
               &nbsp; | &nbsp; <a href="javascript:void(0)" onclick="ngwExportPppoeLogsCsv()" title="<?= $isBn ? 'CSV ডাউনলোড' : 'Export CSV'; ?>"><i class="fa fa-download"></i> <?= $isBn ? 'এক্সপোর্ট' : 'Export'; ?></a>
               &nbsp; | &nbsp; <a href="<?= htmlspecialchars($buildLogsUrl($filterType), ENT_QUOTES, 'UTF-8'); ?>" title="<?= $isBn ? 'রিলোড' : 'Reload'; ?>"><i class="fa fa-refresh"></i> <?= $isBn ? 'রিলোড' : 'Reload'; ?></a>
             </span>
@@ -464,35 +464,35 @@ body[data-ngw-theme="light"] .ngw-log-user-link {
 
       <div class="card-body">
         <?php if (!$isRouterConnected) { ?>
-          <div class="alert bg-red pd-10 radius-3 mr-b-10">
+          <div class="alert bg-red pd-10 radius-3 mr-b-10 ngw-pppoe-alert">
             <i class="fa fa-exclamation-triangle"></i>
             <?= $isBn ? 'রাউটারের সাথে সংযোগ নেই। রাউটার কানেক্ট করে রিলোড করুন।' : 'Router is currently disconnected. Connect to the router and reload.'; ?>
           </div>
         <?php } ?>
 
         <!-- Filter Chips + User/Search Toolbar -->
-        <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <div class="ngw-pppoe-toolbar-row">
           <div class="ngw-pppoe-log-tabs">
             <a href="<?= htmlspecialchars($buildLogsUrl('all'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-log-tab <?= $filterType === 'all' ? 'is-active' : ''; ?>">
               <?= $isBn ? 'সব PPPoE' : 'All PPPoE'; ?> (<?= (int)$cntAll; ?>)
             </a>
             <a href="<?= htmlspecialchars($buildLogsUrl('error'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-log-tab <?= $filterType === 'error' ? 'is-active-err' : ''; ?>">
-              <i class="fa fa-exclamation-circle text-danger" style="<?= $filterType === 'error' ? 'color:#fff !important;' : ''; ?>"></i> <?= $isBn ? 'Auth Fail / সমস্যা' : 'Auth Failed / Errors'; ?> (<?= (int)$cntError; ?>)
+              <i class="fa fa-exclamation-circle text-danger"></i> <?= $isBn ? 'Auth Fail / সমস্যা' : 'Auth Failed / Errors'; ?> (<?= (int)$cntError; ?>)
             </a>
             <a href="<?= htmlspecialchars($buildLogsUrl('connected'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-log-tab <?= $filterType === 'connected' ? 'is-active' : ''; ?>">
-              <i class="fa fa-check-circle text-success" style="<?= $filterType === 'connected' ? 'color:#fff !important;' : ''; ?>"></i> <?= $isBn ? 'কানেক্টেড' : 'Connected'; ?> (<?= (int)$cntConnected; ?>)
+              <i class="fa fa-check-circle text-success"></i> <?= $isBn ? 'কানেক্টেড' : 'Connected'; ?> (<?= (int)$cntConnected; ?>)
             </a>
             <a href="<?= htmlspecialchars($buildLogsUrl('disconnected'), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-pppoe-log-tab <?= $filterType === 'disconnected' ? 'is-active' : ''; ?>">
-              <i class="fa fa-chain-broken text-warning" style="<?= $filterType === 'disconnected' ? 'color:#fff !important;' : ''; ?>"></i> <?= $isBn ? 'ডিসকানেক্ট' : 'Disconnected'; ?> (<?= (int)$cntDisconnected; ?>)
+              <i class="fa fa-chain-broken text-warning"></i> <?= $isBn ? 'ডিসকানেক্ট' : 'Disconnected'; ?> (<?= (int)$cntDisconnected; ?>)
             </a>
           </div>
 
-          <form method="get" action="./" style="display:inline-flex; align-items:center; gap:5px; margin:0; flex-wrap:wrap;">
+          <form method="get" action="./" class="ngw-pppoe-filter-form">
             <input type="hidden" name="pppoe" value="logs">
             <input type="hidden" name="type" value="<?= htmlspecialchars($filterType, ENT_QUOTES, 'UTF-8'); ?>">
             <input type="hidden" name="session" value="<?= htmlspecialchars($session, ENT_QUOTES, 'UTF-8'); ?>">
 
-            <select name="user" class="form-control" style="height:28px; padding:2px 6px; font-size:11px; width:auto; max-width:165px;" onchange="this.form.submit()">
+            <select name="user" class="form-control ngw-pppoe-ctl" style="max-width:165px;" onchange="this.form.submit()">
               <option value=""><?= $isBn ? 'সব ইউজার' : 'All Users'; ?></option>
               <?php foreach ($userChoicesMap as $uOpt) { ?>
                 <option value="<?= htmlspecialchars($uOpt, ENT_QUOTES, 'UTF-8'); ?>" <?= strcasecmp($filterUser, $uOpt) === 0 ? 'selected' : ''; ?>>
@@ -501,18 +501,18 @@ body[data-ngw-theme="light"] .ngw-log-user-link {
               <?php } ?>
             </select>
 
-            <input type="search" id="filterTable" name="q" value="<?= htmlspecialchars($searchQ, ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?= $isBn ? 'ইউজার, MAC বা লগ খুঁজুন...' : 'Search user, MAC, error...'; ?>" style="height:28px; padding:2px 8px; font-size:11px; border-radius:4px; border:1px solid rgba(148,163,184,0.3); background:rgba(148,163,184,0.12); color:inherit; width:185px;">
-            <button type="submit" class="btn bg-primary pd-2p5 radius-3" style="height:28px; font-size:11px; margin:0;"><i class="fa fa-search"></i></button>
+            <input type="search" id="filterTable" name="q" value="<?= htmlspecialchars($searchQ, ENT_QUOTES, 'UTF-8'); ?>" class="form-control ngw-pppoe-search" style="width:185px;" placeholder="<?= $isBn ? 'ইউজার, MAC বা লগ খুঁজুন...' : 'Search user, MAC, error...'; ?>">
+            <button type="submit" class="btn bg-primary ngw-pppoe-ctl-btn"><i class="fa fa-search"></i></button>
             <?php if ($filterUser !== '' || $searchQ !== '') { ?>
-              <a href="./?pppoe=logs&type=<?= urlencode($filterType); ?>&session=<?= urlencode($session); ?>" class="btn bg-secondary pd-2p5 radius-3" style="height:28px; font-size:11px; margin:0;" title="<?= $isBn ? 'ফিল্টার মুছুন' : 'Clear filters'; ?>"><i class="fa fa-times"></i></a>
+              <a href="./?pppoe=logs&type=<?= urlencode($filterType); ?>&session=<?= urlencode($session); ?>" class="btn bg-secondary ngw-pppoe-ctl-btn" title="<?= $isBn ? 'ফিল্টার মুছুন' : 'Clear filters'; ?>"><i class="fa fa-times"></i></a>
             <?php } ?>
           </form>
         </div>
 
         <!-- PPPoE Terminal Logs Table -->
         <div class="overflow box-bordered" style="max-height:74vh;">
-          <table class="table table-bordered table-hover text-nowrap" id="dataTable" style="font-size:12px; margin-bottom:0;">
-            <thead style="background:rgba(255,255,255,0.04);">
+          <table class="table table-bordered table-hover text-nowrap ngw-pppoe-table" id="dataTable" style="font-size:12px; margin-bottom:0;">
+            <thead>
               <tr>
                 <th style="width:36px;" class="text-center align-middle">#</th>
                 <th class="align-middle"><?= $isBn ? 'সময়' : 'Time'; ?></th>

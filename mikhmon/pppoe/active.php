@@ -52,34 +52,34 @@ $canDisconnectActive = hasResellerPermission('disconnect_pppoe_active');
   <div class="col-12">
     <div class="card box-bordered">
       <div class="card-header">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <div class="ngw-pppoe-hdr-row">
           <h3 style="margin:0;">
             <i class="fa fa-wifi text-green"></i> <?= $isBn ? 'অনলাইন ইউজার' : 'Online Users'; ?> (<?= $totalActive; ?>)
-            <span style="font-size: 14px">
+            <span class="ngw-pppoe-hdr-links">
               &nbsp; | &nbsp; <a href="./?pppoe=active&session=<?= urlencode($session); ?>" title="<?= $isBn ? 'রিলোড' : 'Reload'; ?>"><i class="fa fa-refresh"></i> <?= $isBn ? 'রিলোড' : 'Reload'; ?></a>
             </span>
             <small id="loader" style="display: none;"><i><i class='fa fa-circle-o-notch fa-spin'></i> Processing... </i></small>
           </h3>
-          <div style="display:inline-flex; align-items:center; gap:4px;">
-            <input type="text" id="filterTable" class="form-control" style="width:180px; height:28px; font-size:11px; padding:2px 8px; border-radius:3px;" placeholder="<?= $isBn ? 'অনলাইন ইউজার খুঁজুন...' : 'Search online users...'; ?>">
+          <div style="display:inline-flex; align-items:center; gap:6px;">
+            <input type="text" id="filterTable" class="form-control ngw-pppoe-search" style="width:190px;" placeholder="<?= $isBn ? 'অনলাইন ইউজার খুঁজুন...' : 'Search online users...'; ?>">
           </div>
         </div>
       </div>
 
       <div class="card-body">
         <?php if (!$isRouterConnected) { ?>
-          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white"><i class="fa fa-plug"></i> <?= $isBn ? 'রাউটার অফলাইন অথবা API পোর্ট ৮৭২৮ এ পৌঁছানো যাচ্ছে না।' : 'Router is offline or unreachable via API port 8728.'; ?></div>
+          <div class="bg-danger pd-5 radius-3 mr-b-10 text-white ngw-pppoe-alert"><i class="fa fa-plug"></i> <?= $isBn ? 'রাউটার অফলাইন অথবা API পোর্ট ৮৭২৮ এ পৌঁছানো যাচ্ছে না।' : 'Router is offline or unreachable via API port 8728.'; ?></div>
         <?php } ?>
 
         <?php if (isset($_GET['msg']) && $_GET['msg'] === 'disconnected') { ?>
-          <div class="bg-green pd-5 radius-3 mr-b-10 text-white">
+          <div class="bg-green pd-5 radius-3 mr-b-10 text-white ngw-pppoe-alert">
             <i class="fa fa-check-circle"></i> <?= $isBn ? 'সেশন সফলভাবে ডিসকানেক্ট করা হয়েছে।' : 'Active session disconnected successfully.'; ?>
           </div>
         <?php } ?>
 
         <div class="overflow box-bordered" style="max-height:74vh;">
-          <table class="table table-bordered table-hover text-nowrap" id="dataTable" style="font-size:12px; margin-bottom:0;">
-            <thead style="background:rgba(255,255,255,0.04);">
+          <table class="table table-bordered table-hover text-nowrap ngw-pppoe-table" id="dataTable" style="font-size:12px; margin-bottom:0;">
+            <thead>
               <tr>
                 <th style="width:1%; text-align:center;" class="align-middle"><?= $isBn ? 'অ্যাকশন' : 'Action'; ?></th>
                 <th style="width:36px;" class="text-center align-middle">#</th>
