@@ -235,28 +235,41 @@ class VirtualRouterOS {
             $rows = array();
             foreach ($ifaces as $idx => $ifName) {
                 $scale = max(0.2, 1 - ($idx * 0.18));
-                $rx = (int)round(rand(1800000, 12500000) * $scale);
-                $tx = (int)round(rand(900000, 6500000) * $scale);
+                $lowName = strtolower($ifName);
+                $isUserOrLan = (substr($lowName, 0, 1) === '<' || strpos($lowName, 'lan') !== false || strpos($lowName, 'bridge') !== false || strpos($lowName, 'out') !== false || strpos($lowName, 'olt') !== false || strpos($lowName, 'pppoe') !== false);
+                $highRate = (int)round(rand(5200000, 14500000) * $scale);
+                $lowRate = (int)round(rand(700000, 3200000) * $scale);
+                $highPps = max(80, (int)round(rand(650, 1500) * $scale));
+                $lowPps = max(35, (int)round(rand(180, 520) * $scale));
+                // On LAN/Out or user tunnel interfaces, router TX = Download (higher); on WAN, router RX = Download (higher)
+                $rx = $isUserOrLan ? $lowRate : $highRate;
+                $tx = $isUserOrLan ? $highRate : $lowRate;
+                $rxPps = $isUserOrLan ? $lowPps : $highPps;
+                $txPps = $isUserOrLan ? $highPps : $lowPps;
                 $rows[] = array(
                     'name' => $ifName,
                     'rx-bits-per-second' => (string)$rx,
                     'tx-bits-per-second' => (string)$tx,
-                    'rx-packets-per-second' => (string)max(50, (int)round(rand(300, 1400) * $scale)),
-                    'tx-packets-per-second' => (string)max(40, (int)round(rand(220, 980) * $scale))
+                    'rx-packets-per-second' => (string)$rxPps,
+                    'tx-packets-per-second' => (string)$txPps
                 );
             }
             return $rows;
         }
 
-        // 6. Interfaces
+        // 6. Interfaces & Physical Ethernet / Bridge Topology
         if ($normCmd === '/interface/print') {
             $now = microtime(true);
             $out = array();
             foreach ($this->data['interfaces'] as $idx => $ifRow) {
                 $isUp = isset($ifRow['running']) && ($ifRow['running'] === 'true' || $ifRow['running'] === true);
                 if ($isUp) {
-                    $baseRateRx = max(250000, 1800000 - ($idx * 320000)); // bytes/sec
-                    $baseRateTx = max(120000, 750000 - ($idx * 140000));
+                    $lowName = strtolower((string)($ifRow['name'] ?? ''));
+                    $isLanOut = (strpos($lowName, 'lan') !== false || strpos($lowName, 'bridge') !== false);
+                    $highRate = max(350000, 1850000 - ($idx * 280000));
+                    $lowRate = max(120000, 650000 - ($idx * 110000));
+                    $baseRateRx = $isLanOut ? $lowRate : $highRate;
+                    $baseRateTx = $isLanOut ? $highRate : $lowRate;
                     $ifRow['rx-byte'] = (string)round($now * $baseRateRx);
                     $ifRow['tx-byte'] = (string)round($now * $baseRateTx);
                 } else {
@@ -266,6 +279,34 @@ class VirtualRouterOS {
                 $out[] = $ifRow;
             }
             return $out;
+        }
+
+        if ($normCmd === '/interface/ethernet/print') {
+            $out = array();
+            foreach ($this->data['interfaces'] as $ifRow) {
+                $tp = strtolower((string)($ifRow['type'] ?? ''));
+                if (preg_match('/^(ether|ethernet|sfp|qsfp|combo)/i', $tp)) {
+                    $out[] = $ifRow;
+                }
+            }
+            return $out;
+        }
+
+        if ($normCmd === '/interface/bridge/port/print') {
+            $out = array();
+            foreach ($this->data['interfaces'] as $ifRow) {
+                $nm = (string)($ifRow['name'] ?? '');
+                if (stripos($nm, 'lan') !== false || stripos($nm, 'wlan') !== false) {
+                    $out[] = array('.id' => '*' . (count($out) + 1), 'interface' => $nm, 'bridge' => 'bridge1', 'disabled' => 'false');
+                }
+            }
+            return $out;
+        }
+
+        if ($normCmd === '/ip/route/print') {
+            return array(
+                array('.id' => '*1', 'dst-address' => '0.0.0.0/0', 'gateway' => '192.168.1.1%ether1-WAN', 'immediate-gw' => '192.168.1.1%ether1-WAN', 'active' => 'true')
+            );
         }
 
         // 7. IP Pools

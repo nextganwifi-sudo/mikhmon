@@ -3213,6 +3213,140 @@ body[data-ngw-ui="aurora"] .ngw-rc-btn-cycle {
   border-radius: 11px !important;
 }
 
+/* ==========================================================================
+   17. CRYSTAL GLASS TRAFFIC MONITOR, DASHBOARD TRAFFIC & LIVE TRAFFIC MODALS
+   ========================================================================== */
+body[data-ngw-ui="aurora"] .ngw-tm-page,
+body[data-ngw-ui="aurora"] .ngw-tm-dash {
+  --tm-card-bg: var(--gl-surface-soft);
+  --tm-sub-bg: var(--gl-surface);
+  --tm-card-bd: var(--gl-border);
+  --tm-muted: var(--gl-text-muted);
+  --tm-track: var(--gl-border);
+  --tm-dl: var(--gl-success);
+  --tm-ul: var(--gl-accent);
+  --tm-btn-bg: var(--gl-btn-bg);
+  --tm-btn-bd: var(--gl-border);
+  --tm-row-active: var(--gl-accent-bg);
+}
+body[data-ngw-ui="aurora"] .ngw-tm-if-sel {
+  background: var(--gl-input-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+  border-radius: 10px !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+}
+body[data-ngw-ui="aurora"] select.ngw-tm-if-sel option {
+  background: var(--gl-option-bg) !important;
+  color: var(--gl-option-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tm-pg-btn,
+body[data-ngw-ui="aurora"] .ngw-tm-ctl-btn {
+  background: var(--gl-btn-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+  border-radius: 10px !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular-soft) !important;
+  backdrop-filter: blur(12px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(155%) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tm-pg-btn:hover,
+body[data-ngw-ui="aurora"] .ngw-tm-ctl-btn:hover {
+  background: var(--gl-btn-hover) !important;
+  border-color: var(--gl-border-strong) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tm-pg-btn.is-live,
+body[data-ngw-ui="aurora"] .ngw-tm-ctl-btn.is-live,
+body[data-ngw-ui="aurora"] .ngw-tm-pg-btn.is-role-wan {
+  background: var(--gl-success-bg) !important;
+  border-color: var(--gl-success-border) !important;
+  color: var(--gl-success-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tm-pg-btn.is-role-lan {
+  background: var(--gl-accent-bg) !important;
+  border-color: var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tm-pg-btn.is-paused,
+body[data-ngw-ui="aurora"] .ngw-tm-ctl-btn.is-paused {
+  background: var(--gl-warning-bg) !important;
+  border-color: var(--gl-warning-border) !important;
+  color: var(--gl-warning-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tm-hero-card,
+body[data-ngw-ui="aurora"] .ngw-tm-card,
+body[data-ngw-ui="aurora"] .ngw-tm-if-item,
+body[data-ngw-ui="aurora"] .ngw-tm-strip {
+  background: var(--gl-surface-soft) !important;
+  border: 1px solid var(--gl-border) !important;
+  border-radius: 15px !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular-soft), 0 4px 14px rgba(0, 0, 0, 0.08) !important;
+  color: var(--gl-text) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tm-if-item:hover {
+  background: var(--gl-surface) !important;
+  border-color: var(--gl-accent-border) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tm-if-item.active {
+  background: var(--gl-accent-bg) !important;
+  border-color: var(--gl-accent-border) !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular), 0 8px 20px -8px rgba(14, 165, 233, 0.32) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tm-if-sp {
+  background: var(--gl-surface) !important;
+  border: 1px solid var(--gl-border) !important;
+  border-radius: 10px !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tm-foot {
+  border-top-color: var(--gl-border) !important;
+  color: var(--gl-text-muted) !important;
+}
+
+/* Hotspot Active User Live Traffic Modal in Crystal Glass */
+body[data-ngw-ui="aurora"] #ngwActiveTrafficModal {
+  background: rgba(4, 8, 20, 0.58) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+body[data-ngw-ui="aurora"] #ngwActiveTrafficModal .ngw-ut-modal {
+  --ut-bg: transparent;
+  --ut-card-bg: var(--gl-surface-soft);
+  --ut-card-bd: var(--gl-border);
+  --ut-text: var(--gl-text);
+  --ut-muted: var(--gl-text-muted);
+  --ut-track: var(--gl-border);
+  --ut-dl: var(--gl-success);
+  --ut-ul: var(--gl-accent);
+  background: var(--gl-surface-strong) !important;
+  backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  border: 1px solid var(--gl-border-strong) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--gl-shadow), inset 0 1px 0 var(--gl-specular) !important;
+  color: var(--gl-text) !important;
+}
+body[data-ngw-ui="aurora"] #ngwActiveTrafficModal .ngw-ut-head {
+  background: var(--gl-surface-soft) !important;
+  border-bottom: 1px solid var(--gl-border) !important;
+}
+body[data-ngw-ui="aurora"] #ngwActiveTrafficModal .ngw-ut-card,
+body[data-ngw-ui="aurora"] #ngwActiveTrafficModal .ngw-ut-stat {
+  background: var(--gl-surface-soft) !important;
+  border: 1px solid var(--gl-border) !important;
+  border-radius: 13px !important;
+}
+body[data-ngw-ui="aurora"] #ngwActiveTrafficModal .ngw-ut-icon-btn {
+  background: var(--gl-btn-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+  border-radius: 10px !important;
+}
+body[data-ngw-ui="aurora"] #ngwActiveTrafficModal .ngw-ut-icon-btn:hover {
+  background: var(--gl-btn-hover) !important;
+  border-color: var(--gl-border-strong) !important;
+}
+
 /* Reduced Motion Respect */
 @media (prefers-reduced-motion: reduce) {
   body[data-ngw-ui="aurora"] *,
@@ -3222,4 +3356,5 @@ body[data-ngw-ui="aurora"] .ngw-rc-btn-cycle {
     animation-duration: 0.01ms !important;
   }
 }
+
 

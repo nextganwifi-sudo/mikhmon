@@ -50,6 +50,7 @@ include('../include/readcfg.php');
 // routeros api
 include_once('../lib/routeros_api.class.php');
 include_once('../lib/formatbytesbites.php');
+include_once(__DIR__ . '/traffic_helper.php');
 $API = new RouterosAPI();
 $API->debug = false;
 $API->timeout = 3;
@@ -74,6 +75,16 @@ if ($mode === 'all') {
     }
   }
 
+  $ethNamesSet = array();
+  $ethList = $API->comm("/interface/ethernet/print", array(".proplist" => "name"));
+  if (is_array($ethList) && empty($ethList['!trap'])) {
+    foreach ($ethList as $er) {
+      if (is_array($er) && !empty($er['name'])) {
+        $ethNamesSet[(string)$er['name']] = true;
+      }
+    }
+  }
+
   $baseline = null;
   $baselineTs = 0.0;
   if ($cache && !empty($cache['bytes'])) {
@@ -81,11 +92,11 @@ if ($mode === 'all') {
     $baselineTs = (float)$cache['ts'];
   } else {
     $baselineTs = microtime(true);
-    $snap1 = $API->comm("/interface/print", array(".proplist" => "name,running,disabled,rx-byte,tx-byte"));
+    $snap1 = $API->comm("/interface/print", array(".proplist" => "name,type,running,disabled,rx-byte,tx-byte"));
     $baseline = array();
     if (is_array($snap1)) {
       foreach ($snap1 as $r) {
-        if (empty($r['name'])) continue;
+        if (!ngwIsPhysicalEthernetInterface($r, $ethNamesSet)) continue;
         $baseline[(string)$r['name']] = array(
           'rx' => isset($r['rx-byte']) ? (float)$r['rx-byte'] : 0.0,
           'tx' => isset($r['tx-byte']) ? (float)$r['tx-byte'] : 0.0
@@ -114,7 +125,7 @@ if ($mode === 'all') {
   }
 
   $tNow = microtime(true);
-  $ifList = $API->comm("/interface/print", array(".proplist" => "name,running,disabled,rx-byte,tx-byte"));
+  $ifList = $API->comm("/interface/print", array(".proplist" => "name,type,running,disabled,rx-byte,tx-byte"));
   $ifList = is_array($ifList) ? $ifList : array();
 
   $rates = array();
@@ -124,7 +135,7 @@ if ($mode === 'all') {
   $useCachedRates = ($cache && !empty($cache['rates']) && $dt < 1.0);
 
   foreach ($ifList as $r) {
-    if (empty($r['name'])) continue;
+    if (!ngwIsPhysicalEthernetInterface($r, $ethNamesSet)) continue;
     $name = (string)$r['name'];
     $isRun = isset($r['running']) && ($r['running'] === 'true' || $r['running'] === true);
     $isDis = isset($r['disabled']) && ($r['disabled'] === 'true' || $r['disabled'] === true);

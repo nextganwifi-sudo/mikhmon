@@ -393,25 +393,20 @@ if (!isset($_SESSION["mikhmon"])) {
           </div>
           <?php } ?>
             <?php if (hasResellerPermission('view_traffic')) {
-              $getinterface = $API->comm("/interface/print");
-              $getinterface = is_array($getinterface) ? $getinterface : array();
-              $interface = (isset($iface) && isset($getinterface[$iface - 1]['name'])) ? (string)$getinterface[$iface - 1]['name'] : '';
-              if ($interface === '' && !empty($getinterface)) {
-                foreach ($getinterface as $giRow) {
-                  if (isset($giRow['running']) && ($giRow['running'] === 'true' || $giRow['running'] === true) && !empty($giRow['name'])) {
-                    $interface = (string)$giRow['name'];
-                    break;
-                  }
-                }
-                if ($interface === '' && !empty($getinterface[0]['name'])) {
-                  $interface = (string)$getinterface[0]['name'];
-                }
-              }
+              include_once __DIR__ . '/../traffic/traffic_helper.php';
+              $dashTrafficCtx = ngwDetectTrafficContext($API, $session, isset($iface) ? (int)$iface : 1, isset($iphost) ? (string)$iphost : '');
+              $getinterface = $dashTrafficCtx['interfaces'];
+              $dashIfaceRoles = $dashTrafficCtx['roles'];
+              $interface = $dashTrafficCtx['default_iface'];
+              $dashCurRole = ($interface !== '' && isset($dashIfaceRoles[$interface])) ? $dashIfaceRoles[$interface] : 'wan';
               $isBnTraffic = (isset($langid) && $langid === 'bn');
             ?>
             <style>
               .ngw-tm-dash{--tm-card-bg:rgba(15,23,42,.34);--tm-card-bd:rgba(148,163,184,.22);--tm-muted:rgba(226,232,240,.72);--tm-track:rgba(148,163,184,.20);--tm-dl:#10b981;--tm-ul:#38bdf8;--tm-btn-bg:rgba(148,163,184,.14);--tm-btn-bd:rgba(148,163,184,.28);}
-              body[data-ngw-theme="light"] .ngw-tm-dash{--tm-card-bg:#f8fafc;--tm-card-bd:rgba(15,23,42,.12);--tm-muted:#64748b;--tm-track:rgba(15,23,42,.10);--tm-dl:#059669;--tm-ul:#2563eb;--tm-btn-bg:#f1f5f9;--tm-btn-bd:rgba(15,23,42,.14);}
+              body[data-ngw-theme="light"] .ngw-tm-dash,
+              body:not([data-ngw-ui="aurora"])[data-ngw-theme="blue"] .ngw-tm-dash,
+              body:not([data-ngw-ui="aurora"])[data-ngw-theme="green"] .ngw-tm-dash,
+              body:not([data-ngw-ui="aurora"])[data-ngw-theme="pink"] .ngw-tm-dash{--tm-card-bg:#f8fafc;--tm-card-bd:rgba(15,23,42,.12);--tm-muted:#64748b;--tm-track:rgba(15,23,42,.10);--tm-dl:#059669;--tm-ul:#2563eb;--tm-btn-bg:#f1f5f9;--tm-btn-bd:rgba(15,23,42,.14);}
               .ngw-tm-hd{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;width:100%;}
               .ngw-tm-hd-left{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 auto;}
               .ngw-tm-hd-left h3{margin:0;white-space:nowrap;}
@@ -466,8 +461,9 @@ if (!isset($_SESSION["mikhmon"])) {
                         foreach ($getinterface as $giRow) {
                           if (empty($giRow['name'])) continue;
                           $ifName = (string)$giRow['name'];
+                          $ifRole = isset($dashIfaceRoles[$ifName]) ? $dashIfaceRoles[$ifName] : 'lan';
                           $selAttr = ($ifName === $interface) ? ' selected' : '';
-                          echo '<option value="' . htmlspecialchars($ifName, ENT_QUOTES, 'UTF-8') . '"' . $selAttr . '>' . htmlspecialchars($ifName, ENT_QUOTES, 'UTF-8') . '</option>';
+                          echo '<option value="' . htmlspecialchars($ifName, ENT_QUOTES, 'UTF-8') . '" data-role="' . htmlspecialchars($ifRole, ENT_QUOTES, 'UTF-8') . '"' . $selAttr . '>' . htmlspecialchars($ifName, ENT_QUOTES, 'UTF-8') . '</option>';
                         }
                       } ?>
                     </select>
@@ -492,27 +488,27 @@ if (!isset($_SESSION["mikhmon"])) {
                   <div class="ngw-tm-card ngw-tm-dl">
                     <div class="ngw-tm-card-top">
                       <span class="ngw-tm-dir"><i class="fa fa-arrow-down"></i> <?= $isBnTraffic ? 'ডাউনলোড' : 'Download'; ?></span>
-                      <span class="ngw-tm-dir-code">RX</span>
+                      <span class="ngw-tm-dir-code" id="ngwDashDlCode"><?= $dashCurRole === 'lan' ? 'TX' : 'RX'; ?></span>
                     </div>
                     <div class="ngw-tm-speed">
-                      <span class="ngw-tm-num" id="ngwDashRxNum">0</span>
-                      <span class="ngw-tm-unit" id="ngwDashRxUnit">bps</span>
+                      <span class="ngw-tm-num" id="ngwDashDlNum">0</span>
+                      <span class="ngw-tm-unit" id="ngwDashDlUnit">bps</span>
                     </div>
-                    <div class="ngw-tm-bar"><div class="ngw-tm-bar-fill" id="ngwDashRxBar"></div></div>
-                    <div class="ngw-tm-meta" id="ngwDashRxMeta"><?= $isBnTraffic ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+                    <div class="ngw-tm-bar"><div class="ngw-tm-bar-fill" id="ngwDashDlBar"></div></div>
+                    <div class="ngw-tm-meta" id="ngwDashDlMeta"><?= $isBnTraffic ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
                   </div>
 
                   <div class="ngw-tm-card ngw-tm-ul">
                     <div class="ngw-tm-card-top">
                       <span class="ngw-tm-dir"><i class="fa fa-arrow-up"></i> <?= $isBnTraffic ? 'আপলোড' : 'Upload'; ?></span>
-                      <span class="ngw-tm-dir-code">TX</span>
+                      <span class="ngw-tm-dir-code" id="ngwDashUlCode"><?= $dashCurRole === 'lan' ? 'RX' : 'TX'; ?></span>
                     </div>
                     <div class="ngw-tm-speed">
-                      <span class="ngw-tm-num" id="ngwDashTxNum">0</span>
-                      <span class="ngw-tm-unit" id="ngwDashTxUnit">bps</span>
+                      <span class="ngw-tm-num" id="ngwDashUlNum">0</span>
+                      <span class="ngw-tm-unit" id="ngwDashUlUnit">bps</span>
                     </div>
-                    <div class="ngw-tm-bar"><div class="ngw-tm-bar-fill" id="ngwDashTxBar"></div></div>
-                    <div class="ngw-tm-meta" id="ngwDashTxMeta"><?= $isBnTraffic ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+                    <div class="ngw-tm-bar"><div class="ngw-tm-bar-fill" id="ngwDashUlBar"></div></div>
+                    <div class="ngw-tm-meta" id="ngwDashUlMeta"><?= $isBnTraffic ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
                   </div>
                 </div>
 
@@ -529,6 +525,7 @@ if (!isset($_SESSION["mikhmon"])) {
             <script type="text/javascript">
             (function(){
               var sessiondata = <?= json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+              var dashRoles = <?= json_encode($dashIfaceRoles, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?> || {};
               var IS_BN = <?= $isBnTraffic ? 'true' : 'false'; ?>;
               var ifaceEl = document.getElementById('ngwDashIface');
               var toggleBtn = document.getElementById('ngwDashToggleBtn');
@@ -543,8 +540,20 @@ if (!isset($_SESSION["mikhmon"])) {
               var trafficPaused = false;
               var trafficTimer = null;
               var trafficXhr = null;
-              var peakRx = 0;
-              var peakTx = 0;
+              var peakDl = 0;
+              var peakUl = 0;
+
+              function getDashRole(iface) {
+                return (iface && dashRoles[iface] === 'wan') ? 'wan' : 'lan';
+              }
+
+              function syncDashDirectionUi() {
+                var role = getDashRole(curIface);
+                var dlCode = document.getElementById('ngwDashDlCode');
+                var ulCode = document.getElementById('ngwDashUlCode');
+                if (dlCode) dlCode.textContent = (role === 'lan') ? 'TX' : 'RX';
+                if (ulCode) ulCode.textContent = (role === 'lan') ? 'RX' : 'TX';
+              }
 
               function fmtSpeedParts(bits) {
                 bits = Math.max(0, Number(bits) || 0);
@@ -568,25 +577,35 @@ if (!isset($_SESSION["mikhmon"])) {
               }
 
               function renderTraffic(rx, tx, rxPps, txPps) {
-                if (rx > peakRx) peakRx = rx;
-                if (tx > peakTx) peakTx = tx;
+                var role = getDashRole(curIface);
+                var isLanOut = (role === 'lan');
+                var dl = isLanOut ? tx : rx;
+                var ul = isLanOut ? rx : tx;
+                var dlPps = isLanOut ? txPps : rxPps;
+                var ulPps = isLanOut ? rxPps : txPps;
 
-                var rxP = fmtSpeedParts(rx);
-                var txP = fmtSpeedParts(tx);
-                document.getElementById('ngwDashRxNum').textContent = rxP.num;
-                document.getElementById('ngwDashRxUnit').textContent = rxP.unit;
-                document.getElementById('ngwDashTxNum').textContent = txP.num;
-                document.getElementById('ngwDashTxUnit').textContent = txP.unit;
+                if (dl > peakDl) peakDl = dl;
+                if (ul > peakUl) peakUl = ul;
 
-                document.getElementById('ngwDashRxBar').style.transform = 'scaleX(' + barRatio(rx, peakRx).toFixed(3) + ')';
-                document.getElementById('ngwDashTxBar').style.transform = 'scaleX(' + barRatio(tx, peakTx).toFixed(3) + ')';
+                var dlP = fmtSpeedParts(dl);
+                var ulP = fmtSpeedParts(ul);
+                document.getElementById('ngwDashDlNum').textContent = dlP.num;
+                document.getElementById('ngwDashDlUnit').textContent = dlP.unit;
+                document.getElementById('ngwDashUlNum').textContent = ulP.num;
+                document.getElementById('ngwDashUlUnit').textContent = ulP.unit;
+
+                syncDashDirectionUi();
+
+                document.getElementById('ngwDashDlBar').style.transform = 'scaleX(' + barRatio(dl, peakDl).toFixed(3) + ')';
+                document.getElementById('ngwDashUlBar').style.transform = 'scaleX(' + barRatio(ul, peakUl).toFixed(3) + ')';
 
                 var peakLbl = IS_BN ? 'পিক' : 'Peak';
-                document.getElementById('ngwDashRxMeta').textContent = peakLbl + ': ' + fmtSpeed(peakRx) + ' · ' + (rxPps || 0) + ' pps';
-                document.getElementById('ngwDashTxMeta').textContent = peakLbl + ': ' + fmtSpeed(peakTx) + ' · ' + (txPps || 0) + ' pps';
+                document.getElementById('ngwDashDlMeta').textContent = peakLbl + ': ' + fmtSpeed(peakDl) + ' · ' + (dlPps || 0) + ' pps';
+                document.getElementById('ngwDashUlMeta').textContent = peakLbl + ': ' + fmtSpeed(peakUl) + ' · ' + (ulPps || 0) + ' pps';
 
                 var totLbl = IS_BN ? 'মোট স্পিড: ' : 'Total Speed: ';
-                document.getElementById('ngwDashSummary').textContent = totLbl + fmtSpeed(rx + tx);
+                var roleLabel = (role === 'wan') ? 'WAN' : 'LAN';
+                document.getElementById('ngwDashSummary').textContent = roleLabel + ' · ' + totLbl + fmtSpeed(dl + ul);
 
                 var now = new Date();
                 var hh = String(now.getHours()).padStart(2, '0');
@@ -637,7 +656,8 @@ if (!isset($_SESSION["mikhmon"])) {
               if (ifaceEl) {
                 ifaceEl.addEventListener('change', function(){
                   curIface = this.value;
-                  peakRx = 0; peakTx = 0;
+                  peakDl = 0; peakUl = 0;
+                  syncDashDirectionUi();
                   if (trafficXhr && trafficXhr.readyState !== 4) { try { trafficXhr.abort(); } catch (e) {} trafficInFlight = false; }
                   requestDashTraffic(true);
                 });
@@ -656,11 +676,12 @@ if (!isset($_SESSION["mikhmon"])) {
               }
               if (resetBtn) {
                 resetBtn.addEventListener('click', function(){
-                  peakRx = 0; peakTx = 0;
+                  peakDl = 0; peakUl = 0;
                   requestDashTraffic(true);
                 });
               }
 
+              syncDashDirectionUi();
               if (curIface) {
                 requestDashTraffic(true);
                 trafficTimer = setInterval(function(){ requestDashTraffic(false); }, 1500);

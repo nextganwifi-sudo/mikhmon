@@ -3211,3 +3211,154 @@ body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-hist-modal-head h4 {
   letter-spacing: 0.04em;
 }
 
+/* ---------- 19. Traffic Monitor & User Live Traffic Unification (Modern Studio & Nova Command) ---------- */
+body[data-ngw-ui="modern"] .ngw-tm-page,
+body[data-ngw-ui="modern"] .ngw-tm-dash {
+  --tm-card-bg: var(--ngw-surface-2);
+  --tm-sub-bg: var(--ngw-card-bg);
+  --tm-card-bd: var(--ngw-border);
+  --tm-muted: var(--ngw-text-muted);
+  --tm-track: var(--ngw-border);
+  --tm-dl: var(--ngw-success);
+  --tm-ul: var(--ngw-accent-text);
+  --tm-btn-bg: var(--ngw-surface-2);
+  --tm-btn-bd: var(--ngw-border-strong);
+  --tm-row-active: var(--ngw-accent-soft);
+}
+body[data-ngw-ui="modern"] .ngw-tm-if-sel {
+  background: var(--ngw-input-bg) !important;
+  border: 1px solid var(--ngw-input-border) !important;
+  color: var(--ngw-input-text) !important;
+  border-radius: var(--ngw-radius-sm) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-if-sel:focus {
+  border-color: var(--ngw-accent) !important;
+  box-shadow: 0 0 0 3px var(--ngw-focus-ring) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-pg-btn,
+body[data-ngw-ui="modern"] .ngw-tm-ctl-btn {
+  background: var(--ngw-surface-2) !important;
+  border: 1px solid var(--ngw-border-strong) !important;
+  color: var(--ngw-text) !important;
+  border-radius: var(--ngw-radius-sm) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-pg-btn:hover,
+body[data-ngw-ui="modern"] .ngw-tm-ctl-btn:hover {
+  background: var(--ngw-surface-hover) !important;
+  border-color: var(--ngw-accent) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-pg-btn.is-live,
+body[data-ngw-ui="modern"] .ngw-tm-ctl-btn.is-live,
+body[data-ngw-ui="modern"] .ngw-tm-pg-btn.is-role-wan {
+  color: var(--ngw-success) !important;
+  border-color: rgba(16, 185, 129, 0.36) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-pg-btn.is-role-lan {
+  color: var(--ngw-accent-text) !important;
+  border-color: var(--ngw-border-strong) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-pg-btn.is-paused,
+body[data-ngw-ui="modern"] .ngw-tm-ctl-btn.is-paused {
+  color: var(--ngw-warning) !important;
+  border-color: rgba(245, 158, 11, 0.38) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-hero-card,
+body[data-ngw-ui="modern"] .ngw-tm-card,
+body[data-ngw-ui="modern"] .ngw-tm-if-item,
+body[data-ngw-ui="modern"] .ngw-tm-strip {
+  background: var(--ngw-surface-2) !important;
+  border: 1px solid var(--ngw-border) !important;
+  border-radius: var(--ngw-radius-md) !important;
+  color: var(--ngw-text) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-if-item:hover {
+  border-color: var(--ngw-accent) !important;
+  background: var(--ngw-surface-hover) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-if-item.active {
+  border-color: var(--ngw-accent) !important;
+  background: var(--ngw-accent-soft) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-if-sp {
+  background: var(--ngw-card-bg) !important;
+  border-color: var(--ngw-border) !important;
+  border-radius: var(--ngw-radius-sm) !important;
+}
+body[data-ngw-ui="modern"] .ngw-tm-foot {
+  border-top-color: var(--ngw-border) !important;
+  color: var(--ngw-text-muted) !important;
+}
+
+/* Hotspot Active User Live Traffic Modal (Modern & Compact) */
+body[data-ngw-ui="modern"] #ngwActiveTrafficModal {
+  background: rgba(6, 10, 18, 0.62) !important;
+  backdrop-filter: blur(6px) !important;
+  -webkit-backdrop-filter: blur(6px) !important;
+}
+body[data-ngw-ui="modern"] #ngwActiveTrafficModal .ngw-ut-modal {
+  --ut-bg: var(--ngw-card-bg);
+  --ut-card-bg: var(--ngw-surface-2);
+  --ut-card-bd: var(--ngw-border);
+  --ut-text: var(--ngw-text);
+  --ut-muted: var(--ngw-text-muted);
+  --ut-track: var(--ngw-border);
+  --ut-dl: var(--ngw-success);
+  --ut-ul: var(--ngw-accent-text);
+  background: var(--ngw-card-bg) !important;
+  color: var(--ngw-text) !important;
+  border: 1px solid var(--ngw-border-strong) !important;
+  border-radius: var(--ngw-radius-lg) !important;
+  box-shadow: var(--ngw-dropdown-shadow) !important;
+  font-family: var(--ngw-font-body);
+}
+body[data-ngw-ui="modern"] #ngwActiveTrafficModal .ngw-ut-head {
+  background: var(--ngw-card-header-bg) !important;
+  border-bottom: 1px solid var(--ngw-border) !important;
+}
+body[data-ngw-ui="modern"] #ngwActiveTrafficModal .ngw-ut-card,
+body[data-ngw-ui="modern"] #ngwActiveTrafficModal .ngw-ut-stat {
+  background: var(--ngw-surface-2) !important;
+  border: 1px solid var(--ngw-border) !important;
+  border-radius: var(--ngw-radius-sm) !important;
+}
+body[data-ngw-ui="modern"] #ngwActiveTrafficModal .ngw-ut-icon-btn {
+  background: var(--ngw-surface-2) !important;
+  border: 1px solid var(--ngw-border-strong) !important;
+  color: var(--ngw-text) !important;
+  border-radius: 8px !important;
+}
+body[data-ngw-ui="modern"] #ngwActiveTrafficModal .ngw-ut-icon-btn:hover {
+  background: var(--ngw-surface-hover) !important;
+  border-color: var(--ngw-accent) !important;
+}
+
+/* Nova Command (UI 3 — Compact) Sharp Borders, Hard Modal Shadows & Pill Controls */
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-tm-pg-btn,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-tm-ctl-btn,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] #ngwActiveTrafficModal .ngw-ut-icon-btn {
+  border-radius: 999px !important;
+  border-width: 1.5px !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-tm-if-sel {
+  border-width: 1.5px !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-tm-hero-card,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-tm-card,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-tm-if-item,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-tm-strip {
+  border-width: 1.5px !important;
+  border-radius: 10px !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] #ngwActiveTrafficModal .ngw-ut-modal {
+  border: 2px solid var(--ngw-border-strong) !important;
+  border-radius: 12px !important;
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.35) !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] #ngwActiveTrafficModal .ngw-ut-title-main {
+  font-family: var(--ngw-font-mono) !important;
+  font-size: 13px !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+

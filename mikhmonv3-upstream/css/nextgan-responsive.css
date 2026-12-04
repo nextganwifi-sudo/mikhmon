@@ -1357,3 +1357,55 @@ body[data-ngw-ui="classic"][data-ngw-theme="light"] .ngw-pppoe-table thead th {
   }
 }
 
+/* ---------- Shared Traffic Monitor, Dashboard Traffic & User Live Modals (All 4 UIs & 5 Themes) ---------- */
+.ngw-tm-page .ngw-tm-hero-num,
+.ngw-tm-dash .ngw-tm-num,
+.ngw-tm-page .ngw-tm-if-val,
+.ngw-ut-modal .ngw-ut-num,
+#pppoeTrafficModal .ptm-num {
+  font-variant-numeric: tabular-nums;
+}
+body[data-ngw-ui="classic"][data-ngw-theme="light"] .ngw-tm-page,
+body[data-ngw-ui="classic"][data-ngw-theme="light"] .ngw-tm-dash,
+body[data-ngw-ui="classic"][data-ngw-theme="blue"] .ngw-tm-page,
+body[data-ngw-ui="classic"][data-ngw-theme="blue"] .ngw-tm-dash,
+body[data-ngw-ui="classic"][data-ngw-theme="green"] .ngw-tm-page,
+body[data-ngw-ui="classic"][data-ngw-theme="green"] .ngw-tm-dash,
+body[data-ngw-ui="classic"][data-ngw-theme="pink"] .ngw-tm-page,
+body[data-ngw-ui="classic"][data-ngw-theme="pink"] .ngw-tm-dash {
+  --tm-card-bg: rgba(15, 23, 42, 0.035);
+  --tm-card-bd: rgba(15, 23, 42, 0.13);
+  --tm-sub-bg: #ffffff;
+  --tm-btn-bg: rgba(15, 23, 42, 0.05);
+  --tm-btn-bd: rgba(15, 23, 42, 0.16);
+}
+@media screen and (max-width: 640px) {
+  .ngw-tm-pg-hd,
+  .ngw-tm-hd {
+    gap: 8px;
+  }
+  .ngw-tm-pg-ctrls {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .ngw-tm-pg-btn,
+  .ngw-tm-ctl-btn {
+    min-height: 34px;
+    height: 34px;
+    font-size: 12px;
+  }
+  .ngw-tm-hero-card,
+  .ngw-tm-card {
+    padding: 11px 12px;
+  }
+  .ngw-ut-head,
+  #pppoeTrafficModal .ptm-hdr {
+    padding: 11px 13px;
+  }
+  .ngw-ut-body,
+  #pppoeTrafficModal .ptm-body {
+    padding: 12px 13px 14px;
+  }
+}
+
+

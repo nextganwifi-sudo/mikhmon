@@ -152,7 +152,10 @@ $canDisconnectActive = hasResellerPermission('disconnect_pppoe_active');
 <!-- Live Traffic Speed Shortcut Modal -->
 <style>
   #pppoeTrafficModal{display:none;position:fixed;z-index:10060;inset:0;background:rgba(2,6,23,.72);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:14px;box-sizing:border-box;--ptm-bg:#0f172a;--ptm-hdr:#0b1220;--ptm-card:#162033;--ptm-bd:rgba(148,163,184,.2);--ptm-fg:#f8fafc;--ptm-muted:#94a3b8;--ptm-track:rgba(148,163,184,.22);--ptm-dl:#10b981;--ptm-ul:#38bdf8;}
-  body[data-ngw-theme="light"] #pppoeTrafficModal{background:rgba(15,23,42,.45);--ptm-bg:#ffffff;--ptm-hdr:#f8fafc;--ptm-card:#f1f5f9;--ptm-bd:rgba(15,23,42,.12);--ptm-fg:#0f172a;--ptm-muted:#64748b;--ptm-track:rgba(15,23,42,.12);--ptm-dl:#059669;--ptm-ul:#2563eb;}
+  body[data-ngw-theme="light"] #pppoeTrafficModal,
+  body:not([data-ngw-ui="aurora"])[data-ngw-theme="blue"] #pppoeTrafficModal,
+  body:not([data-ngw-ui="aurora"])[data-ngw-theme="green"] #pppoeTrafficModal,
+  body:not([data-ngw-ui="aurora"])[data-ngw-theme="pink"] #pppoeTrafficModal{background:rgba(15,23,42,.45);--ptm-bg:#ffffff;--ptm-hdr:#f8fafc;--ptm-card:#f1f5f9;--ptm-bd:rgba(15,23,42,.12);--ptm-fg:#0f172a;--ptm-muted:#64748b;--ptm-track:rgba(15,23,42,.12);--ptm-dl:#059669;--ptm-ul:#2563eb;}
   .ptm-dialog{width:100%;max-width:560px;background:var(--ptm-bg);color:var(--ptm-fg);border:1px solid var(--ptm-bd);border-radius:14px;overflow:hidden;box-shadow:0 20px 44px rgba(0,0,0,.45);}
   .ptm-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;background:var(--ptm-hdr);border-bottom:1px solid var(--ptm-bd);}
   .ptm-title{margin:0;font-size:14.5px;font-weight:700;display:flex;align-items:center;gap:8px;min-width:0;color:var(--ptm-fg);}
@@ -221,27 +224,27 @@ $canDisconnectActive = hasResellerPermission('disconnect_pppoe_active');
         <div class="ptm-card ptm-dl">
           <div class="ptm-card-top">
             <span class="ptm-dir"><i class="fa fa-arrow-down"></i> <?= $isBn ? 'ডাউনলোড' : 'Download'; ?></span>
-            <span class="ptm-tag">RX</span>
+            <span class="ptm-tag">TX</span>
           </div>
           <div class="ptm-val">
-            <span id="ptmRxNum" class="ptm-num">0</span>
-            <span id="ptmRxUnit" class="ptm-unit">bps</span>
+            <span id="ptmDlNum" class="ptm-num">0</span>
+            <span id="ptmDlUnit" class="ptm-unit">bps</span>
           </div>
-          <div class="ptm-bar"><div id="ptmRxBar" class="ptm-fill"></div></div>
-          <div id="ptmRxMeta" class="ptm-meta"><?= $isBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+          <div class="ptm-bar"><div id="ptmDlBar" class="ptm-fill"></div></div>
+          <div id="ptmDlMeta" class="ptm-meta"><?= $isBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
         </div>
 
         <div class="ptm-card ptm-ul">
           <div class="ptm-card-top">
             <span class="ptm-dir"><i class="fa fa-arrow-up"></i> <?= $isBn ? 'আপলোড' : 'Upload'; ?></span>
-            <span class="ptm-tag">TX</span>
+            <span class="ptm-tag">RX</span>
           </div>
           <div class="ptm-val">
-            <span id="ptmTxNum" class="ptm-num">0</span>
-            <span id="ptmTxUnit" class="ptm-unit">bps</span>
+            <span id="ptmUlNum" class="ptm-num">0</span>
+            <span id="ptmUlUnit" class="ptm-unit">bps</span>
           </div>
-          <div class="ptm-bar"><div id="ptmTxBar" class="ptm-fill"></div></div>
-          <div id="ptmTxMeta" class="ptm-meta"><?= $isBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+          <div class="ptm-bar"><div id="ptmUlBar" class="ptm-fill"></div></div>
+          <div id="ptmUlMeta" class="ptm-meta"><?= $isBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
         </div>
       </div>
 
@@ -277,8 +280,8 @@ var ptmTimer = null;
 var ptmSession = <?= json_encode((string)$session, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 var ptmIsBn = <?= $isBn ? 'true' : 'false'; ?>;
 var ptmCurrentIface = "";
-var ptmPeakRx = 0;
-var ptmPeakTx = 0;
+var ptmPeakDl = 0;
+var ptmPeakUl = 0;
 var ptmInFlight = false;
 var ptmXhr = null;
 
@@ -313,28 +316,29 @@ function fetchPtmTraffic() {
       timeout: 4500,
       success: function(data) {
         if (Array.isArray(data) && data.length >= 2) {
-          var tx = parseFloat(data[0] && data[0].data ? data[0].data[0] : 0) || 0;
-          var rx = parseFloat(data[1] && data[1].data ? data[1].data[0] : 0) || 0;
-          var txPps = parseInt(data[0] && data[0].pps ? data[0].pps : 0, 10) || 0;
-          var rxPps = parseInt(data[1] && data[1].pps ? data[1].pps : 0, 10) || 0;
+          // For PPPoE user interfaces: Router TX = User Download, Router RX = User Upload
+          var dl = parseFloat(data[0] && data[0].data ? data[0].data[0] : 0) || 0;
+          var ul = parseFloat(data[1] && data[1].data ? data[1].data[0] : 0) || 0;
+          var dlPps = parseInt(data[0] && data[0].pps ? data[0].pps : 0, 10) || 0;
+          var ulPps = parseInt(data[1] && data[1].pps ? data[1].pps : 0, 10) || 0;
 
-          if (rx > ptmPeakRx) ptmPeakRx = rx;
-          if (tx > ptmPeakTx) ptmPeakTx = tx;
+          if (dl > ptmPeakDl) ptmPeakDl = dl;
+          if (ul > ptmPeakUl) ptmPeakUl = ul;
 
-          var rxP = ptmFmtParts(rx);
-          var txP = ptmFmtParts(tx);
-          document.getElementById('ptmRxNum').textContent = rxP.num;
-          document.getElementById('ptmRxUnit').textContent = rxP.unit;
-          document.getElementById('ptmTxNum').textContent = txP.num;
-          document.getElementById('ptmTxUnit').textContent = txP.unit;
+          var dlP = ptmFmtParts(dl);
+          var ulP = ptmFmtParts(ul);
+          document.getElementById('ptmDlNum').textContent = dlP.num;
+          document.getElementById('ptmDlUnit').textContent = dlP.unit;
+          document.getElementById('ptmUlNum').textContent = ulP.num;
+          document.getElementById('ptmUlUnit').textContent = ulP.unit;
 
-          document.getElementById('ptmRxBar').style.transform = 'scaleX(' + ptmBarRatio(rx, ptmPeakRx).toFixed(3) + ')';
-          document.getElementById('ptmTxBar').style.transform = 'scaleX(' + ptmBarRatio(tx, ptmPeakTx).toFixed(3) + ')';
+          document.getElementById('ptmDlBar').style.transform = 'scaleX(' + ptmBarRatio(dl, ptmPeakDl).toFixed(3) + ')';
+          document.getElementById('ptmUlBar').style.transform = 'scaleX(' + ptmBarRatio(ul, ptmPeakUl).toFixed(3) + ')';
 
           var peakLbl = ptmIsBn ? 'পিক' : 'Peak';
-          document.getElementById('ptmRxMeta').textContent = peakLbl + ': ' + ptmFmtSpeed(ptmPeakRx) + ' · ' + rxPps + ' pps';
-          document.getElementById('ptmTxMeta').textContent = peakLbl + ': ' + ptmFmtSpeed(ptmPeakTx) + ' · ' + txPps + ' pps';
-          document.getElementById('ptmTotalSpeed').textContent = (ptmIsBn ? 'মোট স্পিড: ' : 'Total Speed: ') + ptmFmtSpeed(rx + tx);
+          document.getElementById('ptmDlMeta').textContent = peakLbl + ': ' + ptmFmtSpeed(ptmPeakDl) + ' · ' + dlPps + ' pps';
+          document.getElementById('ptmUlMeta').textContent = peakLbl + ': ' + ptmFmtSpeed(ptmPeakUl) + ' · ' + ulPps + ' pps';
+          document.getElementById('ptmTotalSpeed').textContent = (ptmIsBn ? 'মোট স্পিড: ' : 'Total Speed: ') + ptmFmtSpeed(dl + ul);
 
           var badge = document.getElementById('ptmStatusBadge');
           badge.className = 'ptm-state';
@@ -357,20 +361,20 @@ function fetchPtmTraffic() {
 
 function openPppoeLiveTraffic(uname, iface, ip) {
   ptmCurrentIface = iface;
-  ptmPeakRx = 0;
-  ptmPeakTx = 0;
+  ptmPeakDl = 0;
+  ptmPeakUl = 0;
 
   document.getElementById('ptmUsername').textContent = uname;
   document.getElementById('ptmInterface').textContent = iface;
   document.getElementById('ptmIp').textContent = ip;
-  document.getElementById('ptmRxNum').textContent = '0';
-  document.getElementById('ptmRxUnit').textContent = 'bps';
-  document.getElementById('ptmTxNum').textContent = '0';
-  document.getElementById('ptmTxUnit').textContent = 'bps';
-  document.getElementById('ptmRxBar').style.transform = 'scaleX(0)';
-  document.getElementById('ptmTxBar').style.transform = 'scaleX(0)';
-  document.getElementById('ptmRxMeta').textContent = ptmIsBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps';
-  document.getElementById('ptmTxMeta').textContent = ptmIsBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps';
+  document.getElementById('ptmDlNum').textContent = '0';
+  document.getElementById('ptmDlUnit').textContent = 'bps';
+  document.getElementById('ptmUlNum').textContent = '0';
+  document.getElementById('ptmUlUnit').textContent = 'bps';
+  document.getElementById('ptmDlBar').style.transform = 'scaleX(0)';
+  document.getElementById('ptmUlBar').style.transform = 'scaleX(0)';
+  document.getElementById('ptmDlMeta').textContent = ptmIsBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps';
+  document.getElementById('ptmUlMeta').textContent = ptmIsBn ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps';
   document.getElementById('ptmTotalSpeed').textContent = ptmIsBn ? 'মোট স্পিড: 0 bps' : 'Total Speed: 0 bps';
 
   var badge = document.getElementById('ptmStatusBadge');

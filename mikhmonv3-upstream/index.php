@@ -207,6 +207,7 @@ if (!isset($_SESSION["mikhmon"])) {
   if (function_exists('ngwCsrfToken')) {
     ngwCsrfToken('ngw_csrf_token');
     ngwCsrfToken('ngw_resellers_csrf');
+    ngwCsrfToken('ngw_traffic_csrf');
   }
 
   // CRITICAL FOR FAST NAVIGATION: Release PHP session file lock before connecting

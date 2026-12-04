@@ -1,8 +1,8 @@
 <?php
 /*
  * NextGan WiFi Solution — Active Hotspot User Live Traffic JSON Endpoint
- * Polls per-user live Download (RX) & Upload (TX) speeds from RouterOS dynamic Simple Queue
- * with fallback to microsecond byte-delta computation on /ip/hotspot/active.
+ * Polls per-user live Download (TX from router) & Upload (RX to router) speeds from
+ * RouterOS dynamic Simple Queue with fallback to byte-delta computation on /ip/hotspot/active.
  */
 require_once __DIR__ . '/../include/security.php';
 ngwConfigureSecureSession();
@@ -91,10 +91,14 @@ if ($actRow === null) {
         'ok' => true,
         'online' => false,
         'user' => $targetUser,
-        'rxBps' => 0,
         'txBps' => 0,
+        'rxBps' => 0,
+        'dlBps' => 0,
+        'ulBps' => 0,
+        'txPps' => 0,
         'rxPps' => 0,
-        'txPps' => 0
+        'dlPps' => 0,
+        'ulPps' => 0
     ));
     exit;
 }
@@ -128,10 +132,10 @@ if ($qRow === null && $resolvedAddr !== '') {
 }
 $API->disconnect();
 
-$rxBps = 0.0; // Download speed (bps)
-$txBps = 0.0; // Upload speed (bps)
-$rxPps = 0;
-$txPps = 0;
+$dlBps = 0.0; // User Download = Router TX (bps)
+$ulBps = 0.0; // User Upload   = Router RX (bps)
+$dlPps = 0;
+$ulPps = 0;
 $maxLimit = '';
 
 if ($qRow !== null) {
@@ -140,14 +144,14 @@ if ($qRow !== null) {
     }
     if (!empty($qRow['rate']) && strpos((string)$qRow['rate'], '/') !== false) {
         $rParts = explode('/', (string)$qRow['rate'], 2);
-        // RouterOS Simple Queue rate: target-upload / target-download
-        $txBps = max(0.0, (float)trim($rParts[0]));
-        $rxBps = max(0.0, (float)trim($rParts[1]));
+        // RouterOS Simple Queue rate: target-upload (Router RX) / target-download (Router TX)
+        $ulBps = max(0.0, (float)trim($rParts[0]));
+        $dlBps = max(0.0, (float)trim($rParts[1]));
     }
     if (!empty($qRow['packet-rate']) && strpos((string)$qRow['packet-rate'], '/') !== false) {
         $pParts = explode('/', (string)$qRow['packet-rate'], 2);
-        $txPps = max(0, (int)trim($pParts[0]));
-        $rxPps = max(0, (int)trim($pParts[1]));
+        $ulPps = max(0, (int)trim($pParts[0]));
+        $dlPps = max(0, (int)trim($pParts[1]));
     }
 }
 
@@ -162,17 +166,17 @@ if (@is_file($cacheFile)) {
         $prev = $decPrev;
     }
 }
-if ($qRow === null || ($rxBps == 0.0 && $txBps == 0.0)) {
+if ($qRow === null || ($dlBps == 0.0 && $ulBps == 0.0)) {
     if ($prev !== null) {
         $dt = $nowTs - (float)$prev['ts'];
         if ($dt >= 0.35) {
             $dOut = max(0.0, $bytesOut - (float)($prev['bytes_out'] ?? 0));
             $dIn = max(0.0, $bytesIn - (float)($prev['bytes_in'] ?? 0));
-            $rxBps = round(($dOut * 8.0) / $dt);
-            $txBps = round(($dIn * 8.0) / $dt);
-        } elseif (isset($prev['rx_bps']) && isset($prev['tx_bps'])) {
-            $rxBps = (float)$prev['rx_bps'];
-            $txBps = (float)$prev['tx_bps'];
+            $dlBps = round(($dOut * 8.0) / $dt);
+            $ulBps = round(($dIn * 8.0) / $dt);
+        } elseif (isset($prev['dl_bps']) && isset($prev['ul_bps'])) {
+            $dlBps = (float)$prev['dl_bps'];
+            $ulBps = (float)$prev['ul_bps'];
         }
     }
 }
@@ -181,8 +185,8 @@ if ($qRow === null || ($rxBps == 0.0 && $txBps == 0.0)) {
     'ts' => $nowTs,
     'bytes_in' => $bytesIn,
     'bytes_out' => $bytesOut,
-    'rx_bps' => $rxBps,
-    'tx_bps' => $txBps
+    'dl_bps' => $dlBps,
+    'ul_bps' => $ulBps
 )), LOCK_EX);
 
 echo json_encode(array(
@@ -193,10 +197,14 @@ echo json_encode(array(
     'mac' => $resolvedMac,
     'uptime' => $rawUptime !== '' ? formatDTM($rawUptime) : '-',
     'timeLeft' => $rawTimeLeft !== '' ? formatDTM($rawTimeLeft) : '-',
-    'rxBps' => $rxBps,
-    'txBps' => $txBps,
-    'rxPps' => $rxPps,
-    'txPps' => $txPps,
+    'txBps' => $dlBps,
+    'rxBps' => $ulBps,
+    'dlBps' => $dlBps,
+    'ulBps' => $ulBps,
+    'txPps' => $dlPps,
+    'rxPps' => $ulPps,
+    'dlPps' => $dlPps,
+    'ulPps' => $ulPps,
     'totalDownload' => formatBytes($bytesOut, 2),
     'totalUpload' => formatBytes($bytesIn, 2),
     'maxLimit' => $maxLimit,

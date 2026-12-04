@@ -148,7 +148,10 @@ $canDiscActive = hasResellerPermission('disconnect_active');
 	overflow: hidden;
 	animation: ngwUtFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
-body[data-ngw-theme="light"] .ngw-ut-modal {
+body[data-ngw-theme="light"] .ngw-ut-modal,
+body:not([data-ngw-ui="aurora"])[data-ngw-theme="blue"] .ngw-ut-modal,
+body:not([data-ngw-ui="aurora"])[data-ngw-theme="green"] .ngw-ut-modal,
+body:not([data-ngw-ui="aurora"])[data-ngw-theme="pink"] .ngw-ut-modal {
 	--ut-bg: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
 	--ut-card-bg: #ffffff;
 	--ut-card-bd: rgba(15, 23, 42, 0.12);
@@ -678,27 +681,27 @@ for ($i = 0; $i < $TotalReg; $i++) {
         <div class="ngw-ut-card is-dl">
           <div class="ngw-ut-card-top">
             <span class="ngw-ut-dir"><i class="fa fa-arrow-down"></i> <?= $isBnAct ? 'ডাউনলোড' : 'Download'; ?></span>
-            <span class="ngw-ut-code">RX</span>
+            <span class="ngw-ut-code">TX</span>
           </div>
           <div class="ngw-ut-val">
-            <span class="ngw-ut-num" id="ngwUtRxNum">0</span>
-            <span class="ngw-ut-unit" id="ngwUtRxUnit">bps</span>
+            <span class="ngw-ut-num" id="ngwUtDlNum">0</span>
+            <span class="ngw-ut-unit" id="ngwUtDlUnit">bps</span>
           </div>
-          <div class="ngw-ut-bar"><div class="ngw-ut-fill" id="ngwUtRxBar"></div></div>
-          <div class="ngw-ut-meta" id="ngwUtRxMeta"><?= $isBnAct ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+          <div class="ngw-ut-bar"><div class="ngw-ut-fill" id="ngwUtDlBar"></div></div>
+          <div class="ngw-ut-meta" id="ngwUtDlMeta"><?= $isBnAct ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
         </div>
 
         <div class="ngw-ut-card is-ul">
           <div class="ngw-ut-card-top">
             <span class="ngw-ut-dir"><i class="fa fa-arrow-up"></i> <?= $isBnAct ? 'আপলোড' : 'Upload'; ?></span>
-            <span class="ngw-ut-code">TX</span>
+            <span class="ngw-ut-code">RX</span>
           </div>
           <div class="ngw-ut-val">
-            <span class="ngw-ut-num" id="ngwUtTxNum">0</span>
-            <span class="ngw-ut-unit" id="ngwUtTxUnit">bps</span>
+            <span class="ngw-ut-num" id="ngwUtUlNum">0</span>
+            <span class="ngw-ut-unit" id="ngwUtUlUnit">bps</span>
           </div>
-          <div class="ngw-ut-bar"><div class="ngw-ut-fill" id="ngwUtTxBar"></div></div>
-          <div class="ngw-ut-meta" id="ngwUtTxMeta"><?= $isBnAct ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
+          <div class="ngw-ut-bar"><div class="ngw-ut-fill" id="ngwUtUlBar"></div></div>
+          <div class="ngw-ut-meta" id="ngwUtUlMeta"><?= $isBnAct ? 'পিক: 0 bps · 0 pps' : 'Peak: 0 bps · 0 pps'; ?></div>
         </div>
       </div>
 
@@ -814,8 +817,8 @@ for ($i = 0; $i < $TotalReg; $i++) {
       xhr: null,
       inFlight: false,
       paused: false,
-      peakRx: 0,
-      peakTx: 0
+      peakDl: 0,
+      peakUl: 0
     };
   }
   var st = window._ngwActTrafficState;
@@ -852,32 +855,36 @@ for ($i = 0; $i < $TotalReg; $i++) {
       if (offBanner) offBanner.classList.remove('is-shown');
     }
 
-    var rx = d ? (parseFloat(d.rxBps) || 0) : 0;
-    var tx = d ? (parseFloat(d.txBps) || 0) : 0;
-    if (rx > st.peakRx) st.peakRx = rx;
-    if (tx > st.peakTx) st.peakTx = tx;
+    var dl = d ? (parseFloat(typeof d.dlBps !== 'undefined' ? d.dlBps : d.txBps) || 0) : 0;
+    var ul = d ? (parseFloat(typeof d.ulBps !== 'undefined' ? d.ulBps : d.rxBps) || 0) : 0;
+    if (typeof st.peakDl !== 'number') st.peakDl = 0;
+    if (typeof st.peakUl !== 'number') st.peakUl = 0;
+    if (dl > st.peakDl) st.peakDl = dl;
+    if (ul > st.peakUl) st.peakUl = ul;
 
-    var rxP = fmtParts(rx);
-    var txP = fmtParts(tx);
-    var elRxNum = document.getElementById('ngwUtRxNum');
-    var elRxUnit = document.getElementById('ngwUtRxUnit');
-    var elTxNum = document.getElementById('ngwUtTxNum');
-    var elTxUnit = document.getElementById('ngwUtTxUnit');
-    if (elRxNum) elRxNum.textContent = rxP.num;
-    if (elRxUnit) elRxUnit.textContent = rxP.unit;
-    if (elTxNum) elTxNum.textContent = txP.num;
-    if (elTxUnit) elTxUnit.textContent = txP.unit;
+    var dlP = fmtParts(dl);
+    var ulP = fmtParts(ul);
+    var elDlNum = document.getElementById('ngwUtDlNum');
+    var elDlUnit = document.getElementById('ngwUtDlUnit');
+    var elUlNum = document.getElementById('ngwUtUlNum');
+    var elUlUnit = document.getElementById('ngwUtUlUnit');
+    if (elDlNum) elDlNum.textContent = dlP.num;
+    if (elDlUnit) elDlUnit.textContent = dlP.unit;
+    if (elUlNum) elUlNum.textContent = ulP.num;
+    if (elUlUnit) elUlUnit.textContent = ulP.unit;
 
-    var elRxBar = document.getElementById('ngwUtRxBar');
-    var elTxBar = document.getElementById('ngwUtTxBar');
-    if (elRxBar) elRxBar.style.transform = 'scaleX(' + barRatio(rx, st.peakRx).toFixed(3) + ')';
-    if (elTxBar) elTxBar.style.transform = 'scaleX(' + barRatio(tx, st.peakTx).toFixed(3) + ')';
+    var elDlBar = document.getElementById('ngwUtDlBar');
+    var elUlBar = document.getElementById('ngwUtUlBar');
+    if (elDlBar) elDlBar.style.transform = 'scaleX(' + barRatio(dl, st.peakDl).toFixed(3) + ')';
+    if (elUlBar) elUlBar.style.transform = 'scaleX(' + barRatio(ul, st.peakUl).toFixed(3) + ')';
 
     var peakLbl = isBn ? 'পিক' : 'Peak';
-    var elRxMeta = document.getElementById('ngwUtRxMeta');
-    var elTxMeta = document.getElementById('ngwUtTxMeta');
-    if (elRxMeta) elRxMeta.textContent = peakLbl + ': ' + fmtSpeed(st.peakRx) + ' · ' + ((d && d.rxPps) || 0) + ' pps';
-    if (elTxMeta) elTxMeta.textContent = peakLbl + ': ' + fmtSpeed(st.peakTx) + ' · ' + ((d && d.txPps) || 0) + ' pps';
+    var elDlMeta = document.getElementById('ngwUtDlMeta');
+    var elUlMeta = document.getElementById('ngwUtUlMeta');
+    var dlPpsVal = (d && (typeof d.dlPps !== 'undefined' ? d.dlPps : d.txPps)) || 0;
+    var ulPpsVal = (d && (typeof d.ulPps !== 'undefined' ? d.ulPps : d.rxPps)) || 0;
+    if (elDlMeta) elDlMeta.textContent = peakLbl + ': ' + fmtSpeed(st.peakDl) + ' · ' + dlPpsVal + ' pps';
+    if (elUlMeta) elUlMeta.textContent = peakLbl + ': ' + fmtSpeed(st.peakUl) + ' · ' + ulPpsVal + ' pps';
 
     var elDl = document.getElementById('ngwUtTotDl');
     var elUl = document.getElementById('ngwUtTotUl');
@@ -936,8 +943,8 @@ for ($i = 0; $i < $TotalReg; $i++) {
     if (modal.parentNode !== document.body) document.body.appendChild(modal);
     st.target = row;
     st.paused = false;
-    st.peakRx = 0;
-    st.peakTx = 0;
+    st.peakDl = 0;
+    st.peakUl = 0;
 
     var tMain = document.getElementById('ngwUtTitleMain');
     var tSub = document.getElementById('ngwUtTitleSub');
@@ -956,7 +963,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
     if (tglIco) tglIco.className = 'fa fa-pause';
     if (tglTxt) tglTxt.textContent = isBn ? 'লাইভ' : 'Live';
 
-    renderTraffic({ online: true, rxBps: 0, txBps: 0, rxPps: 0, txPps: 0, totalDownload: '0 B', totalUpload: '0 B', uptime: '-', maxLimit: '' });
+    renderTraffic({ online: true, txBps: 0, rxBps: 0, dlBps: 0, ulBps: 0, txPps: 0, rxPps: 0, dlPps: 0, ulPps: 0, totalDownload: '0 B', totalUpload: '0 B', uptime: '-', maxLimit: '' });
     modal.classList.add('open');
     pollUserTraffic(true);
     st.timer = setInterval(function() { pollUserTraffic(false); }, 2000);
