@@ -1,4 +1,22 @@
 <?php
+function voucherBatchBuildFingerprint($input, $router) {
+    $payload = array(
+        'router' => (string)$router,
+        'qty' => isset($input['qty']) ? (string)(int)$input['qty'] : '',
+        'user' => isset($input['user']) ? (string)$input['user'] : '',
+        'userl' => isset($input['userl']) ? (string)(int)$input['userl'] : '',
+        'char' => isset($input['char']) ? (string)$input['char'] : '',
+        'profile' => trim(isset($input['profile']) ? (string)$input['profile'] : ''),
+        'server' => trim(isset($input['server']) ? (string)$input['server'] : 'all'),
+        'prefix' => isset($input['prefix']) ? (string)$input['prefix'] : '',
+        'timelimit' => trim(isset($input['timelimit']) ? (string)$input['timelimit'] : ''),
+        'datalimit' => trim(isset($input['datalimit']) ? (string)$input['datalimit'] : ''),
+        'mbgb' => isset($input['mbgb']) ? (string)$input['mbgb'] : '1048576',
+        'adcomment' => isset($input['adcomment']) ? (string)$input['adcomment'] : '',
+    );
+    return hash('sha256', json_encode($payload));
+}
+
 // Batch state contains precomputed names so a lost HTTP response never creates
 // a fresh set of vouchers when the same job is resumed.
 function voucherBatchCreate($input, $router, $id) {
@@ -50,7 +68,9 @@ function voucherBatchCreate($input, $router, $id) {
         $users[] = array('name'=>$name, 'password'=>$mode === 'vc' ? $name : $random('23456789', $length));
     }
     $comment = $mode . '-' . substr($id, 0, 12) . '-' . date('m.d.y') . '-' . $note;
-    return array('id'=>$id, 'router'=>$router, 'created_at'=>time(), 'users'=>$users, 'total'=>$qty, 'completed'=>0,
+    $now = time();
+    return array('id'=>$id, 'router'=>$router, 'fingerprint'=>voucherBatchBuildFingerprint($input, $router),
+        'created_at'=>$now, 'updated_at'=>$now, 'users'=>$users, 'total'=>$qty, 'completed'=>0,
         'profile'=>$profile, 'server'=>$server, 'comment'=>$comment, 'summary'=>null,
         'timelimit'=>$time === '' ? '0' : $time, 'datalimit'=>(string)($data === '' ? 0 : $data * (int)$unit));
 }

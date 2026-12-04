@@ -37,27 +37,81 @@ if (empty($_SESSION['voucher_batch_csrf']) || !hash_equals($_SESSION['voucher_ba
 $_SESSION['mikhmon_last_activity'] = time();
 date_default_timezone_set(isset($_SESSION['timezone']) ? $_SESSION['timezone'] : 'UTC');
 $action = isset($_POST['action']) ? $_POST['action'] : '';
-if (!isset($_SESSION['voucher_batches'])) { $_SESSION['voucher_batches'] = array(); }
+if (!isset($_SESSION['voucher_batches']) || !is_array($_SESSION['voucher_batches'])) { $_SESSION['voucher_batches'] = array(); }
+$duplicatePrevented = false;
 try {
-    if ($action === 'start' && !isset($_SESSION['voucher_batches'][$id])) {
+    if ($action === 'start') {
         foreach ($_SESSION['voucher_batches'] as $key => $old) {
-            if (time() - $old['created_at'] > 172800) { unset($_SESSION['voucher_batches'][$key]); }
+            if (time() - (int)$old['created_at'] > 172800) { unset($_SESSION['voucher_batches'][$key]); }
         }
-        $activeCount = 0;
-        foreach ($_SESSION['voucher_batches'] as $old) { if ($old['completed'] < $old['total']) { $activeCount++; } }
-        if ($activeCount >= 5) { throw new InvalidArgumentException('Resume an existing batch before starting another one.'); }
-        $_SESSION['voucher_batches'][$id] = voucherBatchCreate($_POST, $router, $id);
-        ngwRecordActivity('voucher_batch_created', array(
-            'router' => $router,
-            'profile' => isset($_POST['profile']) ? $_POST['profile'] : '',
-            'quantity' => isset($_POST['qty']) ? (int)$_POST['qty'] : ''
-        ));
+        if (isset($_SESSION['voucher_batches'][$id])) {
+            // Replay/double-click of the exact same job ID never creates a second batch.
+            if ($_SESSION['voucher_batches'][$id]['router'] !== $router) {
+                voucherBatchReply(array('error'=>'This batch belongs to a different router.', 'retryable'=>false, 'batch_created'=>false), 403);
+            }
+            $duplicatePrevented = true;
+        } else {
+            $now = time();
+            $fingerprint = voucherBatchBuildFingerprint($_POST, $router);
+            if (!isset($_SESSION['voucher_recent_starts'][$router]) || !is_array($_SESSION['voucher_recent_starts'][$router])) {
+                $_SESSION['voucher_recent_starts'][$router] = array();
+            }
+            foreach ($_SESSION['voucher_recent_starts'][$router] as $fpKey => $fpTime) {
+                if ($now - (int)$fpTime > 60) {
+                    unset($_SESSION['voucher_recent_starts'][$router][$fpKey]);
+                }
+            }
+            if (isset($_SESSION['voucher_recent_starts'][$router][$fingerprint]) && ($now - (int)$_SESSION['voucher_recent_starts'][$router][$fingerprint]) < 4) {
+                voucherBatchReply(array(
+                    'error' => 'An identical voucher batch was just started. Please wait for it to finish to avoid duplicate vouchers.',
+                    'retryable' => false,
+                    'duplicate_prevented' => true,
+                    'batch_created' => false,
+                ), 409);
+            }
+            foreach ($_SESSION['voucher_batches'] as $old) {
+                $oldUpdated = isset($old['updated_at']) ? (int)$old['updated_at'] : (int)$old['created_at'];
+                if ($old['router'] === $router
+                    && isset($old['fingerprint']) && $old['fingerprint'] === $fingerprint
+                    && $old['completed'] < $old['total']
+                    && ($now - $oldUpdated) <= 25) {
+                    voucherBatchReply(array(
+                        'error' => 'This identical voucher batch is already running. Check Hotspot Users or wait for the active batch to complete.',
+                        'retryable' => false,
+                        'duplicate_prevented' => true,
+                        'batch_created' => false,
+                    ), 409);
+                }
+            }
+            $activeCount = 0;
+            foreach ($_SESSION['voucher_batches'] as $old) { if ($old['completed'] < $old['total']) { $activeCount++; } }
+            if ($activeCount >= 5) { throw new InvalidArgumentException('Resume an existing batch before starting another one.'); }
+            $_SESSION['voucher_batches'][$id] = voucherBatchCreate($_POST, $router, $id);
+            $_SESSION['voucher_recent_starts'][$router][$fingerprint] = $now;
+            if (count($_SESSION['voucher_recent_starts'][$router]) > 10) {
+                $_SESSION['voucher_recent_starts'][$router] = array_slice($_SESSION['voucher_recent_starts'][$router], -10, 10, true);
+            }
+            if (isset($_SESSION['voucher_issued_jobs'][$id])) {
+                $_SESSION['voucher_issued_jobs'][$id]['used'] = true;
+            }
+            ngwRecordActivity('voucher_batch_created', array(
+                'router' => $router,
+                'profile' => isset($_POST['profile']) ? $_POST['profile'] : '',
+                'quantity' => isset($_POST['qty']) ? (int)$_POST['qty'] : ''
+            ));
+        }
     }
     if (!isset($_SESSION['voucher_batches'][$id]) || $_SESSION['voucher_batches'][$id]['router'] !== $router) {
-        voucherBatchReply(array('error'=>'This batch is unavailable in the current session. Check Hotspot Users before starting again.', 'retryable'=>false), 404);
+        voucherBatchReply(array(
+            'error' => 'This batch is unavailable in the current session. Check Hotspot Users before starting again.',
+            'retryable' => false,
+            'missing_job' => true,
+            'batch_created' => false,
+        ), 404);
     }
     $job =& $_SESSION['voucher_batches'][$id];
     if ($action === 'step' && $job['completed'] < $job['total']) {
+        $job['updated_at'] = time();
         require __DIR__ . '/../include/config.php';
         require_once __DIR__ . '/../lib/routeros_api.class.php';
         if (!isset($data[$router])) { throw new InvalidArgumentException('Router configuration was removed.'); }
@@ -84,6 +138,7 @@ try {
         }
         // The session lock serializes duplicate step requests for this job.
         voucherBatchStep($job, $api);
+        $job['updated_at'] = time();
         $api->disconnect();
     } elseif ($action !== 'start' && $action !== 'step' && $action !== 'status') {
         throw new InvalidArgumentException('Unknown batch action.');
@@ -92,13 +147,26 @@ try {
     if ($done) {
         // Keep a small completed-job receipt so replaying start cannot add a new batch.
         $job['users'] = array();
+        $job['updated_at'] = time();
         $_SESSION['voucher_generation_cache'][$router]['summary'] = $job['summary'];
         $_SESSION['voucher_generation_cache'][$router]['completed'] = $job['completed'];
         $_SESSION['ubp'] = $job['profile'];
     }
-    voucherBatchReply(array('job'=>$id, 'completed'=>$job['completed'], 'total'=>$job['total'], 'done'=>$done,
-        'redirect'=>'./?hotspot-user=generate&session=' . rawurlencode($router) . '&voucher-result=1'));
+    voucherBatchReply(array(
+        'job' => $id,
+        'completed' => $job['completed'],
+        'total' => $job['total'],
+        'done' => $done,
+        'batch_created' => true,
+        'duplicate_prevented' => $duplicatePrevented,
+        'redirect' => './?hotspot-user=generate&session=' . rawurlencode($router) . '&voucher-result=1'
+    ));
 } catch (Exception $e) {
-    voucherBatchReply(array('error'=>$e->getMessage(), 'retryable'=>!($e instanceof InvalidArgumentException),
-        'completed'=>isset($job) ? $job['completed'] : 0, 'total'=>isset($job) ? $job['total'] : 0), 400);
+    voucherBatchReply(array(
+        'error' => $e->getMessage(),
+        'retryable' => !($e instanceof InvalidArgumentException),
+        'batch_created' => isset($job),
+        'completed' => isset($job) ? $job['completed'] : 0,
+        'total' => isset($job) ? $job['total'] : 0
+    ), 400);
 }

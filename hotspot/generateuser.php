@@ -91,6 +91,16 @@ date_default_timezone_set($_SESSION['timezone']);
         $_SESSION['voucher_batch_csrf'] = bin2hex(random_bytes(32));
     }
     $voucherBatchId = bin2hex(random_bytes(16));
+    if (!isset($_SESSION['voucher_issued_jobs']) || !is_array($_SESSION['voucher_issued_jobs'])) {
+        $_SESSION['voucher_issued_jobs'] = array();
+    }
+    $_SESSION['voucher_issued_jobs'][$voucherBatchId] = array(
+        'router' => (string)$session,
+        'issued_at' => time(),
+    );
+    if (count($_SESSION['voucher_issued_jobs']) > 30) {
+        $_SESSION['voucher_issued_jobs'] = array_slice($_SESSION['voucher_issued_jobs'], -30, 30, true);
+    }
 
     if ($isVoucherResultRequest) {
         $getprofile = (isset($_SESSION['voucher_generation_cache'][$voucherCacheKey]['profiles']) && is_array($_SESSION['voucher_generation_cache'][$voucherCacheKey]['profiles']))
@@ -189,11 +199,15 @@ date_default_timezone_set($_SESSION['timezone']);
 } else {
 	echo $uprofile;
 } ?>&session=<?= $session; ?>"> <i class="fa fa-users"></i> <?= $_user_list ?></a>
-    <button type="submit" name="save" class="btn bg-primary" title="Generate User"> <i class="fa fa-save"></i> <?= $_generate ?></button>
+    <button type="submit" id="voucher-generate-btn" name="save" class="btn bg-primary" title="Generate User"> <i class="fa fa-save"></i> <?= $_generate ?></button>
+    <span id="voucher-generating-badge" class="btn bg-info ngw-gen-hidden" role="status" aria-live="polite" hidden style="display:none;"><i class="fa fa-circle-o-notch fa-spin"></i> <span id="voucher-generating-badge-text"><?= ($langid === 'bn') ? 'ভাউচার জেনারেট হচ্ছে...' : 'Generating vouchers...'; ?></span></span>
 </div>
 <div id="voucher-batch-status" role="status" aria-live="polite" style="margin:12px 0;"></div>
-<progress id="voucher-batch-progress" value="0" max="100" style="display:none;width:100%;"></progress>
-<button type="button" id="voucher-batch-resume" class="btn bg-warning" style="display:none;"><?= ($langid === 'bn') ? 'ব্যাচ জেনারেশন পুনরায় শুরু করুন' : 'Resume this batch'; ?></button>
+<progress id="voucher-batch-progress" class="ngw-gen-progress" value="0" max="100" style="display:none;width:100%;"></progress>
+<div id="voucher-batch-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+  <button type="button" id="voucher-batch-resume" class="btn bg-warning ngw-gen-hidden" hidden style="display:none;"><i class="fa fa-refresh"></i> <?= ($langid === 'bn') ? 'ব্যাচ জেনারেশন পুনরায় শুরু করুন' : 'Resume this batch'; ?></button>
+  <a id="voucher-batch-reload" href="./?hotspot-user=generate&amp;session=<?= htmlspecialchars(rawurlencode($session), ENT_QUOTES, 'UTF-8') ?>" class="btn bg-secondary ngw-gen-hidden" hidden style="display:none;"><i class="fa fa-repeat"></i> <?= ($langid === 'bn') ? 'পেজ রিলোড করুন' : 'Reload Page'; ?></a>
+</div>
 <noscript><p><?= ($langid === 'bn') ? 'ভাউচার জেনারেট করতে জাভাস্ক্রিপ্ট চালু করুন।' : 'Enable JavaScript to generate vouchers.'; ?></p></noscript>
 <?php if ($isVoucherResultRequest && isset($_SESSION['voucher_generation_cache'][$voucherCacheKey]['completed'])) { ?>
 <div class="alert alert-success"><?= (int)$_SESSION['voucher_generation_cache'][$voucherCacheKey]['completed'] ?> <?= ($langid === 'bn') ? 'টি ভাউচার সফলভাবে জেনারেট হয়েছে।' : 'vouchers generated successfully.'; ?></div>
@@ -363,4 +377,4 @@ function GetVP(){
 <script>
 window.ngwVoucherBatch = <?= json_encode(array('router'=>(string)$session, 'csrf'=>$_SESSION['voucher_batch_csrf'], 'job'=>$voucherBatchId, 'lang'=>isset($langid) ? $langid : 'en'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
-<script src="./js/voucher-batch.js?v=2"></script>
+<script src="./js/voucher-batch.js?v=20261204c"></script>

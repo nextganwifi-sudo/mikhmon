@@ -1408,4 +1408,124 @@ body[data-ngw-ui="classic"][data-ngw-theme="pink"] .ngw-tm-dash {
   }
 }
 
+/* ---------- Voucher Generation Duplicate-Safe Button Hide, Progress & Status (All 4 UIs) ---------- */
+body .ngw-gen-hidden,
+body .btn.ngw-gen-hidden,
+body button.ngw-gen-hidden,
+body span.ngw-gen-hidden,
+body a.ngw-gen-hidden,
+#voucher-generate-btn.ngw-gen-hidden,
+#voucher-generate-btn[hidden] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+#voucher-generating-badge {
+  cursor: progress !important;
+  pointer-events: none !important;
+  user-select: none;
+  opacity: 0.94;
+}
+
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] #voucher-generating-badge {
+  border-radius: 999px !important;
+  font-weight: 700 !important;
+}
+
+body[data-ngw-ui="aurora"] #voucher-generating-badge {
+  background: linear-gradient(135deg, var(--gl-accent-bg), rgba(56, 189, 248, 0.30)) !important;
+  border-color: var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular), 0 6px 18px -6px rgba(14, 165, 233, 0.38) !important;
+}
+
+.ngw-gen-progress {
+  height: 8px;
+  border-radius: 999px;
+  overflow: hidden;
+  border: none;
+  background: rgba(148, 163, 184, 0.22);
+  accent-color: #20a8d8;
+}
+
+.ngw-gen-progress::-webkit-progress-bar {
+  background: rgba(148, 163, 184, 0.22);
+  border-radius: 999px;
+}
+
+.ngw-gen-progress::-webkit-progress-value {
+  background: #20a8d8;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+body[data-ngw-ui="modern"] .ngw-gen-progress {
+  background: var(--ngw-surface-2);
+  accent-color: var(--ngw-accent);
+}
+
+body[data-ngw-ui="modern"] .ngw-gen-progress::-webkit-progress-value {
+  background: var(--ngw-accent);
+}
+
+body[data-ngw-ui="aurora"] .ngw-gen-progress {
+  background: var(--gl-surface-soft);
+  border: 1px solid var(--gl-border);
+  accent-color: var(--gl-accent);
+}
+
+body[data-ngw-ui="aurora"] .ngw-gen-progress::-webkit-progress-value {
+  background: linear-gradient(90deg, var(--gl-accent), #38bdf8);
+}
+
+.ngw-gen-status {
+  padding: 9px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.08);
+}
+
+.ngw-gen-status.ngw-gen-status-running {
+  border-color: rgba(32, 168, 216, 0.4);
+  background: rgba(32, 168, 216, 0.12);
+}
+
+.ngw-gen-status.ngw-gen-status-success {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.ngw-gen-status.ngw-gen-status-error {
+  border-color: rgba(239, 68, 68, 0.42);
+  background: rgba(239, 68, 68, 0.12);
+}
+
+body[data-ngw-ui="aurora"] .ngw-gen-status {
+  border-radius: 12px;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: var(--gl-border);
+  color: var(--gl-text);
+}
+
+body[data-ngw-ui="aurora"] .ngw-gen-status.ngw-gen-status-running {
+  background: var(--gl-accent-bg);
+  border-color: var(--gl-accent-border);
+  color: var(--gl-accent-text);
+}
+
+body[data-ngw-ui="aurora"] .ngw-gen-status.ngw-gen-status-success {
+  background: var(--gl-success-bg);
+  border-color: var(--gl-success-border);
+  color: var(--gl-success-text);
+}
+
+body[data-ngw-ui="aurora"] .ngw-gen-status.ngw-gen-status-error {
+  background: var(--gl-danger-bg);
+  border-color: var(--gl-danger-border);
+  color: var(--gl-danger-text);
+}
 
