@@ -134,6 +134,11 @@ if (!isset($_SESSION["mikhmon"])) {
     $spppoe_history = "active";
     $mpage = isset($_pppoe_history) ? $_pppoe_history : "History";
     $pppoemenu = "menu-open";
+  } elseif ($pppoe == "logs" || $pppoe == "log") {
+    $mpppoe = "active";
+    $spppoe_logs = "active";
+    $mpage = isset($_pppoe_logs) ? $_pppoe_logs : "Logs";
+    $pppoemenu = "menu-open";
   } elseif ($pppoe == "reset") {
     $mpppoe = "active";
     $spppoe_reset = "active";
@@ -794,7 +799,8 @@ $(document).ready(function(){
       && (hasResellerPermission('view_pppoe_users')
       || hasResellerPermission('view_pppoe_profiles')
       || hasResellerPermission('view_pppoe_active')
-      || hasResellerPermission('view_pppoe_history'));
+      || hasResellerPermission('view_pppoe_history')
+      || hasResellerPermission('view_pppoe_logs'));
   ?>
   <?php if ($canSeePppoeMenu) { ?>
   <div class="dropdown-btn <?= $mpppoe; ?>"><i class="fa fa-plug"></i> <?= isset($_pppoe) ? $_pppoe : 'PPPoE'; ?>
@@ -812,6 +818,9 @@ $(document).ready(function(){
     <?php } ?>
     <?php if (hasResellerPermission('view_pppoe_history')) { ?>
     <a href="./?pppoe=history&session=<?= $session; ?>" class="<?= isset($spppoe_history) ? $spppoe_history : ''; ?>"><i class="fa fa-history"></i> <?= isset($_pppoe_history) ? $_pppoe_history : 'History'; ?></a>
+    <?php } ?>
+    <?php if (hasResellerPermission('view_pppoe_logs')) { ?>
+    <a href="./?pppoe=logs&session=<?= $session; ?>" class="<?= isset($spppoe_logs) ? $spppoe_logs : ''; ?>"><i class="fa fa-terminal"></i> <?= isset($_pppoe_logs) ? $_pppoe_logs : 'Logs'; ?></a>
     <?php } ?>
   </div>
   <?php } ?>

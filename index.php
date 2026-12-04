@@ -855,6 +855,15 @@ elseif ($report == "export") {
     include_once('./pppoe/history.php');
   }
 
+// PPPoE Terminal Logs (Strictly PPPoE/PPP router logs & diagnostics)
+  elseif ($pppoe == "logs" || $pppoe == "log") {
+    if (!hasResellerPermission('manage_pppoe') || !hasResellerPermission('view_pppoe_logs')) {
+      requireResellerPermission('view_pppoe_logs', $defRedirect);
+    }
+    include_once('./include/pppoe_helper.php');
+    include_once('./pppoe/logs.php');
+  }
+
 // Legacy Reset PPPoE User route redirects to PPPoE Users list (Recharge lives in row action menu)
   elseif ($pppoe == "reset") {
     requireResellerPermission('view_pppoe_users', $defRedirect);

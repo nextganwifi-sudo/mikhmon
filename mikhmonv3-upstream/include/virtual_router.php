@@ -96,13 +96,7 @@ class VirtualRouterOS {
             'scripts' => array(
                 array('.id' => '*1', 'name' => 'NGW-PPPoE-Monitor', 'source' => '# Virtual Monitor Script', 'run-count' => 54)
             ),
-            'logs' => array(
-                array('.id' => '*1', 'time' => date('H:i:s', time() - 3600), 'topics' => 'system,info', 'message' => 'Virtual RouterOS initialized in demo simulation mode'),
-                array('.id' => '*2', 'time' => date('H:i:s', time() - 1800), 'topics' => 'hotspot,info', 'message' => 'test01 (192.168.10.45): logged in'),
-                array('.id' => '*3', 'time' => date('H:i:s', time() - 600), 'topics' => 'pppoe,info', 'message' => '<pppoe-rahim_fiber>: authenticated, assigned IP 10.10.20.11'),
-                array('.id' => '*4', 'time' => date('H:i:s', time() - 420), 'topics' => 'pppoe,info', 'message' => '<pppoe-karim_net>: authenticated, assigned IP 10.10.20.12'),
-                array('.id' => '*5', 'time' => date('H:i:s'), 'topics' => 'system,info', 'message' => 'device status: healthy, zero packet loss')
-            )
+            'logs' => $this->getDefaultLogs(),
         );
     }
 
@@ -142,6 +136,25 @@ class VirtualRouterOS {
         );
     }
 
+    protected function getDefaultLogs() {
+        $now = time();
+        return array(
+            array('.id' => '*1', 'time' => date('H:i:s', $now - 3600), 'topics' => 'system,info', 'message' => 'Virtual RouterOS initialized in demo simulation mode'),
+            array('.id' => '*2', 'time' => date('H:i:s', $now - 3000), 'topics' => 'hotspot,info,debug', 'message' => '->:48:8F:5A:11:22:33:test01 logged in'),
+            array('.id' => '*3', 'time' => date('H:i:s', $now - 2400), 'topics' => 'dhcp,info', 'message' => 'dhcp1 assigned 192.168.10.45 to 48:8F:5A:11:22:33'),
+            array('.id' => '*4', 'time' => date('H:i:s', $now - 1800), 'topics' => 'pppoe,info', 'message' => 'PPPoE connection established from 00:1A:2B:3C:4D:01'),
+            array('.id' => '*5', 'time' => date('H:i:s', $now - 1795), 'topics' => 'pppoe,ppp,info', 'message' => '<pppoe-rahim_fiber>: authenticated, assigned IP 10.10.20.11'),
+            array('.id' => '*6', 'time' => date('H:i:s', $now - 1400), 'topics' => 'pppoe,ppp,error', 'message' => 'user jamal_old authentication failed: user is disabled (B0:BE:76:12:34:08)'),
+            array('.id' => '*7', 'time' => date('H:i:s', $now - 1100), 'topics' => 'pppoe,ppp,error', 'message' => 'user rafiq_due authentication failed: user is disabled (74:DA:38:55:66:09)'),
+            array('.id' => '*8', 'time' => date('H:i:s', $now - 850), 'topics' => 'pppoe,ppp,error', 'message' => 'user tanvir_gaming authentication failed - caller-id mismatch from AA:BB:CC:11:22:33'),
+            array('.id' => '*9', 'time' => date('H:i:s', $now - 640), 'topics' => 'pppoe,ppp,error', 'message' => 'user unknown_cpe authentication failed'),
+            array('.id' => '*10', 'time' => date('H:i:s', $now - 420), 'topics' => 'pppoe,ppp,info', 'message' => '<pppoe-karim_net>: authenticated, assigned IP 10.10.20.12'),
+            array('.id' => '*11', 'time' => date('H:i:s', $now - 260), 'topics' => 'pppoe,ppp,info', 'message' => '<pppoe-nadia_student>: terminating... - peer is not responding'),
+            array('.id' => '*12', 'time' => date('H:i:s', $now - 120), 'topics' => 'pppoe,ppp,info', 'message' => 'sumon_home logged in, 10.10.20.21 from E4:F0:42:19:C3:05'),
+            array('.id' => '*13', 'time' => date('H:i:s', $now - 30), 'topics' => 'system,info', 'message' => 'device status: healthy, zero packet loss')
+        );
+    }
+
     protected function loadData() {
         if (file_exists($this->dataFile)) {
             $json = @file_get_contents($this->dataFile);
@@ -152,6 +165,19 @@ class VirtualRouterOS {
                     $parsed['pppoe_profiles'] = $this->getDefaultPppoeProfiles();
                     $parsed['pppoe_secrets'] = $this->getDefaultPppoeSecrets();
                     $parsed['pppoe_active'] = $this->getDefaultPppoeActive();
+                    $needsUpgrade = true;
+                }
+                $hasPppoeDiagLog = false;
+                if (!empty($parsed['logs']) && is_array($parsed['logs'])) {
+                    foreach ($parsed['logs'] as $lr) {
+                        if (isset($lr['topics']) && strpos((string)$lr['topics'], 'pppoe,ppp,error') !== false) {
+                            $hasPppoeDiagLog = true;
+                            break;
+                        }
+                    }
+                }
+                if (empty($parsed['logs']) || !$hasPppoeDiagLog) {
+                    $parsed['logs'] = $this->getDefaultLogs();
                     $needsUpgrade = true;
                 }
                 $this->data = $parsed;

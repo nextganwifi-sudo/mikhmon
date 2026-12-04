@@ -95,6 +95,7 @@ function getAllMikhmonPermissionCategories() {
             'view_pppoe_active'         => 'View Online / Active PPPoE Sessions',
             'disconnect_pppoe_active'   => 'Disconnect Online PPPoE User',
             'view_pppoe_history'        => 'View PPPoE Recharge & User Activity History (Includes Deleted Users)',
+            'view_pppoe_logs'           => 'View PPPoE Terminal Logs & Connection Diagnostics',
         ),
         'Template & Logo Management' => array(
             'use_assigned_template'     => 'Use Assigned Voucher Template',
@@ -222,6 +223,7 @@ function getMikhmonPermissionSectionsMeta() {
                 'view_pppoe_active'         => 'অনলাইন / অ্যাক্টিভ পিপিপি সেশন দেখা',
                 'disconnect_pppoe_active'   => 'অনলাইন পিপিপি ইউজার ডিসকানেক্ট করা',
                 'view_pppoe_history'        => 'পিপিপি রিচার্জ ও ইউজার অ্যাক্টিভিটি হিস্ট্রি দেখা (ডিলিট ইউজারসহ)',
+                'view_pppoe_logs'           => 'পিপিপি টার্মিনাল লগ ও কানেকশন সমস্যা দেখা (Auth Fail/Error)',
             ),
         ),
         'Template & Logo Management' => array(
@@ -467,6 +469,9 @@ function sanitizeResellerPermissions($permMap) {
         if (!array_key_exists('view_pppoe_dashboard', $permMap) && !empty($permMap['manage_pppoe']) && !empty($permMap['view_dashboard']) && !empty($permMap['view_pppoe_users'])) {
             $permMap['view_pppoe_dashboard'] = true;
         }
+        if (!array_key_exists('view_pppoe_logs', $permMap) && !empty($permMap['manage_pppoe']) && (!empty($permMap['view_pppoe_users']) || !empty($permMap['view_pppoe_active']))) {
+            $permMap['view_pppoe_logs'] = true;
+        }
 
         foreach ($clean as $k => $v) {
             if (isProtectedAdminPermission($k)) {
@@ -561,6 +566,7 @@ function ngwGetPppoeModulePermissionKeys() {
         'view_pppoe_active',
         'disconnect_pppoe_active',
         'view_pppoe_history',
+        'view_pppoe_logs',
     );
 }
 
@@ -674,6 +680,7 @@ function getDefaultPermissionGroupDefinitions() {
         'view_pppoe_profiles',
         'view_pppoe_active',
         'view_pppoe_history',
+        'view_pppoe_logs',
         'use_assigned_template',
         'preview_assigned_template',
         'manage_own_profile',
@@ -1447,15 +1454,15 @@ function getAdminShortcutPermissionGroups() {
             'title_bn' => 'পিপিপি পারমিশন (PPP / PPPoE)',
             'short_en' => 'PPP',
             'short_bn' => 'পিপিপি',
-            'desc_en'  => 'Full PPPoE access (Dashboard Box, Users, Packages, Online Sessions & History)',
-            'desc_bn'  => 'পিপিপি (PPPoE)-এর সবকিছু করতে পারবে (ড্যাশবোর্ড বক্স, ইউজার, প্যাকেজ, অনলাইন ও হিস্ট্রি)',
+            'desc_en'  => 'Full PPPoE access (Dashboard Box, Users, Packages, Online Sessions, History & Logs)',
+            'desc_bn'  => 'পিপিপি (PPPoE)-এর সবকিছু করতে পারবে (ড্যাশবোর্ড বক্স, ইউজার, প্যাকেজ, অনলাইন, হিস্ট্রি ও লগ)',
             'icon'     => 'fa-plug',
             'color'    => '#8b5cf6',
             'keys'     => array(
                 'manage_pppoe', 'view_pppoe_dashboard', 'view_pppoe_users', 'add_pppoe_user',
                 'edit_pppoe_user', 'delete_pppoe_user', 'enable_disable_pppoe_user',
                 'view_pppoe_profiles', 'manage_pppoe_profiles', 'view_pppoe_active',
-                'disconnect_pppoe_active', 'view_pppoe_history'
+                'disconnect_pppoe_active', 'view_pppoe_history', 'view_pppoe_logs'
             ),
         ),
         'reseller' => array(
@@ -3001,6 +3008,7 @@ function isResetOnlyReseller() {
         'view_pppoe_active',
         'disconnect_pppoe_active',
         'view_pppoe_history',
+        'view_pppoe_logs',
         'edit_own_template',
         'save_own_template',
         'publish_own_template',
@@ -3038,6 +3046,9 @@ function getResellerDefaultFallbackUrl($session = '') {
         }
         if (hasResellerPermission('view_pppoe_history')) {
             return './?pppoe=history&session=' . urlencode($safeSession);
+        }
+        if (hasResellerPermission('view_pppoe_logs')) {
+            return './?pppoe=logs&session=' . urlencode($safeSession);
         }
         if (hasResellerPermission('view_users')) {
             return './?hotspot=users&profile=all&session=' . urlencode($safeSession);

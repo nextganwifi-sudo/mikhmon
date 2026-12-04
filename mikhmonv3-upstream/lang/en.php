@@ -317,6 +317,7 @@ $_pppoe_profiles = "Packages";
 $_add_pppoe_profile = "Add Package";
 $_pppoe_active = "Online Users";
 $_pppoe_history = "History";
+$_pppoe_logs = "Logs";
 $_online_users = "Online Users";
 $_reset_pppoe = "Reset PPPoE User";
 $_customer_name = "Customer Name";

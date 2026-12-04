@@ -377,6 +377,7 @@ $_add_pppoe_profile = "প্যাকেজ যোগ করুন";
 $_pppoe_add_profile = "পিপিপিওই প্যাকেজ যোগ করুন";
 $_pppoe_active = "অনলাইন ইউজার";
 $_pppoe_history = "হিস্ট্রি";
+$_pppoe_logs = "লগ (Logs)";
 $_online_users = "অনলাইন ইউজার";
 $_pppoe_disabled_expired = "ডিজেবল / মেয়াদোত্তীর্ণ ইউজার";
 $_reset_pppoe = "পিপিপিওই ইউজার রিসেট";
