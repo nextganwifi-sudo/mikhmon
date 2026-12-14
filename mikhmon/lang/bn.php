@@ -404,4 +404,5 @@ $_auto_create_pool = "অটো প্রাইভেট আইপি পুল 
 $_disconnect_session = "ডিসকানেক্ট";
 $_main_menu_label = "মেইন মেনু";
 $_back_btn_label = "ফিরুন";
+$_radio_link = "রেডিও লিংক";
 ?>

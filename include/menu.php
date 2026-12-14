@@ -75,9 +75,9 @@ if (!isset($_SESSION["mikhmon"])) {
   } elseif ($hotspot == "dhcp-leases") {
     $slease = "active";
     $mpage = $_dhcp_leases;
-  } elseif ($hotspot == "radio-link" || $hotspot == "ubiquiti-devices") {
+  } elseif ($hotspot == "radio-link" || $hotspot == "ubiquiti-devices" || $hotspot == "ubiquiti") {
     $sradiolink = "active";
-    $mpage = ($langid === 'bn') ? 'রেডিও লিংক' : 'Radio Link';
+    $mpage = isset($_radio_link) ? $_radio_link : (($langid === 'bn') ? 'রেডিও লিংক' : 'Radio Link');
   } elseif ($minterface == "traffic-monitor") {
     $strafficmonitor = "active";
     $mpage = $_traffic_monitor;  
@@ -864,8 +864,8 @@ $(document).ready(function(){
   <a href="./?hotspot=dhcp-leases&session=<?= $ngwSessEnc; ?>" class="menu <?= $slease; ?>"><i class=" fa fa-sitemap"></i> <?= $_dhcp_leases ?></a>
   <?php } ?>
   <!--ubiquiti devices / radio link-->
-  <?php if (hasResellerPermission('manage_radio_link') && (hasResellerPermission('view_ubiquiti_devices') || hasResellerPermission('manage_ubiquiti_devices'))) { ?>
-  <a href="./?hotspot=radio-link&session=<?= $ngwSessEnc; ?>" class="menu <?= isset($sradiolink) ? $sradiolink : ''; ?>"><i class="fa fa-rss"></i> <?= ($langid === 'bn') ? 'রেডিও লিংক' : 'Radio Link'; ?></a>
+  <?php if (isMikhmonAdminStore() || (hasResellerPermission('manage_radio_link') && (hasResellerPermission('view_ubiquiti_devices') || hasResellerPermission('manage_ubiquiti_devices')))) { ?>
+  <a href="./?hotspot=radio-link&session=<?= $ngwSessEnc; ?>" class="menu <?= isset($sradiolink) ? $sradiolink : ''; ?>"><i class="fa fa-rss"></i> <?= isset($_radio_link) ? $_radio_link : (($langid === 'bn') ? 'রেডিও লিংক' : 'Radio Link'); ?></a>
   <?php } ?>
   <!--traffic monitor-->
   <?php if (hasResellerPermission('view_traffic')) { ?>
