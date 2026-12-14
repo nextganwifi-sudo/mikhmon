@@ -1,7 +1,10 @@
 <?php
 /*
  * NextGan WiFi Solution — Ubiquiti Device Management / Radio Link Monitoring
- * Dedicated SQLite storage & monitoring state machine (isolated from router config.php).
+ * Dual-backend storage & monitoring state machine:
+ *   - Uses SQLite (PDO pdo_sqlite) when installed in PHP
+ *   - Automatically falls back to atomic flock-locked JSON storage (data/ubiquiti_monitor.json)
+ *     when pdo_sqlite is not installed on the server (zero extra PHP extensions required).
  */
 
 if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === realpath(__FILE__)) {
@@ -14,6 +17,14 @@ function ngwUbntDataDir() {
     if (!is_dir($dir)) {
         @mkdir($dir, 0750, true);
     }
+    $htaccess = $dir . DIRECTORY_SEPARATOR . '.htaccess';
+    if (is_dir($dir) && !is_file($htaccess)) {
+        @file_put_contents($htaccess, "Order allow,deny\nDeny from all\n<IfModule mod_authz_core.c>\nRequire all denied\n</IfModule>\n");
+    }
+    $idx = $dir . DIRECTORY_SEPARATOR . 'index.php';
+    if (is_dir($dir) && !is_file($idx)) {
+        @file_put_contents($idx, "<?php http_response_code(403); exit;\n");
+    }
     return $dir;
 }
 
@@ -21,9 +32,72 @@ function ngwUbntDbPath() {
     return ngwUbntDataDir() . DIRECTORY_SEPARATOR . 'ubiquiti_monitor.sqlite';
 }
 
+function ngwUbntJsonPath() {
+    return ngwUbntDataDir() . DIRECTORY_SEPARATOR . 'ubiquiti_monitor.json';
+}
+
+function ngwUbntLockPath() {
+    return ngwUbntDataDir() . DIRECTORY_SEPARATOR . 'ubiquiti_monitor.lock';
+}
+
 function ngwUbntNormalizeRouterId($session) {
-    $clean = trim((string)$session);
-    return $clean;
+    return trim((string)$session);
+}
+
+function ngwUbntCanUsePdoSqlite() {
+    return class_exists('PDO') && extension_loaded('pdo_sqlite');
+}
+
+function ngwUbntGetStore($forceJson = false) {
+    static $cachedStore = null;
+    if (!$forceJson && is_array($cachedStore)) {
+        return $cachedStore;
+    }
+
+    if (!$forceJson && ngwUbntCanUsePdoSqlite()) {
+        try {
+            $pdo = ngwUbntGetPdo();
+            $cachedStore = array('driver' => 'pdo_sqlite', 'pdo' => $pdo);
+            return $cachedStore;
+        } catch (Exception $e) {
+            // Fall through to JSON storage if SQLite driver fails to initialize.
+        }
+    }
+
+    $dataDir = ngwUbntDataDir();
+    if (!is_dir($dataDir) || !is_writable($dataDir)) {
+        throw new RuntimeException('Data directory is not writable: ' . $dataDir);
+    }
+    $jsonPath = ngwUbntJsonPath();
+    if (!is_file($jsonPath)) {
+        ngwUbntJsonWriteState($jsonPath, ngwUbntDefaultJsonState());
+    }
+    $store = array(
+        'driver' => 'json',
+        'path' => $jsonPath,
+        'lock' => ngwUbntLockPath(),
+    );
+    if (!$forceJson) {
+        $cachedStore = $store;
+    }
+    return $store;
+}
+
+function ngwUbntIsSqliteStore($store) {
+    if ($store instanceof PDO) {
+        return true;
+    }
+    return is_array($store) && isset($store['driver']) && $store['driver'] === 'pdo_sqlite' && isset($store['pdo']) && ($store['pdo'] instanceof PDO);
+}
+
+function ngwUbntExtractPdo($store) {
+    if ($store instanceof PDO) {
+        return $store;
+    }
+    if (is_array($store) && isset($store['pdo']) && ($store['pdo'] instanceof PDO)) {
+        return $store['pdo'];
+    }
+    throw new RuntimeException('Invalid SQLite store handle.');
 }
 
 function ngwUbntGetPdo() {
@@ -32,7 +106,7 @@ function ngwUbntGetPdo() {
         return $pdo;
     }
 
-    if (!extension_loaded('pdo_sqlite')) {
+    if (!ngwUbntCanUsePdoSqlite()) {
         throw new RuntimeException('SQLite PDO extension (pdo_sqlite) is not available in PHP.');
     }
 
@@ -106,6 +180,170 @@ function ngwUbntEnsureSchema(PDO $pdo) {
     ");
 }
 
+/* =========================================================================
+ * Atomic flock-locked JSON storage helpers (used when pdo_sqlite is absent)
+ * ========================================================================= */
+
+function ngwUbntDefaultJsonState() {
+    return array(
+        'next_device_id' => 1,
+        'next_event_id' => 1,
+        'devices' => array(),
+        'events' => array(),
+        'router_settings' => array(),
+    );
+}
+
+function ngwUbntNormalizeJsonState($decoded) {
+    $def = ngwUbntDefaultJsonState();
+    if (!is_array($decoded)) {
+        return $def;
+    }
+    $state = array(
+        'next_device_id' => isset($decoded['next_device_id']) && is_numeric($decoded['next_device_id']) ? max(1, (int)$decoded['next_device_id']) : 1,
+        'next_event_id' => isset($decoded['next_event_id']) && is_numeric($decoded['next_event_id']) ? max(1, (int)$decoded['next_event_id']) : 1,
+        'devices' => (isset($decoded['devices']) && is_array($decoded['devices'])) ? array_values($decoded['devices']) : array(),
+        'events' => (isset($decoded['events']) && is_array($decoded['events'])) ? array_values($decoded['events']) : array(),
+        'router_settings' => (isset($decoded['router_settings']) && is_array($decoded['router_settings'])) ? $decoded['router_settings'] : array(),
+    );
+    foreach ($state['devices'] as $d) {
+        if (isset($d['id']) && (int)$d['id'] >= $state['next_device_id']) {
+            $state['next_device_id'] = (int)$d['id'] + 1;
+        }
+    }
+    foreach ($state['events'] as $ev) {
+        if (isset($ev['id']) && (int)$ev['id'] >= $state['next_event_id']) {
+            $state['next_event_id'] = (int)$ev['id'] + 1;
+        }
+    }
+    return $state;
+}
+
+function ngwUbntJsonWriteState($jsonPath, array $state) {
+    $encoded = json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($encoded === false) {
+        throw new RuntimeException('Failed to encode Ubiquiti storage state.');
+    }
+    $tmpPath = $jsonPath . '.tmp.' . getmypid() . '.' . mt_rand(1000, 9999);
+    if (@file_put_contents($tmpPath, $encoded, LOCK_EX) === false) {
+        @unlink($tmpPath);
+        throw new RuntimeException('Failed to write Ubiquiti storage file.');
+    }
+    @chmod($tmpPath, 0640);
+    if (!@rename($tmpPath, $jsonPath)) {
+        // Fallback for systems where rename over existing file fails
+        if (@file_put_contents($jsonPath, $encoded, LOCK_EX) === false) {
+            @unlink($tmpPath);
+            throw new RuntimeException('Failed to update Ubiquiti storage file.');
+        }
+        @unlink($tmpPath);
+    }
+}
+
+function ngwUbntJsonRead(array $store) {
+    $lockPath = isset($store['lock']) ? $store['lock'] : ngwUbntLockPath();
+    $jsonPath = isset($store['path']) ? $store['path'] : ngwUbntJsonPath();
+    $fp = @fopen($lockPath, 'c+');
+    if ($fp) {
+        @flock($fp, LOCK_SH);
+    }
+    $raw = is_file($jsonPath) ? @file_get_contents($jsonPath) : '';
+    if ($fp) {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+    }
+    if (!is_string($raw) || trim($raw) === '') {
+        return ngwUbntDefaultJsonState();
+    }
+    $decoded = @json_decode($raw, true);
+    return ngwUbntNormalizeJsonState($decoded);
+}
+
+function ngwUbntJsonMutate(array $store, $callback) {
+    $lockPath = isset($store['lock']) ? $store['lock'] : ngwUbntLockPath();
+    $jsonPath = isset($store['path']) ? $store['path'] : ngwUbntJsonPath();
+    $fp = @fopen($lockPath, 'c+');
+    if (!$fp) {
+        throw new RuntimeException('Unable to open Ubiquiti storage lock file.');
+    }
+    if (!@flock($fp, LOCK_EX)) {
+        @fclose($fp);
+        throw new RuntimeException('Unable to lock Ubiquiti storage file.');
+    }
+    try {
+        $raw = is_file($jsonPath) ? @file_get_contents($jsonPath) : '';
+        $state = (is_string($raw) && trim($raw) !== '')
+            ? ngwUbntNormalizeJsonState(@json_decode($raw, true))
+            : ngwUbntDefaultJsonState();
+
+        $dirty = false;
+        $result = $callback($state, $dirty);
+        if ($dirty) {
+            ngwUbntJsonWriteState($jsonPath, $state);
+        }
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+        return $result;
+    } catch (Exception $e) {
+        @flock($fp, LOCK_UN);
+        @fclose($fp);
+        throw $e;
+    }
+}
+
+function ngwUbntSortDeviceRows(array $rows) {
+    usort($rows, function ($a, $b) {
+        $na = strtolower((string)(isset($a['name']) ? $a['name'] : ''));
+        $nb = strtolower((string)(isset($b['name']) ? $b['name'] : ''));
+        $cmp = strcmp($na, $nb);
+        if ($cmp !== 0) {
+            return $cmp;
+        }
+        return ((int)$a['id']) - ((int)$b['id']);
+    });
+    return $rows;
+}
+
+function ngwUbntJsonAppendEvent(array &$state, $routerId, $deviceId, $eventType, $occurredAt, $rttMs = null, $durationSeconds = null, $note = '') {
+    $evId = (int)$state['next_event_id'];
+    $state['next_event_id'] = $evId + 1;
+    $state['events'][] = array(
+        'id' => $evId,
+        'router_id' => (string)$routerId,
+        'device_id' => (int)$deviceId,
+        'event_type' => (string)$eventType,
+        'occurred_at' => (int)$occurredAt,
+        'rtt_ms' => $rttMs !== null ? round((float)$rttMs, 1) : null,
+        'duration_seconds' => $durationSeconds !== null ? max(0, (int)$durationSeconds) : null,
+        'note' => (string)$note,
+    );
+
+    // Retain latest 250 history events per (router_id, device_id)
+    $matching = array();
+    $others = array();
+    foreach ($state['events'] as $ev) {
+        if ((string)$ev['router_id'] === (string)$routerId && (int)$ev['device_id'] === (int)$deviceId) {
+            $matching[] = $ev;
+        } else {
+            $others[] = $ev;
+        }
+    }
+    if (count($matching) > 250) {
+        usort($matching, function ($a, $b) {
+            if ((int)$b['occurred_at'] !== (int)$a['occurred_at']) {
+                return (int)$b['occurred_at'] - (int)$a['occurred_at'];
+            }
+            return (int)$b['id'] - (int)$a['id'];
+        });
+        $matching = array_slice($matching, 0, 250);
+        $state['events'] = array_merge($others, $matching);
+    }
+}
+
+/* =========================================================================
+ * Shared formatting, validation & enrichment helpers
+ * ========================================================================= */
+
 function ngwUbntFormatDuration($seconds) {
     if ($seconds === null || $seconds === '' || !is_numeric($seconds)) {
         return null;
@@ -128,50 +366,6 @@ function ngwUbntFormatDuration($seconds) {
         $parts[] = $secs . 's';
     }
     return implode(' ', $parts);
-}
-
-function ngwUbntGetRouterSettings(PDO $pdo, $routerId) {
-    $stmt = $pdo->prepare('SELECT poll_interval_seconds, failure_threshold FROM ubnt_router_settings WHERE router_id = :router_id LIMIT 1');
-    $stmt->execute(array(':router_id' => $routerId));
-    $row = $stmt->fetch();
-    if (!$row) {
-        return array(
-            'poll_interval_seconds' => 30,
-            'failure_threshold' => 3,
-        );
-    }
-    $interval = max(10, min(300, (int)$row['poll_interval_seconds']));
-    $threshold = max(2, min(10, (int)$row['failure_threshold']));
-    return array(
-        'poll_interval_seconds' => $interval,
-        'failure_threshold' => $threshold,
-    );
-}
-
-function ngwUbntSaveRouterSettings(PDO $pdo, $routerId, $pollIntervalSeconds, $failureThreshold = 3) {
-    $interval = max(10, min(300, (int)$pollIntervalSeconds));
-    $threshold = max(2, min(10, (int)$failureThreshold));
-    $now = time();
-
-    $stmt = $pdo->prepare("
-        INSERT INTO ubnt_router_settings (router_id, poll_interval_seconds, failure_threshold, updated_at)
-        VALUES (:router_id, :poll_interval, :threshold, :updated_at)
-        ON CONFLICT(router_id) DO UPDATE SET
-            poll_interval_seconds = excluded.poll_interval_seconds,
-            failure_threshold = excluded.failure_threshold,
-            updated_at = excluded.updated_at
-    ");
-    $stmt->execute(array(
-        ':router_id' => $routerId,
-        ':poll_interval' => $interval,
-        ':threshold' => $threshold,
-        ':updated_at' => $now,
-    ));
-
-    return array(
-        'poll_interval_seconds' => $interval,
-        'failure_threshold' => $threshold,
-    );
 }
 
 function ngwUbntValidateDeviceInput($name, $ip, $description, $webScheme = 'http', $webPort = 80) {
@@ -232,8 +426,8 @@ function ngwUbntEnrichDeviceRow(array $row, $pollIntervalSeconds, $failureThresh
     }
     $isEnabled = ((int)$row['is_enabled']) === 1;
     $status = $isEnabled ? (string)$row['current_status'] : 'disabled';
-    $lastObserved = ($row['last_observed_at'] !== null && $row['last_observed_at'] !== '') ? (int)$row['last_observed_at'] : null;
-    $observedSince = ($row['observed_state_since'] !== null && $row['observed_state_since'] !== '') ? (int)$row['observed_state_since'] : null;
+    $lastObserved = (isset($row['last_observed_at']) && $row['last_observed_at'] !== null && $row['last_observed_at'] !== '') ? (int)$row['last_observed_at'] : null;
+    $observedSince = (isset($row['observed_state_since']) && $row['observed_state_since'] !== null && $row['observed_state_since'] !== '') ? (int)$row['observed_state_since'] : null;
     $gapThreshold = ngwUbntGapThresholdSeconds($pollIntervalSeconds);
     $isStaleObservation = ($isEnabled && $lastObserved !== null && ($now - $lastObserved) > $gapThreshold);
 
@@ -260,30 +454,110 @@ function ngwUbntEnrichDeviceRow(array $row, $pollIntervalSeconds, $failureThresh
         'current_status' => $status,
         'consecutive_failures' => (int)$row['consecutive_failures'],
         'failure_threshold' => (int)$failureThreshold,
-        'last_rtt_ms' => ($row['last_rtt_ms'] !== null && $row['last_rtt_ms'] !== '') ? round((float)$row['last_rtt_ms'], 1) : null,
-        'last_packet_loss' => ($row['last_packet_loss'] !== null && $row['last_packet_loss'] !== '') ? (int)$row['last_packet_loss'] : null,
-        'last_connected_at' => ($row['last_connected_at'] !== null && $row['last_connected_at'] !== '') ? (int)$row['last_connected_at'] : null,
-        'last_disconnected_at' => ($row['last_disconnected_at'] !== null && $row['last_disconnected_at'] !== '') ? (int)$row['last_disconnected_at'] : null,
+        'last_rtt_ms' => (isset($row['last_rtt_ms']) && $row['last_rtt_ms'] !== null && $row['last_rtt_ms'] !== '') ? round((float)$row['last_rtt_ms'], 1) : null,
+        'last_packet_loss' => (isset($row['last_packet_loss']) && $row['last_packet_loss'] !== null && $row['last_packet_loss'] !== '') ? (int)$row['last_packet_loss'] : null,
+        'last_connected_at' => (isset($row['last_connected_at']) && $row['last_connected_at'] !== null && $row['last_connected_at'] !== '') ? (int)$row['last_connected_at'] : null,
+        'last_disconnected_at' => (isset($row['last_disconnected_at']) && $row['last_disconnected_at'] !== null && $row['last_disconnected_at'] !== '') ? (int)$row['last_disconnected_at'] : null,
         'observed_state_since' => $observedSince,
         'last_observed_at' => $lastObserved,
         'is_stale_observation' => $isStaleObservation,
         'unmonitored_elapsed_seconds' => $isStaleObservation ? max(0, $now - $lastObserved) : 0,
         'current_uptime_seconds' => $currentUptimeSec,
         'current_downtime_seconds' => $currentDowntimeSec,
-        'previous_uptime_seconds' => ($row['previous_uptime_seconds'] !== null && $row['previous_uptime_seconds'] !== '') ? (int)$row['previous_uptime_seconds'] : null,
-        'last_downtime_seconds' => ($row['last_downtime_seconds'] !== null && $row['last_downtime_seconds'] !== '') ? (int)$row['last_downtime_seconds'] : null,
+        'previous_uptime_seconds' => (isset($row['previous_uptime_seconds']) && $row['previous_uptime_seconds'] !== null && $row['previous_uptime_seconds'] !== '') ? (int)$row['previous_uptime_seconds'] : null,
+        'last_downtime_seconds' => (isset($row['last_downtime_seconds']) && $row['last_downtime_seconds'] !== null && $row['last_downtime_seconds'] !== '') ? (int)$row['last_downtime_seconds'] : null,
         'created_at' => (int)$row['created_at'],
         'updated_at' => (int)$row['updated_at'],
     );
 }
 
-function ngwUbntListDevices(PDO $pdo, $routerId, $settings = null) {
-    if ($settings === null) {
-        $settings = ngwUbntGetRouterSettings($pdo, $routerId);
+/* =========================================================================
+ * Dual-backend CRUD & Query API (works transparently with SQLite or JSON)
+ * ========================================================================= */
+
+function ngwUbntGetRouterSettings($store, $routerId) {
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $stmt = $pdo->prepare('SELECT poll_interval_seconds, failure_threshold FROM ubnt_router_settings WHERE router_id = :router_id LIMIT 1');
+        $stmt->execute(array(':router_id' => $routerId));
+        $row = $stmt->fetch();
+    } else {
+        $state = ngwUbntJsonRead($store);
+        $row = (isset($state['router_settings'][$routerId]) && is_array($state['router_settings'][$routerId]))
+            ? $state['router_settings'][$routerId]
+            : null;
     }
-    $stmt = $pdo->prepare('SELECT * FROM ubnt_devices WHERE router_id = :router_id ORDER BY LOWER(name) ASC, id ASC');
-    $stmt->execute(array(':router_id' => $routerId));
-    $rows = $stmt->fetchAll();
+    if (!$row) {
+        return array(
+            'poll_interval_seconds' => 30,
+            'failure_threshold' => 3,
+        );
+    }
+    return array(
+        'poll_interval_seconds' => max(10, min(300, (int)$row['poll_interval_seconds'])),
+        'failure_threshold' => max(2, min(10, (int)$row['failure_threshold'])),
+    );
+}
+
+function ngwUbntSaveRouterSettings($store, $routerId, $pollIntervalSeconds, $failureThreshold = 3) {
+    $interval = max(10, min(300, (int)$pollIntervalSeconds));
+    $threshold = max(2, min(10, (int)$failureThreshold));
+    $now = time();
+
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $stmt = $pdo->prepare("
+            INSERT INTO ubnt_router_settings (router_id, poll_interval_seconds, failure_threshold, updated_at)
+            VALUES (:router_id, :poll_interval, :threshold, :updated_at)
+            ON CONFLICT(router_id) DO UPDATE SET
+                poll_interval_seconds = excluded.poll_interval_seconds,
+                failure_threshold = excluded.failure_threshold,
+                updated_at = excluded.updated_at
+        ");
+        $stmt->execute(array(
+            ':router_id' => $routerId,
+            ':poll_interval' => $interval,
+            ':threshold' => $threshold,
+            ':updated_at' => $now,
+        ));
+    } else {
+        ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $interval, $threshold, $now) {
+            $state['router_settings'][$routerId] = array(
+                'poll_interval_seconds' => $interval,
+                'failure_threshold' => $threshold,
+                'updated_at' => $now,
+            );
+            $dirty = true;
+            return true;
+        });
+    }
+
+    return array(
+        'poll_interval_seconds' => $interval,
+        'failure_threshold' => $threshold,
+    );
+}
+
+function ngwUbntListDevices($store, $routerId, $settings = null) {
+    if ($settings === null) {
+        $settings = ngwUbntGetRouterSettings($store, $routerId);
+    }
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $stmt = $pdo->prepare('SELECT * FROM ubnt_devices WHERE router_id = :router_id ORDER BY LOWER(name) ASC, id ASC');
+        $stmt->execute(array(':router_id' => $routerId));
+        $rows = $stmt->fetchAll();
+    } else {
+        $state = ngwUbntJsonRead($store);
+        $rows = array();
+        foreach ($state['devices'] as $d) {
+            if ((string)$d['router_id'] === (string)$routerId) {
+                $rows[] = $d;
+            }
+        }
+        $rows = ngwUbntSortDeviceRows($rows);
+    }
+
     $now = time();
     $devices = array();
     $summary = array(
@@ -317,77 +591,360 @@ function ngwUbntListDevices(PDO $pdo, $routerId, $settings = null) {
     );
 }
 
-function ngwUbntGetDeviceById(PDO $pdo, $routerId, $deviceId) {
-    $stmt = $pdo->prepare('SELECT * FROM ubnt_devices WHERE id = :id AND router_id = :router_id LIMIT 1');
-    $stmt->execute(array(
-        ':id' => (int)$deviceId,
-        ':router_id' => $routerId,
-    ));
-    $row = $stmt->fetch();
-    return $row ? $row : null;
+function ngwUbntListEnabledDevices($store, $routerId) {
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $stmt = $pdo->prepare('SELECT * FROM ubnt_devices WHERE router_id = :router_id AND is_enabled = 1 ORDER BY LOWER(name) ASC, id ASC');
+        $stmt->execute(array(':router_id' => $routerId));
+        return $stmt->fetchAll();
+    }
+    $state = ngwUbntJsonRead($store);
+    $rows = array();
+    foreach ($state['devices'] as $d) {
+        if ((string)$d['router_id'] === (string)$routerId && ((int)$d['is_enabled']) === 1) {
+            $rows[] = $d;
+        }
+    }
+    return ngwUbntSortDeviceRows($rows);
 }
 
-function ngwUbntGetDeviceEvents(PDO $pdo, $routerId, $deviceId, $limit = 100) {
+function ngwUbntGetDeviceById($store, $routerId, $deviceId) {
+    $idInt = (int)$deviceId;
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $stmt = $pdo->prepare('SELECT * FROM ubnt_devices WHERE id = :id AND router_id = :router_id LIMIT 1');
+        $stmt->execute(array(
+            ':id' => $idInt,
+            ':router_id' => $routerId,
+        ));
+        $row = $stmt->fetch();
+        return $row ? $row : null;
+    }
+    $state = ngwUbntJsonRead($store);
+    foreach ($state['devices'] as $d) {
+        if ((int)$d['id'] === $idInt && (string)$d['router_id'] === (string)$routerId) {
+            return $d;
+        }
+    }
+    return null;
+}
+
+function ngwUbntHasDuplicateIp($store, $routerId, $ipAddress, $excludeId = 0) {
+    $excludeInt = (int)$excludeId;
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        if ($excludeInt > 0) {
+            $stmt = $pdo->prepare('SELECT id FROM ubnt_devices WHERE router_id = :router_id AND ip_address = :ip AND id != :id LIMIT 1');
+            $stmt->execute(array(':router_id' => $routerId, ':ip' => $ipAddress, ':id' => $excludeInt));
+        } else {
+            $stmt = $pdo->prepare('SELECT id FROM ubnt_devices WHERE router_id = :router_id AND ip_address = :ip LIMIT 1');
+            $stmt->execute(array(':router_id' => $routerId, ':ip' => $ipAddress));
+        }
+        return (bool)$stmt->fetch();
+    }
+    $state = ngwUbntJsonRead($store);
+    foreach ($state['devices'] as $d) {
+        if ((string)$d['router_id'] === (string)$routerId
+            && (string)$d['ip_address'] === (string)$ipAddress
+            && ($excludeInt <= 0 || (int)$d['id'] !== $excludeInt)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+function ngwUbntAddDevice($store, $routerId, array $v) {
+    $now = time();
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $ins = $pdo->prepare("
+            INSERT INTO ubnt_devices (router_id, name, ip_address, description, web_scheme, web_port, is_enabled, current_status, consecutive_failures, created_at, updated_at)
+            VALUES (:router_id, :name, :ip, :desc, :scheme, :port, 1, 'unknown', 0, :created_at, :updated_at)
+        ");
+        $ins->execute(array(
+            ':router_id' => $routerId,
+            ':name' => $v['name'],
+            ':ip' => $v['ip_address'],
+            ':desc' => $v['description'],
+            ':scheme' => $v['web_scheme'],
+            ':port' => $v['web_port'],
+            ':created_at' => $now,
+            ':updated_at' => $now,
+        ));
+        return (int)$pdo->lastInsertId();
+    }
+
+    return ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $v, $now) {
+        foreach ($state['devices'] as $d) {
+            if ((string)$d['router_id'] === (string)$routerId && (string)$d['ip_address'] === (string)$v['ip_address']) {
+                return -1;
+            }
+        }
+        $newId = (int)$state['next_device_id'];
+        $state['next_device_id'] = $newId + 1;
+        $state['devices'][] = array(
+            'id' => $newId,
+            'router_id' => (string)$routerId,
+            'name' => (string)$v['name'],
+            'ip_address' => (string)$v['ip_address'],
+            'description' => (string)$v['description'],
+            'web_scheme' => (string)$v['web_scheme'],
+            'web_port' => (int)$v['web_port'],
+            'is_enabled' => 1,
+            'current_status' => 'unknown',
+            'consecutive_failures' => 0,
+            'last_rtt_ms' => null,
+            'last_packet_loss' => null,
+            'last_connected_at' => null,
+            'last_disconnected_at' => null,
+            'observed_state_since' => null,
+            'last_observed_at' => null,
+            'last_downtime_seconds' => null,
+            'previous_uptime_seconds' => null,
+            'created_at' => $now,
+            'updated_at' => $now,
+        );
+        $dirty = true;
+        return $newId;
+    });
+}
+
+function ngwUbntUpdateDevice($store, $routerId, $deviceId, array $v, $ipChanged) {
+    $now = time();
+    $idInt = (int)$deviceId;
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        if ($ipChanged) {
+            $upd = $pdo->prepare("
+                UPDATE ubnt_devices
+                SET name = :name, ip_address = :ip, description = :desc, web_scheme = :scheme, web_port = :port,
+                    current_status = CASE WHEN is_enabled = 1 THEN 'unknown' ELSE 'disabled' END,
+                    consecutive_failures = 0, last_rtt_ms = NULL, last_packet_loss = NULL,
+                    observed_state_since = NULL, last_observed_at = NULL, updated_at = :updated_at
+                WHERE id = :id AND router_id = :router_id
+            ");
+        } else {
+            $upd = $pdo->prepare("
+                UPDATE ubnt_devices
+                SET name = :name, ip_address = :ip, description = :desc, web_scheme = :scheme, web_port = :port,
+                    updated_at = :updated_at
+                WHERE id = :id AND router_id = :router_id
+            ");
+        }
+        $upd->execute(array(
+            ':name' => $v['name'],
+            ':ip' => $v['ip_address'],
+            ':desc' => $v['description'],
+            ':scheme' => $v['web_scheme'],
+            ':port' => $v['web_port'],
+            ':updated_at' => $now,
+            ':id' => $idInt,
+            ':router_id' => $routerId,
+        ));
+        return true;
+    }
+
+    return ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $idInt, $v, $ipChanged, $now) {
+        foreach ($state['devices'] as &$d) {
+            if ((int)$d['id'] === $idInt && (string)$d['router_id'] === (string)$routerId) {
+                $d['name'] = (string)$v['name'];
+                $d['ip_address'] = (string)$v['ip_address'];
+                $d['description'] = (string)$v['description'];
+                $d['web_scheme'] = (string)$v['web_scheme'];
+                $d['web_port'] = (int)$v['web_port'];
+                if ($ipChanged) {
+                    $d['current_status'] = ((int)$d['is_enabled'] === 1) ? 'unknown' : 'disabled';
+                    $d['consecutive_failures'] = 0;
+                    $d['last_rtt_ms'] = null;
+                    $d['last_packet_loss'] = null;
+                    $d['observed_state_since'] = null;
+                    $d['last_observed_at'] = null;
+                }
+                $d['updated_at'] = $now;
+                $dirty = true;
+                return true;
+            }
+        }
+        return false;
+    });
+}
+
+function ngwUbntDeleteDevice($store, $routerId, $deviceId) {
+    $idInt = (int)$deviceId;
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $del = $pdo->prepare('DELETE FROM ubnt_devices WHERE id = :id AND router_id = :router_id');
+        $del->execute(array(':id' => $idInt, ':router_id' => $routerId));
+        return true;
+    }
+
+    return ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $idInt) {
+        $keptDevices = array();
+        foreach ($state['devices'] as $d) {
+            if ((int)$d['id'] === $idInt && (string)$d['router_id'] === (string)$routerId) {
+                $dirty = true;
+                continue;
+            }
+            $keptDevices[] = $d;
+        }
+        $state['devices'] = $keptDevices;
+
+        $keptEvents = array();
+        foreach ($state['events'] as $ev) {
+            if ((int)$ev['device_id'] === $idInt && (string)$ev['router_id'] === (string)$routerId) {
+                $dirty = true;
+                continue;
+            }
+            $keptEvents[] = $ev;
+        }
+        $state['events'] = $keptEvents;
+        return true;
+    });
+}
+
+function ngwUbntToggleDevice($store, $routerId, $deviceId, $nextEnabled, $nextStatus, $now) {
+    $idInt = (int)$deviceId;
+    $enabledInt = (int)$nextEnabled;
+    $evType = ($enabledInt === 1) ? 'enabled' : 'disabled';
+    $evNote = ($enabledInt === 1) ? 'Monitoring enabled' : 'Monitoring paused by user';
+
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $upd = $pdo->prepare("
+            UPDATE ubnt_devices
+            SET is_enabled = :enabled,
+                current_status = :status,
+                consecutive_failures = 0,
+                observed_state_since = NULL,
+                last_observed_at = NULL,
+                updated_at = :updated_at
+            WHERE id = :id AND router_id = :router_id
+        ");
+        $upd->execute(array(
+            ':enabled' => $enabledInt,
+            ':status' => $nextStatus,
+            ':updated_at' => $now,
+            ':id' => $idInt,
+            ':router_id' => $routerId,
+        ));
+        ngwUbntInsertEvent($store, $routerId, $idInt, $evType, $now, null, null, $evNote);
+        return true;
+    }
+
+    return ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $idInt, $enabledInt, $nextStatus, $now, $evType, $evNote) {
+        foreach ($state['devices'] as &$d) {
+            if ((int)$d['id'] === $idInt && (string)$d['router_id'] === (string)$routerId) {
+                $d['is_enabled'] = $enabledInt;
+                $d['current_status'] = $nextStatus;
+                $d['consecutive_failures'] = 0;
+                $d['observed_state_since'] = null;
+                $d['last_observed_at'] = null;
+                $d['updated_at'] = $now;
+                ngwUbntJsonAppendEvent($state, $routerId, $idInt, $evType, $now, null, null, $evNote);
+                $dirty = true;
+                return true;
+            }
+        }
+        return false;
+    });
+}
+
+function ngwUbntGetDeviceEvents($store, $routerId, $deviceId, $limit = 100) {
     $safeLimit = max(1, min(250, (int)$limit));
-    $stmt = $pdo->prepare("
-        SELECT id, event_type, occurred_at, rtt_ms, duration_seconds, note
-        FROM ubnt_connection_events
-        WHERE router_id = :router_id AND device_id = :device_id
-        ORDER BY occurred_at DESC, id DESC
-        LIMIT {$safeLimit}
-    ");
-    $stmt->execute(array(
-        ':router_id' => $routerId,
-        ':device_id' => (int)$deviceId,
-    ));
-    $rows = $stmt->fetchAll();
+    $idInt = (int)$deviceId;
+
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $stmt = $pdo->prepare("
+            SELECT id, event_type, occurred_at, rtt_ms, duration_seconds, note
+            FROM ubnt_connection_events
+            WHERE router_id = :router_id AND device_id = :device_id
+            ORDER BY occurred_at DESC, id DESC
+            LIMIT {$safeLimit}
+        ");
+        $stmt->execute(array(
+            ':router_id' => $routerId,
+            ':device_id' => $idInt,
+        ));
+        $rows = $stmt->fetchAll();
+    } else {
+        $state = ngwUbntJsonRead($store);
+        $rows = array();
+        foreach ($state['events'] as $ev) {
+            if ((string)$ev['router_id'] === (string)$routerId && (int)$ev['device_id'] === $idInt) {
+                $rows[] = $ev;
+            }
+        }
+        usort($rows, function ($a, $b) {
+            if ((int)$b['occurred_at'] !== (int)$a['occurred_at']) {
+                return (int)$b['occurred_at'] - (int)$a['occurred_at'];
+            }
+            return (int)$b['id'] - (int)$a['id'];
+        });
+        $rows = array_slice($rows, 0, $safeLimit);
+    }
+
     $events = array();
     foreach ($rows as $r) {
         $events[] = array(
             'id' => (int)$r['id'],
             'event_type' => (string)$r['event_type'],
             'occurred_at' => (int)$r['occurred_at'],
-            'rtt_ms' => ($r['rtt_ms'] !== null && $r['rtt_ms'] !== '') ? round((float)$r['rtt_ms'], 1) : null,
-            'duration_seconds' => ($r['duration_seconds'] !== null && $r['duration_seconds'] !== '') ? (int)$r['duration_seconds'] : null,
+            'rtt_ms' => (isset($r['rtt_ms']) && $r['rtt_ms'] !== null && $r['rtt_ms'] !== '') ? round((float)$r['rtt_ms'], 1) : null,
+            'duration_seconds' => (isset($r['duration_seconds']) && $r['duration_seconds'] !== null && $r['duration_seconds'] !== '') ? (int)$r['duration_seconds'] : null,
             'note' => (string)$r['note'],
         );
     }
     return $events;
 }
 
-function ngwUbntInsertEvent(PDO $pdo, $routerId, $deviceId, $eventType, $occurredAt, $rttMs = null, $durationSeconds = null, $note = '') {
-    $stmt = $pdo->prepare("
-        INSERT INTO ubnt_connection_events (router_id, device_id, event_type, occurred_at, rtt_ms, duration_seconds, note)
-        VALUES (:router_id, :device_id, :event_type, :occurred_at, :rtt_ms, :duration_seconds, :note)
-    ");
-    $stmt->execute(array(
-        ':router_id' => $routerId,
-        ':device_id' => (int)$deviceId,
-        ':event_type' => (string)$eventType,
-        ':occurred_at' => (int)$occurredAt,
-        ':rtt_ms' => $rttMs !== null ? round((float)$rttMs, 1) : null,
-        ':duration_seconds' => $durationSeconds !== null ? max(0, (int)$durationSeconds) : null,
-        ':note' => (string)$note,
-    ));
+function ngwUbntInsertEvent($store, $routerId, $deviceId, $eventType, $occurredAt, $rttMs = null, $durationSeconds = null, $note = '') {
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $stmt = $pdo->prepare("
+            INSERT INTO ubnt_connection_events (router_id, device_id, event_type, occurred_at, rtt_ms, duration_seconds, note)
+            VALUES (:router_id, :device_id, :event_type, :occurred_at, :rtt_ms, :duration_seconds, :note)
+        ");
+        $stmt->execute(array(
+            ':router_id' => $routerId,
+            ':device_id' => (int)$deviceId,
+            ':event_type' => (string)$eventType,
+            ':occurred_at' => (int)$occurredAt,
+            ':rtt_ms' => $rttMs !== null ? round((float)$rttMs, 1) : null,
+            ':duration_seconds' => $durationSeconds !== null ? max(0, (int)$durationSeconds) : null,
+            ':note' => (string)$note,
+        ));
 
-    // Retain the latest 250 history records per device to keep database compact.
-    $trimStmt = $pdo->prepare("
-        DELETE FROM ubnt_connection_events
-        WHERE router_id = :router_id AND device_id = :device_id
-          AND id NOT IN (
-              SELECT id FROM ubnt_connection_events
-              WHERE router_id = :router_id2 AND device_id = :device_id2
-              ORDER BY occurred_at DESC, id DESC
-              LIMIT 250
-          )
-    ");
-    $trimStmt->execute(array(
-        ':router_id' => $routerId,
-        ':device_id' => (int)$deviceId,
-        ':router_id2' => $routerId,
-        ':device_id2' => (int)$deviceId,
-    ));
+        // Retain the latest 250 history records per device to keep database compact.
+        $trimStmt = $pdo->prepare("
+            DELETE FROM ubnt_connection_events
+            WHERE router_id = :router_id AND device_id = :device_id
+              AND id NOT IN (
+                  SELECT id FROM ubnt_connection_events
+                  WHERE router_id = :router_id2 AND device_id = :device_id2
+                  ORDER BY occurred_at DESC, id DESC
+                  LIMIT 250
+              )
+        ");
+        $trimStmt->execute(array(
+            ':router_id' => $routerId,
+            ':device_id' => (int)$deviceId,
+            ':router_id2' => $routerId,
+            ':device_id2' => (int)$deviceId,
+        ));
+        return;
+    }
+
+    ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $deviceId, $eventType, $occurredAt, $rttMs, $durationSeconds, $note) {
+        ngwUbntJsonAppendEvent($state, $routerId, $deviceId, $eventType, $occurredAt, $rttMs, $durationSeconds, $note);
+        $dirty = true;
+        return true;
+    });
 }
+
+/* =========================================================================
+ * MikroTik RouterOS /ping reply parser & monitoring state machine
+ * ========================================================================= */
 
 function ngwUbntParseRttToMs($raw) {
     $s = trim((string)$raw);
@@ -510,20 +1067,22 @@ function ngwUbntParseMikrotikPing($rows) {
 
 /**
  * Evaluate a single ping outcome against the 3-consecutive-failure & unmonitored-gap rules,
- * persisting state transitions cleanly in SQLite.
+ * persisting state transitions cleanly in SQLite or JSON storage.
  */
-function ngwUbntApplyPingResult(PDO $pdo, array $device, array $pingResult, $now, $pollIntervalSeconds, $failureThreshold) {
+function ngwUbntApplyPingResult($store, array $device, array $pingResult, $now, $pollIntervalSeconds, $failureThreshold) {
     $routerId = (string)$device['router_id'];
     $deviceId = (int)$device['id'];
     $prevStatus = (string)$device['current_status'];
     $prevFailures = (int)$device['consecutive_failures'];
-    $lastConnected = ($device['last_connected_at'] !== null && $device['last_connected_at'] !== '') ? (int)$device['last_connected_at'] : null;
-    $lastDisconnected = ($device['last_disconnected_at'] !== null && $device['last_disconnected_at'] !== '') ? (int)$device['last_disconnected_at'] : null;
-    $observedSince = ($device['observed_state_since'] !== null && $device['observed_state_since'] !== '') ? (int)$device['observed_state_since'] : null;
-    $lastObserved = ($device['last_observed_at'] !== null && $device['last_observed_at'] !== '') ? (int)$device['last_observed_at'] : null;
-    $lastDowntime = ($device['last_downtime_seconds'] !== null && $device['last_downtime_seconds'] !== '') ? (int)$device['last_downtime_seconds'] : null;
-    $prevUptime = ($device['previous_uptime_seconds'] !== null && $device['previous_uptime_seconds'] !== '') ? (int)$device['previous_uptime_seconds'] : null;
-    $lastRtt = ($device['last_rtt_ms'] !== null && $device['last_rtt_ms'] !== '') ? (float)$device['last_rtt_ms'] : null;
+    $lastConnected = (isset($device['last_connected_at']) && $device['last_connected_at'] !== null && $device['last_connected_at'] !== '') ? (int)$device['last_connected_at'] : null;
+    $lastDisconnected = (isset($device['last_disconnected_at']) && $device['last_disconnected_at'] !== null && $device['last_disconnected_at'] !== '') ? (int)$device['last_disconnected_at'] : null;
+    $observedSince = (isset($device['observed_state_since']) && $device['observed_state_since'] !== null && $device['observed_state_since'] !== '') ? (int)$device['observed_state_since'] : null;
+    $lastObserved = (isset($device['last_observed_at']) && $device['last_observed_at'] !== null && $device['last_observed_at'] !== '') ? (int)$device['last_observed_at'] : null;
+    $lastDowntime = (isset($device['last_downtime_seconds']) && $device['last_downtime_seconds'] !== null && $device['last_downtime_seconds'] !== '') ? (int)$device['last_downtime_seconds'] : null;
+    $prevUptime = (isset($device['previous_uptime_seconds']) && $device['previous_uptime_seconds'] !== null && $device['previous_uptime_seconds'] !== '') ? (int)$device['previous_uptime_seconds'] : null;
+    $lastRtt = (isset($device['last_rtt_ms']) && $device['last_rtt_ms'] !== null && $device['last_rtt_ms'] !== '') ? (float)$device['last_rtt_ms'] : null;
+
+    $pendingEvents = array();
 
     $gapThreshold = ngwUbntGapThresholdSeconds($pollIntervalSeconds);
     $hadGap = false;
@@ -531,17 +1090,13 @@ function ngwUbntApplyPingResult(PDO $pdo, array $device, array $pingResult, $now
         $hadGap = true;
         $gapSeconds = max(0, $now - $lastObserved);
         $gapLabel = ngwUbntFormatDuration($gapSeconds);
-        ngwUbntInsertEvent(
-            $pdo,
-            $routerId,
-            $deviceId,
-            'unmonitored_gap',
-            $now,
-            null,
-            $gapSeconds,
-            'Page closed / monitoring paused for ' . $gapLabel . ' (not counted as offline duration)'
+        $pendingEvents[] = array(
+            'type' => 'unmonitored_gap',
+            'at' => $now,
+            'rtt' => null,
+            'dur' => $gapSeconds,
+            'note' => 'Page closed / monitoring paused for ' . $gapLabel . ' (not counted as offline duration)',
         );
-        // Reset active observation anchor & stale failure counter after an unmonitored gap.
         $observedSince = $now;
         $prevFailures = 0;
     }
@@ -565,10 +1120,10 @@ function ngwUbntApplyPingResult(PDO $pdo, array $device, array $pingResult, $now
             $note = ($verifiedDowntime !== null)
                 ? ('Back online (verified downtime: ' . ngwUbntFormatDuration($verifiedDowntime) . ')')
                 : 'Observed online after unmonitored interval';
-            ngwUbntInsertEvent($pdo, $routerId, $deviceId, 'online', $now, $newRtt, $verifiedDowntime, $note);
+            $pendingEvents[] = array('type' => 'online', 'at' => $now, 'rtt' => $newRtt, 'dur' => $verifiedDowntime, 'note' => $note);
             $observedSince = $now;
         } elseif ($prevStatus === 'unknown' || $prevStatus === 'disabled') {
-            ngwUbntInsertEvent($pdo, $routerId, $deviceId, 'online', $now, $newRtt, null, 'Initial ping succeeded');
+            $pendingEvents[] = array('type' => 'online', 'at' => $now, 'rtt' => $newRtt, 'dur' => null, 'note' => 'Initial ping succeeded');
             $observedSince = $now;
         } elseif ($observedSince === null) {
             $observedSince = $now;
@@ -588,22 +1143,18 @@ function ngwUbntApplyPingResult(PDO $pdo, array $device, array $pingResult, $now
                 $lastDisconnected = $now;
                 $observedSince = $now;
                 $statusReason = !empty($pingResult['status_text']) ? (' (' . $pingResult['status_text'] . ')') : '';
-                ngwUbntInsertEvent(
-                    $pdo,
-                    $routerId,
-                    $deviceId,
-                    'offline',
-                    $now,
-                    null,
-                    $verifiedUptime,
-                    'Confirmed offline after ' . $failureThreshold . ' consecutive failed pings' . $statusReason
+                $pendingEvents[] = array(
+                    'type' => 'offline',
+                    'at' => $now,
+                    'rtt' => null,
+                    'dur' => $verifiedUptime,
+                    'note' => 'Confirmed offline after ' . $failureThreshold . ' consecutive failed pings' . $statusReason,
                 );
             } elseif ($observedSince === null) {
                 $observedSince = $now;
             }
             $newStatus = 'offline';
         } else {
-            // 1st or 2nd consecutive failure: keep current online/unknown state until threshold is reached.
             if ($prevStatus === 'disabled') {
                 $newStatus = 'unknown';
             }
@@ -613,37 +1164,71 @@ function ngwUbntApplyPingResult(PDO $pdo, array $device, array $pingResult, $now
         }
     }
 
-    $stmt = $pdo->prepare("
-        UPDATE ubnt_devices
-        SET current_status = :status,
-            consecutive_failures = :failures,
-            last_rtt_ms = :rtt,
-            last_packet_loss = :loss,
-            last_connected_at = :last_connected,
-            last_disconnected_at = :last_disconnected,
-            observed_state_since = :observed_since,
-            last_observed_at = :last_observed,
-            last_downtime_seconds = :last_downtime,
-            previous_uptime_seconds = :prev_uptime,
-            updated_at = :updated_at
-        WHERE id = :id AND router_id = :router_id
-    ");
-    $stmt->execute(array(
-        ':status' => $newStatus,
-        ':failures' => $newFailures,
-        ':rtt' => $newRtt,
-        ':loss' => $newLoss,
-        ':last_connected' => $lastConnected,
-        ':last_disconnected' => $lastDisconnected,
-        ':observed_since' => $observedSince,
-        ':last_observed' => $now,
-        ':last_downtime' => $lastDowntime,
-        ':prev_uptime' => $prevUptime,
-        ':updated_at' => $now,
-        ':id' => $deviceId,
-        ':router_id' => $routerId,
-    ));
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        foreach ($pendingEvents as $ev) {
+            ngwUbntInsertEvent($store, $routerId, $deviceId, $ev['type'], $ev['at'], $ev['rtt'], $ev['dur'], $ev['note']);
+        }
+        $stmt = $pdo->prepare("
+            UPDATE ubnt_devices
+            SET current_status = :status,
+                consecutive_failures = :failures,
+                last_rtt_ms = :rtt,
+                last_packet_loss = :loss,
+                last_connected_at = :last_connected,
+                last_disconnected_at = :last_disconnected,
+                observed_state_since = :observed_since,
+                last_observed_at = :last_observed,
+                last_downtime_seconds = :last_downtime,
+                previous_uptime_seconds = :prev_uptime,
+                updated_at = :updated_at
+            WHERE id = :id AND router_id = :router_id
+        ");
+        $stmt->execute(array(
+            ':status' => $newStatus,
+            ':failures' => $newFailures,
+            ':rtt' => $newRtt,
+            ':loss' => $newLoss,
+            ':last_connected' => $lastConnected,
+            ':last_disconnected' => $lastDisconnected,
+            ':observed_since' => $observedSince,
+            ':last_observed' => $now,
+            ':last_downtime' => $lastDowntime,
+            ':prev_uptime' => $prevUptime,
+            ':updated_at' => $now,
+            ':id' => $deviceId,
+            ':router_id' => $routerId,
+        ));
+        $updated = ngwUbntGetDeviceById($store, $routerId, $deviceId);
+        return $updated ? ngwUbntEnrichDeviceRow($updated, $pollIntervalSeconds, $failureThreshold, $now) : null;
+    }
 
-    $updated = ngwUbntGetDeviceById($pdo, $routerId, $deviceId);
-    return $updated ? ngwUbntEnrichDeviceRow($updated, $pollIntervalSeconds, $failureThreshold, $now) : null;
+    $updatedRow = ngwUbntJsonMutate($store, function (&$state, &$dirty) use (
+        $routerId, $deviceId, $pendingEvents, $newStatus, $newFailures, $newRtt, $newLoss,
+        $lastConnected, $lastDisconnected, $observedSince, $now, $lastDowntime, $prevUptime
+    ) {
+        foreach ($pendingEvents as $ev) {
+            ngwUbntJsonAppendEvent($state, $routerId, $deviceId, $ev['type'], $ev['at'], $ev['rtt'], $ev['dur'], $ev['note']);
+        }
+        foreach ($state['devices'] as &$d) {
+            if ((int)$d['id'] === $deviceId && (string)$d['router_id'] === $routerId) {
+                $d['current_status'] = $newStatus;
+                $d['consecutive_failures'] = $newFailures;
+                $d['last_rtt_ms'] = $newRtt;
+                $d['last_packet_loss'] = $newLoss;
+                $d['last_connected_at'] = $lastConnected;
+                $d['last_disconnected_at'] = $lastDisconnected;
+                $d['observed_state_since'] = $observedSince;
+                $d['last_observed_at'] = $now;
+                $d['last_downtime_seconds'] = $lastDowntime;
+                $d['previous_uptime_seconds'] = $prevUptime;
+                $d['updated_at'] = $now;
+                $dirty = true;
+                return $d;
+            }
+        }
+        return null;
+    });
+
+    return $updatedRow ? ngwUbntEnrichDeviceRow($updatedRow, $pollIntervalSeconds, $failureThreshold, $now) : null;
 }

@@ -59,6 +59,9 @@ if (!$isReadAction) {
 
 // Verify this router actually exists in existing router config (never alter config.php)
 include dirname(__DIR__) . '/include/config.php';
+if (function_exists('resolveCanonicalRouterSessionKey') && isset($data) && is_array($data)) {
+    $session = resolveCanonicalRouterSessionKey($session, $data);
+}
 if (!isset($data[$session]) || !is_array($data[$session])) {
     ngwUbntJson(array('ok' => false, 'error' => 'Selected router session was not found.'), 404);
 }
@@ -69,7 +72,7 @@ if (!empty($_SESSION['timezone'])) {
     @date_default_timezone_set((string)$_SESSION['timezone']);
 }
 
-// Release PHP session file lock before any database or RouterOS API I/O so navigation never blocks.
+// Release PHP session file lock before any storage or RouterOS API I/O so navigation never blocks.
 session_write_close();
 
 require_once __DIR__ . '/db.php';
@@ -77,14 +80,14 @@ require_once __DIR__ . '/db.php';
 $routerId = ngwUbntNormalizeRouterId($session);
 
 try {
-    $pdo = ngwUbntGetPdo();
+    $store = ngwUbntGetStore();
 } catch (Exception $e) {
-    ngwUbntJson(array('ok' => false, 'error' => 'Database initialization failed: ' . $e->getMessage()), 500);
+    ngwUbntJson(array('ok' => false, 'error' => 'Storage initialization failed: ' . $e->getMessage()), 500);
 }
 
-// 1. LIST DEVICES (Local DB only — zero RouterOS API call required just to render saved list)
+// 1. LIST DEVICES (Local storage only — zero RouterOS API call required just to render saved list)
 if ($action === 'list') {
-    $listData = ngwUbntListDevices($pdo, $routerId);
+    $listData = ngwUbntListDevices($store, $routerId);
     ngwUbntJson(array(
         'ok' => true,
         'router_id' => $routerId,
@@ -102,13 +105,13 @@ if ($action === 'details') {
     if ($deviceId <= 0) {
         ngwUbntJson(array('ok' => false, 'error' => 'Invalid device ID.'), 400);
     }
-    $row = ngwUbntGetDeviceById($pdo, $routerId, $deviceId);
+    $row = ngwUbntGetDeviceById($store, $routerId, $deviceId);
     if (!$row) {
         ngwUbntJson(array('ok' => false, 'error' => 'Device not found under this router.'), 404);
     }
-    $settings = ngwUbntGetRouterSettings($pdo, $routerId);
+    $settings = ngwUbntGetRouterSettings($store, $routerId);
     $device = ngwUbntEnrichDeviceRow($row, $settings['poll_interval_seconds'], $settings['failure_threshold'], time());
-    $events = ngwUbntGetDeviceEvents($pdo, $routerId, $deviceId, 100);
+    $events = ngwUbntGetDeviceEvents($store, $routerId, $deviceId, 100);
     ngwUbntJson(array(
         'ok' => true,
         'device' => $device,
@@ -131,29 +134,16 @@ if ($action === 'add') {
         ngwUbntJson(array('ok' => false, 'error' => $v['error']), 422);
     }
 
-    $dupStmt = $pdo->prepare('SELECT id FROM ubnt_devices WHERE router_id = :router_id AND ip_address = :ip LIMIT 1');
-    $dupStmt->execute(array(':router_id' => $routerId, ':ip' => $v['ip_address']));
-    if ($dupStmt->fetch()) {
+    if (ngwUbntHasDuplicateIp($store, $routerId, $v['ip_address'], 0)) {
         ngwUbntJson(array('ok' => false, 'error' => 'A device with IP ' . $v['ip_address'] . ' already exists on this router.'), 409);
     }
 
-    $now = time();
-    $ins = $pdo->prepare("
-        INSERT INTO ubnt_devices (router_id, name, ip_address, description, web_scheme, web_port, is_enabled, current_status, consecutive_failures, created_at, updated_at)
-        VALUES (:router_id, :name, :ip, :desc, :scheme, :port, 1, 'unknown', 0, :created_at, :updated_at)
-    ");
-    $ins->execute(array(
-        ':router_id' => $routerId,
-        ':name' => $v['name'],
-        ':ip' => $v['ip_address'],
-        ':desc' => $v['description'],
-        ':scheme' => $v['web_scheme'],
-        ':port' => $v['web_port'],
-        ':created_at' => $now,
-        ':updated_at' => $now,
-    ));
-    $newId = (int)$pdo->lastInsertId();
-    $listData = ngwUbntListDevices($pdo, $routerId);
+    $newId = ngwUbntAddDevice($store, $routerId, $v);
+    if ($newId <= 0) {
+        ngwUbntJson(array('ok' => false, 'error' => 'A device with IP ' . $v['ip_address'] . ' already exists on this router.'), 409);
+    }
+
+    $listData = ngwUbntListDevices($store, $routerId);
     ngwUbntJson(array(
         'ok' => true,
         'created_id' => $newId,
@@ -170,7 +160,7 @@ if ($action === 'edit') {
     if ($deviceId <= 0) {
         ngwUbntJson(array('ok' => false, 'error' => 'Invalid device ID.'), 400);
     }
-    $existing = ngwUbntGetDeviceById($pdo, $routerId, $deviceId);
+    $existing = ngwUbntGetDeviceById($store, $routerId, $deviceId);
     if (!$existing) {
         ngwUbntJson(array('ok' => false, 'error' => 'Device not found under this router.'), 404);
     }
@@ -186,43 +176,14 @@ if ($action === 'edit') {
         ngwUbntJson(array('ok' => false, 'error' => $v['error']), 422);
     }
 
-    $dupStmt = $pdo->prepare('SELECT id FROM ubnt_devices WHERE router_id = :router_id AND ip_address = :ip AND id != :id LIMIT 1');
-    $dupStmt->execute(array(':router_id' => $routerId, ':ip' => $v['ip_address'], ':id' => $deviceId));
-    if ($dupStmt->fetch()) {
+    if (ngwUbntHasDuplicateIp($store, $routerId, $v['ip_address'], $deviceId)) {
         ngwUbntJson(array('ok' => false, 'error' => 'Another device on this router already uses IP ' . $v['ip_address'] . '.'), 409);
     }
 
     $ipChanged = ($existing['ip_address'] !== $v['ip_address']);
-    $now = time();
-    if ($ipChanged) {
-        $upd = $pdo->prepare("
-            UPDATE ubnt_devices
-            SET name = :name, ip_address = :ip, description = :desc, web_scheme = :scheme, web_port = :port,
-                current_status = CASE WHEN is_enabled = 1 THEN 'unknown' ELSE 'disabled' END,
-                consecutive_failures = 0, last_rtt_ms = NULL, last_packet_loss = NULL,
-                observed_state_since = NULL, last_observed_at = NULL, updated_at = :updated_at
-            WHERE id = :id AND router_id = :router_id
-        ");
-    } else {
-        $upd = $pdo->prepare("
-            UPDATE ubnt_devices
-            SET name = :name, ip_address = :ip, description = :desc, web_scheme = :scheme, web_port = :port,
-                updated_at = :updated_at
-            WHERE id = :id AND router_id = :router_id
-        ");
-    }
-    $upd->execute(array(
-        ':name' => $v['name'],
-        ':ip' => $v['ip_address'],
-        ':desc' => $v['description'],
-        ':scheme' => $v['web_scheme'],
-        ':port' => $v['web_port'],
-        ':updated_at' => $now,
-        ':id' => $deviceId,
-        ':router_id' => $routerId,
-    ));
+    ngwUbntUpdateDevice($store, $routerId, $deviceId, $v, $ipChanged);
 
-    $listData = ngwUbntListDevices($pdo, $routerId);
+    $listData = ngwUbntListDevices($store, $routerId);
     ngwUbntJson(array(
         'ok' => true,
         'devices' => $listData['devices'],
@@ -238,9 +199,8 @@ if ($action === 'delete') {
     if ($deviceId <= 0) {
         ngwUbntJson(array('ok' => false, 'error' => 'Invalid device ID.'), 400);
     }
-    $del = $pdo->prepare('DELETE FROM ubnt_devices WHERE id = :id AND router_id = :router_id');
-    $del->execute(array(':id' => $deviceId, ':router_id' => $routerId));
-    $listData = ngwUbntListDevices($pdo, $routerId);
+    ngwUbntDeleteDevice($store, $routerId, $deviceId);
+    $listData = ngwUbntListDevices($store, $routerId);
     ngwUbntJson(array(
         'ok' => true,
         'devices' => $listData['devices'],
@@ -256,7 +216,7 @@ if ($action === 'toggle') {
     if ($deviceId <= 0) {
         ngwUbntJson(array('ok' => false, 'error' => 'Invalid device ID.'), 400);
     }
-    $existing = ngwUbntGetDeviceById($pdo, $routerId, $deviceId);
+    $existing = ngwUbntGetDeviceById($store, $routerId, $deviceId);
     if (!$existing) {
         ngwUbntJson(array('ok' => false, 'error' => 'Device not found under this router.'), 404);
     }
@@ -264,36 +224,9 @@ if ($action === 'toggle') {
     $nextStatus = $nextEnabled === 1 ? 'unknown' : 'disabled';
     $now = time();
 
-    $upd = $pdo->prepare("
-        UPDATE ubnt_devices
-        SET is_enabled = :enabled,
-            current_status = :status,
-            consecutive_failures = 0,
-            observed_state_since = NULL,
-            last_observed_at = NULL,
-            updated_at = :updated_at
-        WHERE id = :id AND router_id = :router_id
-    ");
-    $upd->execute(array(
-        ':enabled' => $nextEnabled,
-        ':status' => $nextStatus,
-        ':updated_at' => $now,
-        ':id' => $deviceId,
-        ':router_id' => $routerId,
-    ));
+    ngwUbntToggleDevice($store, $routerId, $deviceId, $nextEnabled, $nextStatus, $now);
 
-    ngwUbntInsertEvent(
-        $pdo,
-        $routerId,
-        $deviceId,
-        $nextEnabled === 1 ? 'enabled' : 'disabled',
-        $now,
-        null,
-        null,
-        $nextEnabled === 1 ? 'Monitoring enabled' : 'Monitoring paused by user'
-    );
-
-    $listData = ngwUbntListDevices($pdo, $routerId);
+    $listData = ngwUbntListDevices($store, $routerId);
     ngwUbntJson(array(
         'ok' => true,
         'devices' => $listData['devices'],
@@ -306,7 +239,7 @@ if ($action === 'toggle') {
 // 7. SAVE PER-ROUTER POLL INTERVAL SETTINGS
 if ($action === 'save_settings') {
     $interval = isset($_POST['poll_interval_seconds']) ? (int)$_POST['poll_interval_seconds'] : 30;
-    $settings = ngwUbntSaveRouterSettings($pdo, $routerId, $interval, 3);
+    $settings = ngwUbntSaveRouterSettings($store, $routerId, $interval, 3);
     ngwUbntJson(array(
         'ok' => true,
         'settings' => $settings,
@@ -315,14 +248,14 @@ if ($action === 'save_settings') {
 
 // 8. POLL ALL ENABLED DEVICES OR PING ONE DEVICE VIA OPENED MIKROTIK ROUTEROS API
 if ($action === 'poll' || $action === 'ping_one') {
-    $settings = ngwUbntGetRouterSettings($pdo, $routerId);
+    $settings = ngwUbntGetRouterSettings($store, $routerId);
     $singleId = ($action === 'ping_one') ? (isset($_POST['id']) ? (int)$_POST['id'] : 0) : 0;
 
     if ($action === 'ping_one') {
         if ($singleId <= 0) {
             ngwUbntJson(array('ok' => false, 'error' => 'Invalid device ID.'), 400);
         }
-        $targetRow = ngwUbntGetDeviceById($pdo, $routerId, $singleId);
+        $targetRow = ngwUbntGetDeviceById($store, $routerId, $singleId);
         if (!$targetRow) {
             ngwUbntJson(array('ok' => false, 'error' => 'Device not found under this router.'), 404);
         }
@@ -331,13 +264,11 @@ if ($action === 'poll' || $action === 'ping_one') {
         }
         $targets = array($targetRow);
     } else {
-        $stmt = $pdo->prepare('SELECT * FROM ubnt_devices WHERE router_id = :router_id AND is_enabled = 1 ORDER BY LOWER(name) ASC, id ASC');
-        $stmt->execute(array(':router_id' => $routerId));
-        $targets = $stmt->fetchAll();
+        $targets = ngwUbntListEnabledDevices($store, $routerId);
     }
 
     if (empty($targets)) {
-        $listData = ngwUbntListDevices($pdo, $routerId, $settings);
+        $listData = ngwUbntListDevices($store, $routerId, $settings);
         ngwUbntJson(array(
             'ok' => true,
             'router_connected' => true,
@@ -363,7 +294,7 @@ if ($action === 'poll' || $action === 'ping_one') {
     $connected = $API->connect($iphost, $userhost, decrypt($passwdhost));
     if (!$connected) {
         $errMsg = !empty($API->last_error) ? (string)$API->last_error : ('Unable to connect to MikroTik router API (' . $iphost . ').');
-        $listData = ngwUbntListDevices($pdo, $routerId, $settings);
+        $listData = ngwUbntListDevices($store, $routerId, $settings);
         ngwUbntJson(array(
             'ok' => true,
             'router_connected' => false,
@@ -378,7 +309,6 @@ if ($action === 'poll' || $action === 'ping_one') {
     $pingCount = ($action === 'ping_one') ? '3' : '2';
     $now = time();
     $singleUpdated = null;
-    $pingErrors = 0;
 
     try {
         foreach ($targets as $devRow) {
@@ -392,11 +322,8 @@ if ($action === 'poll' || $action === 'ping_one') {
                 'interval' => '250ms',
             ));
             $parsed = ngwUbntParseMikrotikPing($rawReply);
-            if (!$parsed['reachable']) {
-                $pingErrors++;
-            }
             $res = ngwUbntApplyPingResult(
-                $pdo,
+                $store,
                 $devRow,
                 $parsed,
                 $now,
@@ -409,7 +336,7 @@ if ($action === 'poll' || $action === 'ping_one') {
         }
     } catch (Exception $e) {
         $API->disconnect();
-        $listData = ngwUbntListDevices($pdo, $routerId, $settings);
+        $listData = ngwUbntListDevices($store, $routerId, $settings);
         ngwUbntJson(array(
             'ok' => true,
             'router_connected' => false,
@@ -423,7 +350,7 @@ if ($action === 'poll' || $action === 'ping_one') {
 
     $API->disconnect();
 
-    $listData = ngwUbntListDevices($pdo, $routerId, $settings);
+    $listData = ngwUbntListDevices($store, $routerId, $settings);
     $resp = array(
         'ok' => true,
         'router_connected' => true,
@@ -436,7 +363,7 @@ if ($action === 'poll' || $action === 'ping_one') {
     );
     if ($action === 'ping_one' && $singleUpdated !== null) {
         $resp['device'] = $singleUpdated;
-        $resp['events'] = ngwUbntGetDeviceEvents($pdo, $routerId, $singleId, 100);
+        $resp['events'] = ngwUbntGetDeviceEvents($store, $routerId, $singleId, 100);
     }
     ngwUbntJson($resp);
 }

@@ -144,6 +144,8 @@ function collectProtectedDataFiles($rootDir) {
         'data/ubiquiti_monitor.sqlite',
         'data/ubiquiti_monitor.sqlite-wal',
         'data/ubiquiti_monitor.sqlite-shm',
+        'data/ubiquiti_monitor.json',
+        'data/ubiquiti_monitor.lock',
     );
     foreach ($fixedRelPaths as $rel) {
         $abs = $rootDir . '/' . $rel;
