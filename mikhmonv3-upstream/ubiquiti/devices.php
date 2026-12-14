@@ -1194,20 +1194,25 @@ body[data-ngw-theme="light"] .ngw-ubnt-toast, body.light .ngw-ubnt-toast {
       <div class="ngw-ubnt-ip-list" id="ubntScIpList"></div>
 
       <div class="ngw-ubnt-field">
-        <label><?= $ubntIsBn ? 'সেন্ট্রালাইজড RouterOS স্ক্রিপ্ট প্রিভিউ (কমিউনিটি নিরাপদভাবে মাস্ক করা)' : 'Centralized RouterOS Script Preview (Community Masked)'; ?></label>
+        <label><?= $ubntIsBn ? 'মাইক্রোটিক টার্মিনাল স্ক্রিপ্ট প্রিভিউ (ডুপ্লিকেট ছাড়া অটো-রিপ্লেস)' : 'MikroTik Terminal Script Preview (Replaces Existing Without Duplicates)'; ?></label>
+        <div class="ngw-ubnt-hint" style="margin-top:0;margin-bottom:6px;">
+          <?= $ubntIsBn
+            ? 'সরাসরি API-তে পাঠাতে "Install Script" ক্লিক করুন (অটো-ইনস্টল + রান হবে)। ম্যানুয়ালি দিতে "Copy Script" করে MikroTik Terminal-এ পেস্ট করুন (প্রয়োজনে ***MASKED*** এর জায়গায় কমিউনিটি বসান)।'
+            : 'Click "Install Script" to push & run directly via RouterOS API, or click "Copy Script" and paste into MikroTik Terminal (replaces IPs with zero duplicates).'; ?>
+        </div>
         <pre class="ngw-ubnt-script-pre ngw-ubnt-mono" id="ubntScPreview">--</pre>
       </div>
     </div>
     <div class="ngw-ubnt-modal-foot" style="justify-content:space-between;flex-wrap:wrap;">
       <div style="display:flex;gap:7px;flex-wrap:wrap;">
         <button type="button" id="ubntScGenBtn" class="ngw-ubnt-btn ngw-gl-raw">
-          <i class="fa fa-cogs"></i> <?= $ubntIsBn ? 'স্ক্রিপ্ট জেনারেট' : 'Generate Script'; ?>
+          <i class="fa fa-cogs"></i> <?= $ubntIsBn ? 'জেনারেট স্ক্রিপ্ট' : 'Generate Script'; ?>
+        </button>
+        <button type="button" id="ubntScCopyBtn" class="ngw-ubnt-btn ngw-gl-raw">
+          <i class="fa fa-copy"></i> <?= $ubntIsBn ? 'স্ক্রিপ্ট কপি' : 'Copy Script'; ?>
         </button>
         <button type="button" id="ubntScInstallBtn" class="ngw-ubnt-btn ngw-ubnt-btn-primary ngw-gl-raw">
-          <i class="fa fa-upload"></i> <span id="ubntScInstallLbl"><?= $ubntIsBn ? 'স্ক্রিপ্ট ইনস্টল' : 'Install Script'; ?></span>
-        </button>
-        <button type="button" id="ubntScRemoveBtn" class="ngw-ubnt-btn ngw-ubnt-btn-danger ngw-gl-raw">
-          <i class="fa fa-trash"></i> <?= $ubntIsBn ? 'রিমুভ স্ক্রিপ্ট' : 'Remove Script'; ?>
+          <i class="fa fa-upload"></i> <span id="ubntScInstallLbl"><?= $ubntIsBn ? 'ইনস্টল ও রান' : 'Install Script'; ?></span>
         </button>
         <button type="button" id="ubntScSyncBtn" class="ngw-ubnt-btn ngw-ubnt-btn-teal ngw-gl-raw">
           <i class="fa fa-refresh"></i> <?= $ubntIsBn ? 'Sync Now' : 'Sync Now'; ?>
@@ -1353,9 +1358,9 @@ body[data-ngw-theme="light"] .ngw-ubnt-toast, body.light .ngw-ubnt-toast {
     scIpList: document.getElementById('ubntScIpList'),
     scPreview: document.getElementById('ubntScPreview'),
     scGenBtn: document.getElementById('ubntScGenBtn'),
+    scCopyBtn: document.getElementById('ubntScCopyBtn'),
     scInstallBtn: document.getElementById('ubntScInstallBtn'),
     scInstallLbl: document.getElementById('ubntScInstallLbl'),
-    scRemoveBtn: document.getElementById('ubntScRemoveBtn'),
     scSyncBtn: document.getElementById('ubntScSyncBtn'),
     deleteModal: document.getElementById('ubntDeleteModal'),
     delName: document.getElementById('ubntDelName'),
@@ -2181,7 +2186,7 @@ body[data-ngw-theme="light"] .ngw-ubnt-toast, body.light .ngw-ubnt-toast {
     }
     if (els.scInstallLbl) {
       els.scInstallLbl.textContent = cfg.installed
-        ? (CFG.isBn ? 'আপডেট স্ক্রিপ্ট' : 'Update Script')
+        ? (CFG.isBn ? 'আপডেট ও ইনস্টল' : 'Update & Install')
         : (CFG.isBn ? 'ইনস্টল স্ক্রিপ্ট' : 'Install Script');
     }
     if (els.scExecStatus) {
@@ -2265,7 +2270,7 @@ body[data-ngw-theme="light"] .ngw-ubnt-toast, body.light .ngw-ubnt-toast {
         }
         if (res.router_connected === false) {
           showConnBanner(res.router_error || 'Router API connection failed.', true);
-        } else if (actionName === 'script_install' || actionName === 'script_update' || actionName === 'script_remove' || actionName === 'script_sync') {
+        } else if (actionName === 'script_install' || actionName === 'script_update' || actionName === 'script_sync') {
           showConnBanner('');
         }
         if (res.script_config && res.script_config.last_message) {
@@ -2465,12 +2470,62 @@ body[data-ngw-theme="light"] .ngw-ubnt-toast, body.light .ngw-ubnt-toast {
     });
   }
 
+  function copyScriptToClipboard() {
+    var txt = els.scPreview ? (els.scPreview.textContent || '') : '';
+    if (!txt || txt === '--') {
+      showToast(CFG.isBn ? 'প্রথমে Generate Script করুন।' : 'Click Generate Script first.', true);
+      return;
+    }
+    var typedComm = els.scComm ? els.scComm.value.trim() : '';
+    var hasMasked = txt.indexOf('***MASKED***') !== -1;
+    var clipText = txt;
+    if (typedComm !== '' && hasMasked) {
+      var escComm = typedComm.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\$/g, '\\$');
+      clipText = txt.replace('***MASKED***', escComm);
+      hasMasked = false;
+    }
+
+    function doneMsg(ok) {
+      if (!ok) {
+        showToast(CFG.isBn ? 'কপি করা যায়নি, প্রিভিউ বক্স থেকে ম্যানুয়ালি কপি করুন।' : 'Copy failed. Please copy from the preview box manually.', true);
+        return;
+      }
+      if (hasMasked) {
+        showToast(CFG.isBn ? 'স্ক্রিপ্ট কপি হয়েছে! টার্মিনালে পেস্ট করার আগে ***MASKED*** এর জায়গায় কমিউনিটি দিন (অথবা Install Script চাপুন)।' : 'Copied! Replace ***MASKED*** with your SNMP community before pasting in terminal (or click Install Script).');
+      } else {
+        showToast(CFG.isBn ? 'সম্পূর্ণ স্ক্রিপ্ট ক্লিপবোর্ডে কপি হয়েছে! MikroTik Terminal-এ পেস্ট করুন।' : 'Script copied to clipboard! Paste in MikroTik Terminal.');
+      }
+    }
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(clipText).then(function(){ doneMsg(true); }).catch(function(){ fallbackCopy(); });
+    } else {
+      fallbackCopy();
+    }
+
+    function fallbackCopy() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = clipText;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        var ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        doneMsg(!!ok);
+      } catch (e) {
+        doneMsg(false);
+      }
+    }
+  }
+
   if (els.scGenBtn) els.scGenBtn.addEventListener('click', function(){ submitScriptAction('script_generate', [els.scGenBtn, els.scInstallBtn]); });
+  if (els.scCopyBtn) els.scCopyBtn.addEventListener('click', copyScriptToClipboard);
   if (els.scInstallBtn) els.scInstallBtn.addEventListener('click', function(){
     var act = state.scriptConfig.installed ? 'script_update' : 'script_install';
     submitScriptAction(act, [els.scInstallBtn, els.scGenBtn, els.scSyncBtn]);
   });
-  if (els.scRemoveBtn) els.scRemoveBtn.addEventListener('click', function(){ submitScriptAction('script_remove', [els.scRemoveBtn, els.scInstallBtn]); });
   if (els.scSyncBtn) els.scSyncBtn.addEventListener('click', function(){ submitScriptAction('script_sync', [els.scSyncBtn, els.scInstallBtn]); });
 
   if (els.confirmDeleteBtn) {

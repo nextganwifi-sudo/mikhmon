@@ -1031,44 +1031,99 @@ if (in_array($action, array('script_install', 'script_update', 'script_remove'),
         $sourceCode = ngwUbntBuildRouterOsScript($cfgSecret, false);
         $comment = 'NextGan WiFi Radio Link Collector (On-Demand Only — No Scheduler)';
 
-        $existingId = '';
+        $matchingIds = array();
         if (is_array($existingScripts)) {
             foreach ($existingScripts as $sc) {
-                if (is_array($sc) && !empty($sc['.id'])) {
-                    $existingId = (string)$sc['.id'];
-                    break;
-                }
+                if (!is_array($sc) || empty($sc['.id'])) continue;
+                if (isset($sc['name']) && (string)$sc['name'] !== $scriptName) continue;
+                $matchingIds[] = (string)$sc['.id'];
             }
         }
 
-        if ($existingId !== '') {
+        $targetScriptId = '';
+        if (!empty($matchingIds)) {
+            $targetScriptId = $matchingIds[0];
             $API->comm('/system/script/set', array(
-                '.id' => $existingId,
+                '.id' => $targetScriptId,
                 'source' => $sourceCode,
                 'comment' => $comment,
             ));
+            // Remove any accidental duplicates with the same script name
+            for ($di = 1; $di < count($matchingIds); $di++) {
+                $API->comm('/system/script/remove', array('.id' => $matchingIds[$di]));
+            }
             $statusLabel = 'updated';
-            $msgLabel = 'Updated centralized collector script "' . $scriptName . '" on MikroTik (/system/script only, no scheduler).';
+            $msgLabel = 'Updated & ran "' . $scriptName . '" on MikroTik (/system/script only, no duplicate, no scheduler).';
         } else {
-            $API->comm('/system/script/add', array(
+            $addRes = $API->comm('/system/script/add', array(
                 'name' => $scriptName,
                 'source' => $sourceCode,
                 'comment' => $comment,
                 'dont-require-permissions' => 'no',
             ));
+            if (is_array($addRes) && isset($addRes[0]['ret'])) {
+                $targetScriptId = (string)$addRes[0]['ret'];
+            } else {
+                $addedRows = $API->comm('/system/script/print', array('?name' => $scriptName));
+                if (is_array($addedRows) && isset($addedRows[0]['.id'])) {
+                    $targetScriptId = (string)$addedRows[0]['.id'];
+                }
+            }
             $statusLabel = 'installed';
-            $msgLabel = 'Installed centralized collector script "' . $scriptName . '" on MikroTik (/system/script only, no scheduler).';
+            $msgLabel = 'Installed & ran "' . $scriptName . '" on MikroTik (/system/script only, no scheduler).';
         }
+
+        // Immediately execute the installed/updated script on MikroTik (on-demand run)
+        if ($targetScriptId !== '') {
+            $API->comm('/system/script/run', array('.id' => $targetScriptId));
+        }
+
+        // Also run an immediate collection pass for enabled Radio Links if no other check holds the lock
+        $settings = ngwUbntGetRouterSettings($store, $routerId);
+        $fallbackComm = !empty($cfgSecret['common_snmp_community']) ? $cfgSecret['common_snmp_community'] : '115511';
+        $enabledTargets = ngwUbntListEnabledDevices($store, $routerId);
+        $manualSet = array();
+        foreach ($cfgSecret['manual_ips'] as $mEntry) {
+            if (!empty($mEntry['enabled']) && !empty($mEntry['ip'])) {
+                $manualSet[$mEntry['ip']] = true;
+            }
+        }
+        $syncTargets = array();
+        foreach ($enabledTargets as $t) {
+            if (isset($manualSet[$t['ip_address']]) || $t['category'] === 'radio_link') {
+                $syncTargets[] = $t;
+            }
+        }
+        $lockFp = ngwUbntAcquireExecutionLock($routerId);
+        $syncedCount = 0;
+        if ($lockFp !== false) {
+            if (!empty($syncTargets)) {
+                ngwUbntExecuteCollectionPass($store, $API, $syncTargets, $settings, $fallbackComm, '2');
+                $syncedCount = count($syncTargets);
+            }
+            ngwUbntReleaseExecutionLock($lockFp);
+        }
+
         $API->disconnect();
 
         $saved = ngwUbntSaveScriptConfig($store, $routerId, array(
             'installed' => true,
             'last_generated_at' => $cfgSecret['last_generated_at'] ?: $now,
             'last_installed_at' => $now,
+            'last_synced_at' => $now,
             'last_status' => $statusLabel,
-            'last_message' => $msgLabel,
+            'last_message' => $msgLabel . ($syncedCount > 0 ? (' Synced ' . $syncedCount . ' radio(s).') : ''),
         ));
-        ngwUbntJson(array('ok' => true, 'router_connected' => true, 'script_config' => $saved));
+        $listData = ngwUbntListDevices($store, $routerId, $settings);
+        ngwUbntJson(array(
+            'ok' => true,
+            'router_connected' => true,
+            'script_config' => $saved,
+            'devices' => $listData['devices'],
+            'summary' => $listData['summary'],
+            'settings' => $listData['settings'],
+            'server_time' => $listData['server_time'],
+        ));
     } catch (Exception $e) {
         $API->disconnect();
         ngwUbntJson(array('ok' => false, 'error' => 'RouterOS script operation failed: ' . $e->getMessage()), 500);

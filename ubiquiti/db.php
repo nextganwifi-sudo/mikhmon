@@ -1533,6 +1533,29 @@ function ngwUbntBuildRouterOsScript(array $config, $forPreview = true) {
     return implode("\n", $lines);
 }
 
+function ngwUbntBuildRouterOsTerminalCommand(array $config, $forPreview = true) {
+    $scriptName = isset($config['script_name']) && trim((string)$config['script_name']) !== ''
+        ? trim((string)$config['script_name'])
+        : 'NGW-RadioLink-Collector';
+    $rawSource = ngwUbntBuildRouterOsScript($config, $forPreview);
+    $escapedSource = str_replace(
+        array('\\', '"', '$', "\r\n", "\r", "\n"),
+        array('\\\\', '\\"', '\\$', '\n', '\n', '\n'),
+        $rawSource
+    );
+    $safeName = str_replace(array('\\', '"', '$'), array('\\\\', '\\"', '\\$'), $scriptName);
+    $comment = 'NextGan WiFi Radio Link Collector (On-Demand Only)';
+
+    $lines = array(
+        '# Paste in MikroTik Terminal (Replaces IPs without duplicates — Zero Scheduler)',
+        ':local ngwSrc "' . $escapedSource . '";',
+        ':local ngwIds [/system script find name="' . $safeName . '"];',
+        ':if ([:len $ngwIds] > 0) do={ /system script set [find name="' . $safeName . '"] source=$ngwSrc comment="' . $comment . '" } else={ /system script add name="' . $safeName . '" comment="' . $comment . '" dont-require-permissions=no source=$ngwSrc };',
+        '/system script run [find name="' . $safeName . '"];',
+    );
+    return implode("\n", $lines);
+}
+
 function ngwUbntGetScriptConfig($store, $routerId, $includeSecret = false) {
     $now = time();
     if (ngwUbntIsSqliteStore($store)) {
@@ -1585,7 +1608,7 @@ function ngwUbntGetScriptConfig($store, $routerId, $includeSecret = false) {
         'last_message' => isset($row['last_message']) ? (string)$row['last_message'] : '',
         'updated_at' => isset($row['updated_at']) && is_numeric($row['updated_at']) ? (int)$row['updated_at'] : $now,
     );
-    $out['script_preview'] = ngwUbntBuildRouterOsScript($out, true);
+    $out['script_preview'] = ngwUbntBuildRouterOsTerminalCommand($out, true);
     if ($includeSecret) {
         $out['common_snmp_community'] = $comm;
     }
