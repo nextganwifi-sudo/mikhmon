@@ -272,6 +272,71 @@ class VirtualRouterOS {
             return $rows;
         }
 
+        // 4c. RouterOS API /ip/neighbor/print (Ubiquiti L2 Discovery / CDP / LLDP)
+        if ($normCmd === '/ip/neighbor/print') {
+            return array(
+                array(
+                    'address' => '192.168.10.209',
+                    'platform' => 'Ubiquiti',
+                    'board' => 'LiteBeam 5AC Gen2',
+                    'version' => 'WA.ar934x.v8.7.11.46469.220201.1818',
+                    'uptime' => '14d06:22:15',
+                    'identity' => 'Selim-AP-Tower',
+                ),
+            );
+        }
+
+        // 4d. RouterOS API /tool/snmp-get & /tool/snmp-walk (Ubiquiti airOS SNMPv1 telemetry)
+        if ($normCmd === '/tool/snmp-get' || $normCmd === '/tool/snmp-walk') {
+            $addr = isset($params['address']) ? trim((string)$params['address']) : '';
+            $oid = isset($params['oid']) ? trim((string)$params['oid']) : '';
+            if ($addr === '' || filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+                return array();
+            }
+            $octets = explode('.', $addr);
+            $lastOctet = isset($octets[3]) ? (int)$octets[3] : 0;
+            $offlineIps = (isset($this->data['offline_ips']) && is_array($this->data['offline_ips'])) ? $this->data['offline_ips'] : array();
+            if (in_array($addr, $offlineIps, true) || ($lastOctet >= 250 && $lastOctet <= 254)) {
+                return array();
+            }
+            $models = array('LiteBeam 5AC Gen2', 'PowerBeam 5AC 500', 'NanoStation 5AC Loco', 'Rocket 5AC Prism Gen2', 'LiteAP GPS');
+            $firmwares = array('WA.ar934x.v8.7.11.46469.220201.1818', 'XC.qca955x.v8.7.11.46469.220201.1818', 'XW.ar934x.v6.3.11.33389.220512.1100');
+            $model = $models[$lastOctet % count($models)];
+            $fw = $firmwares[$lastOctet % count($firmwares)];
+            $upDays = ($lastOctet % 21) + 3;
+            $upHrs = ($lastOctet * 5) % 24;
+            $upMin = ($lastOctet * 11) % 60;
+            $connDays = max(1, $upDays - 2);
+            $connSec = ($connDays * 86400) + (($upHrs % 12) * 3600) + ($upMin * 60) + 18;
+            $sig = -48 - ($lastOctet % 18);
+            $modeCode = ($lastOctet % 2 === 0) ? '2' : '1'; // 2=AP, 1=Station
+
+            if ($normCmd === '/tool/snmp-walk' && strpos($oid, '1.3.6.1.4.1.41112.1.4.7.1.15') === 0) {
+                return array(
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.15.1.1', 'type' => 'integer', 'value' => (string)$connSec),
+                );
+            }
+            if ($oid === '1.3.6.1.2.1.1.3.0') {
+                return array(array('oid' => $oid, 'type' => 'time-ticks', 'value' => sprintf('%dd%02d:%02d:15', $upDays, $upHrs, $upMin)));
+            }
+            if ($oid === '1.2.840.10036.3.1.2.1.3.5' || $oid === '1.3.6.1.4.1.41112.1.4.5.1.2.1') {
+                return array(array('oid' => $oid, 'type' => 'octet-string', 'value' => $model));
+            }
+            if ($oid === '1.2.840.10036.3.1.2.1.4.5') {
+                return array(array('oid' => $oid, 'type' => 'octet-string', 'value' => $fw));
+            }
+            if ($oid === '1.3.6.1.4.1.41112.1.4.1.1.2.1') {
+                return array(array('oid' => $oid, 'type' => 'integer', 'value' => $modeCode));
+            }
+            if ($oid === '1.3.6.1.4.1.41112.1.4.5.1.5.1') {
+                return array(array('oid' => $oid, 'type' => 'integer', 'value' => (string)$sig));
+            }
+            if ($oid === '1.3.6.1.4.1.41112.1.4.5.1.15.1') {
+                return array(array('oid' => $oid, 'type' => 'integer', 'value' => ($modeCode === '2' ? '3' : '1')));
+            }
+            return array();
+        }
+
         // 5. Traffic Monitor
         if (strpos($normCmd, '/interface/monitor-traffic') !== false) {
             $rawIface = isset($params['interface']) ? (string)$params['interface'] : 'ether1-WAN';

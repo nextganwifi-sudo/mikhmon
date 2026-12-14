@@ -1,7 +1,7 @@
 <?php
 /*
  * NextGan WiFi Solution — Ubiquiti Device Management / Radio Link Monitoring API
- * Strictly reuses the opened MikroTik RouterOS API connection; never pings from VPS.
+ * Strictly reuses the opened MikroTik RouterOS API connection; never pings or queries from VPS.
  */
 
 require_once dirname(__DIR__) . '/include/security.php';
@@ -67,7 +67,6 @@ if (!isset($data[$session]) || !is_array($data[$session])) {
 }
 include dirname(__DIR__) . '/include/readcfg.php';
 
-// Apply user timezone if configured
 if (!empty($_SESSION['timezone'])) {
     @date_default_timezone_set((string)$_SESSION['timezone']);
 }
@@ -76,6 +75,244 @@ if (!empty($_SESSION['timezone'])) {
 session_write_close();
 
 require_once __DIR__ . '/db.php';
+
+/**
+ * Helper: Run a single MikroTik RouterOS `/tool/snmp-get` query via the opened router API.
+ */
+function ngwUbntRouterSnmpGet($API, $ip, $community, $oid, $version = '1') {
+    $reply = $API->comm('/tool/snmp-get', array(
+        'address' => $ip,
+        'community' => $community,
+        'version' => $version,
+        'oid' => $oid,
+    ));
+    if (!is_array($reply) || empty($reply) || isset($reply['!trap']) || isset($reply['!fatal'])) {
+        return null;
+    }
+    foreach ($reply as $row) {
+        if (!is_array($row)) {
+            continue;
+        }
+        if (isset($row['value']) && trim((string)$row['value']) !== '') {
+            $val = trim((string)$row['value']);
+            $low = strtolower($val);
+            if ($low === 'no-such-object' || $low === 'no-such-instance' || $low === 'no such object' || $low === 'no such instance') {
+                return null;
+            }
+            return array(
+                'value' => $val,
+                'type' => isset($row['type']) ? (string)$row['type'] : '',
+            );
+        }
+    }
+    return null;
+}
+
+/**
+ * Helper: Run MikroTik RouterOS `/tool/snmp-walk` for Ubiquiti station table OIDs.
+ */
+function ngwUbntRouterSnmpWalk($API, $ip, $community, $oid, $version = '1') {
+    $reply = $API->comm('/tool/snmp-walk', array(
+        'address' => $ip,
+        'community' => $community,
+        'version' => $version,
+        'oid' => $oid,
+    ));
+    if (!is_array($reply) || empty($reply) || isset($reply['!trap']) || isset($reply['!fatal'])) {
+        return array();
+    }
+    $out = array();
+    foreach ($reply as $row) {
+        if (!is_array($row) || !isset($row['value'])) {
+            continue;
+        }
+        $val = trim((string)$row['value']);
+        if ($val === '') {
+            continue;
+        }
+        $out[] = array(
+            'oid' => isset($row['oid']) ? (string)$row['oid'] : '',
+            'value' => $val,
+            'type' => isset($row['type']) ? (string)$row['type'] : '',
+        );
+    }
+    return $out;
+}
+
+/**
+ * Fetch Layer-2 Ubiquiti Neighbor Discovery entries from the MikroTik router once per poll cycle.
+ */
+function ngwUbntFetchNeighborMap($API) {
+    $map = array();
+    $rows = $API->comm('/ip/neighbor/print');
+    if (!is_array($rows) || isset($rows['!trap']) || isset($rows['!fatal'])) {
+        return $map;
+    }
+    foreach ($rows as $r) {
+        if (!is_array($r)) {
+            continue;
+        }
+        $addr = '';
+        if (!empty($r['address4']) && filter_var($r['address4'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            $addr = trim((string)$r['address4']);
+        } elseif (!empty($r['address']) && filter_var($r['address'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            $addr = trim((string)$r['address']);
+        }
+        if ($addr === '') {
+            continue;
+        }
+        $map[$addr] = $r;
+    }
+    return $map;
+}
+
+/**
+ * Collect Ubiquiti radio telemetry (Power-On Uptime, AP<->Station Connection Time, Model, Firmware,
+ * Radio Mode, Signal) strictly through the already-open MikroTik RouterOS API connection.
+ */
+function ngwUbntCollectTelemetryViaRouter($API, array $devRow, array $neighborMap, $now, $forceSnmp = false) {
+    $ip = trim((string)$devRow['ip_address']);
+    $community = isset($devRow['snmp_community']) && trim((string)$devRow['snmp_community']) !== ''
+        ? ngwUbntSanitizeSnmpCommunity($devRow['snmp_community'])
+        : 'public';
+
+    $tele = array(
+        'attempted' => false,
+        'source' => '',
+        'device_model' => '',
+        'firmware_version' => '',
+        'device_uptime_seconds' => null,
+        'link_uptime_seconds' => null,
+        'radio_mode' => '',
+        'signal_dbm' => null,
+        'connected_stations' => null,
+    );
+
+    // 1. Always merge zero-cost L2 Neighbor Discovery data if router sees this Ubiquiti IP directly
+    if (isset($neighborMap[$ip])) {
+        $nb = $neighborMap[$ip];
+        if (!empty($nb['board'])) {
+            $tele['device_model'] = ngwUbntCleanModelString($nb['board']);
+        } elseif (!empty($nb['platform'])) {
+            $tele['device_model'] = ngwUbntCleanModelString($nb['platform']);
+        }
+        if (!empty($nb['version'])) {
+            $tele['firmware_version'] = ngwUbntCleanFirmwareString($nb['version']);
+        }
+        if (!empty($nb['uptime'])) {
+            $nbUp = ngwUbntParseDurationToSeconds($nb['uptime'], '');
+            if ($nbUp !== null) {
+                $tele['device_uptime_seconds'] = $nbUp;
+            }
+        }
+        if ($tele['device_model'] !== '' || $tele['firmware_version'] !== '' || $tele['device_uptime_seconds'] !== null) {
+            $tele['source'] = 'neighbor';
+        }
+    }
+
+    // 2. Decide whether to query Ubiquiti airOS SNMPv1 via MikroTik `/tool/snmp-get`
+    $lastAttempt = (isset($devRow['telemetry_attempt_at']) && is_numeric($devRow['telemetry_attempt_at'])) ? (int)$devRow['telemetry_attempt_at'] : 0;
+    $lastSuccess = (isset($devRow['telemetry_updated_at']) && is_numeric($devRow['telemetry_updated_at'])) ? (int)$devRow['telemetry_updated_at'] : 0;
+    $hadSnmpBefore = (isset($devRow['telemetry_source']) && strpos((string)$devRow['telemetry_source'], 'snmp') !== false);
+
+    $shouldQuerySnmp = $forceSnmp
+        || ($lastAttempt <= 0)
+        || ($hadSnmpBefore && ($now - $lastSuccess) >= 25)
+        || (!$hadSnmpBefore && ($now - $lastAttempt) >= 300);
+
+    if (!$shouldQuerySnmp) {
+        return $tele;
+    }
+
+    $tele['attempted'] = true;
+
+    // Probe sysUpTime.0 first (SNMPv1 is Ubiquiti airOS standard; quick check avoids wasting time when SNMP is disabled)
+    $snmpVer = '1';
+    $sysUp = ngwUbntRouterSnmpGet($API, $ip, $community, '1.3.6.1.2.1.1.3.0', '1');
+    if ($sysUp === null) {
+        // Fallback to SNMPv2c once in case the device runs airOS/LTU/UniFi configured for v2c
+        $sysUp = ngwUbntRouterSnmpGet($API, $ip, $community, '1.3.6.1.2.1.1.3.0', '2c');
+        if ($sysUp !== null) {
+            $snmpVer = '2c';
+        }
+    }
+
+    if ($sysUp === null) {
+        return $tele;
+    }
+
+    $tele['source'] = ($tele['source'] === 'neighbor') ? 'snmp+neighbor' : 'snmp';
+    $parsedUp = ngwUbntParseDurationToSeconds($sysUp['value'], $sysUp['type']);
+    if ($parsedUp !== null) {
+        $tele['device_uptime_seconds'] = $parsedUp;
+    }
+
+    // Device Model: IEEE802dot11-MIB dot11manufacturerProductName.5 (airOS 6/8), fallback UBNT MIB
+    $needStaticInfo = $forceSnmp || empty($devRow['device_model']) || empty($devRow['firmware_version']);
+    if ($needStaticInfo) {
+        $modelHit = ngwUbntRouterSnmpGet($API, $ip, $community, '1.2.840.10036.3.1.2.1.3.5', $snmpVer);
+        if ($modelHit === null) {
+            $modelHit = ngwUbntRouterSnmpGet($API, $ip, $community, '1.3.6.1.4.1.41112.1.4.5.1.2.1', $snmpVer);
+        }
+        if ($modelHit !== null && $modelHit['value'] !== '') {
+            $tele['device_model'] = ngwUbntCleanModelString($modelHit['value']);
+        }
+
+        // Firmware Version: dot11manufacturerProductVersion.5 (airOS 6/8), fallback sysDescr.0
+        $fwHit = ngwUbntRouterSnmpGet($API, $ip, $community, '1.2.840.10036.3.1.2.1.4.5', $snmpVer);
+        if ($fwHit === null) {
+            $fwHit = ngwUbntRouterSnmpGet($API, $ip, $community, '1.3.6.1.2.1.1.1.0', $snmpVer);
+        }
+        if ($fwHit !== null && $fwHit['value'] !== '') {
+            $tele['firmware_version'] = ngwUbntCleanFirmwareString($fwHit['value']);
+        }
+    }
+
+    // AP <-> Station Connection Time: UBNT-AirMAX-MIB ubntStaConnTime table (1.3.6.1.4.1.41112.1.4.7.1.15)
+    $staConnRows = ngwUbntRouterSnmpWalk($API, $ip, $community, '1.3.6.1.4.1.41112.1.4.7.1.15', $snmpVer);
+    if (!empty($staConnRows)) {
+        $maxConnSec = null;
+        $validLinks = 0;
+        foreach ($staConnRows as $sRow) {
+            $sec = ngwUbntParseDurationToSeconds($sRow['value'], $sRow['type']);
+            if ($sec !== null) {
+                $validLinks++;
+                if ($maxConnSec === null || $sec > $maxConnSec) {
+                    $maxConnSec = $sec;
+                }
+            }
+        }
+        if ($maxConnSec !== null) {
+            $tele['link_uptime_seconds'] = $maxConnSec;
+        }
+        if ($validLinks > 0) {
+            $tele['connected_stations'] = $validLinks;
+        }
+    }
+
+    // Optional Radio Mode (1=Station, 2=AP, 3=AP-Repeater) & Signal dBm
+    $modeHit = ngwUbntRouterSnmpGet($API, $ip, $community, '1.3.6.1.4.1.41112.1.4.1.1.2.1', $snmpVer);
+    if ($modeHit !== null) {
+        $mc = trim((string)$modeHit['value']);
+        if ($mc === '1' || stripos($mc, 'sta') !== false) {
+            $tele['radio_mode'] = 'Station';
+        } elseif ($mc === '2' || stripos($mc, 'ap') !== false) {
+            $tele['radio_mode'] = 'Access Point';
+        } elseif ($mc === '3') {
+            $tele['radio_mode'] = 'AP-Repeater';
+        }
+    }
+
+    $sigHit = ngwUbntRouterSnmpGet($API, $ip, $community, '1.3.6.1.4.1.41112.1.4.5.1.5.1', $snmpVer);
+    if ($sigHit !== null && is_numeric($sigHit['value'])) {
+        $sigVal = (int)$sigHit['value'];
+        if ($sigVal < 0 && $sigVal > -120) {
+            $tele['signal_dbm'] = $sigVal;
+        }
+    }
+
+    return $tele;
+}
 
 $routerId = ngwUbntNormalizeRouterId($session);
 
@@ -128,7 +365,8 @@ if ($action === 'add') {
         isset($_POST['ip_address']) ? $_POST['ip_address'] : '',
         isset($_POST['description']) ? $_POST['description'] : '',
         isset($_POST['web_scheme']) ? $_POST['web_scheme'] : 'http',
-        isset($_POST['web_port']) ? $_POST['web_port'] : 80
+        isset($_POST['web_port']) ? $_POST['web_port'] : 80,
+        isset($_POST['snmp_community']) ? $_POST['snmp_community'] : 'public'
     );
     if (!$v['ok']) {
         ngwUbntJson(array('ok' => false, 'error' => $v['error']), 422);
@@ -170,7 +408,8 @@ if ($action === 'edit') {
         isset($_POST['ip_address']) ? $_POST['ip_address'] : '',
         isset($_POST['description']) ? $_POST['description'] : '',
         isset($_POST['web_scheme']) ? $_POST['web_scheme'] : $existing['web_scheme'],
-        isset($_POST['web_port']) ? $_POST['web_port'] : $existing['web_port']
+        isset($_POST['web_port']) ? $_POST['web_port'] : $existing['web_port'],
+        isset($_POST['snmp_community']) ? $_POST['snmp_community'] : (isset($existing['snmp_community']) ? $existing['snmp_community'] : 'public')
     );
     if (!$v['ok']) {
         ngwUbntJson(array('ok' => false, 'error' => $v['error']), 422);
@@ -250,6 +489,7 @@ if ($action === 'save_settings') {
 if ($action === 'poll' || $action === 'ping_one') {
     $settings = ngwUbntGetRouterSettings($store, $routerId);
     $singleId = ($action === 'ping_one') ? (isset($_POST['id']) ? (int)$_POST['id'] : 0) : 0;
+    $forceTelemetry = ($action === 'ping_one') || (!empty($_POST['manual']));
 
     if ($action === 'ping_one') {
         if ($singleId <= 0) {
@@ -289,7 +529,7 @@ if ($action === 'poll' || $action === 'ping_one') {
     $API->attempts = 1;
     $API->delay = 0;
 
-    @set_time_limit(max(20, min(90, count($targets) * 4 + 10)));
+    @set_time_limit(max(25, min(120, count($targets) * 6 + 15)));
 
     $connected = $API->connect($iphost, $userhost, decrypt($passwdhost));
     if (!$connected) {
@@ -310,6 +550,9 @@ if ($action === 'poll' || $action === 'ping_one') {
     $now = time();
     $singleUpdated = null;
 
+    // Grab L2 neighbor table once per cycle (fast single API call)
+    $neighborMap = ngwUbntFetchNeighborMap($API);
+
     try {
         foreach ($targets as $devRow) {
             $ip = trim((string)$devRow['ip_address']);
@@ -322,13 +565,20 @@ if ($action === 'poll' || $action === 'ping_one') {
                 'interval' => '250ms',
             ));
             $parsed = ngwUbntParseMikrotikPing($rawReply);
+
+            $telemetry = null;
+            if (!empty($parsed['reachable'])) {
+                $telemetry = ngwUbntCollectTelemetryViaRouter($API, $devRow, $neighborMap, $now, $forceTelemetry);
+            }
+
             $res = ngwUbntApplyPingResult(
                 $store,
                 $devRow,
                 $parsed,
                 $now,
                 $settings['poll_interval_seconds'],
-                $settings['failure_threshold']
+                $settings['failure_threshold'],
+                $telemetry
             );
             if ($action === 'ping_one') {
                 $singleUpdated = $res;
@@ -340,7 +590,7 @@ if ($action === 'poll' || $action === 'ping_one') {
         ngwUbntJson(array(
             'ok' => true,
             'router_connected' => false,
-            'router_error' => 'Router API error during ping: ' . $e->getMessage(),
+            'router_error' => 'Router API error during poll: ' . $e->getMessage(),
             'devices' => $listData['devices'],
             'summary' => $listData['summary'],
             'settings' => $listData['settings'],
