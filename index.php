@@ -927,8 +927,8 @@ elseif ($report == "export") {
   }
 // ubiquiti device management / radio link monitoring
   elseif ($hotspot == "radio-link" || $hotspot == "ubiquiti-devices") {
-    if (!hasResellerPermission('view_ubiquiti_devices') && !hasResellerPermission('manage_ubiquiti_devices')) {
-      requireResellerPermission('view_ubiquiti_devices', $defRedirect);
+    if (!hasResellerPermission('manage_radio_link') || (!hasResellerPermission('view_ubiquiti_devices') && !hasResellerPermission('manage_ubiquiti_devices'))) {
+      requireResellerPermission('manage_radio_link', $defRedirect);
     }
     include_once('./ubiquiti/devices.php');
   }

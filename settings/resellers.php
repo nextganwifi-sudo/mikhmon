@@ -285,17 +285,21 @@ if (isset($_POST['save_reseller']) && $canManageResellers) {
         }
     }
     $postedPerms = isset($_POST['r_perms']) && is_array($_POST['r_perms']) ? $_POST['r_perms'] : array();
-    $adminCanModHotspot = isMikhmonAdminStore() || hasResellerPermission('manage_hotspot');
-    $adminCanModPppoe   = isMikhmonAdminStore() || hasResellerPermission('manage_pppoe');
-    $modHotspot = $adminCanModHotspot && !empty($_POST['r_module_hotspot']);
-    $modPppoe   = $adminCanModPppoe && !empty($_POST['r_module_pppoe']);
+    $adminCanModHotspot   = isMikhmonAdminStore() || hasResellerPermission('manage_hotspot');
+    $adminCanModPppoe     = isMikhmonAdminStore() || hasResellerPermission('manage_pppoe');
+    $adminCanModRadioLink = isMikhmonAdminStore() || hasResellerPermission('manage_radio_link');
+    $modHotspot   = $adminCanModHotspot && !empty($_POST['r_module_hotspot']);
+    $modPppoe     = $adminCanModPppoe && !empty($_POST['r_module_pppoe']);
+    $modRadioLink = $adminCanModRadioLink && !empty($_POST['r_module_radio_link']);
     if ($rMode === 'Reset Voucher') {
         $modHotspot = $adminCanModHotspot;
         $modPppoe = false;
+        $modRadioLink = false;
     }
     $rModuleAccess = array(
-        'hotspot' => $modHotspot,
-        'pppoe'   => $modPppoe,
+        'hotspot'    => $modHotspot,
+        'pppoe'      => $modPppoe,
+        'radio_link' => $modRadioLink,
     );
 
     $customPerms = getDefaultPermissionMap(false);
@@ -488,9 +492,18 @@ foreach ($resellers as $r) {
     $rLogoUrl = resolveActiveVoucherLogo($defaultLinkSession, './', true, $rId);
     include_once('./include/ui_settings.php');
     $rUiStyleVal = function_exists('ngwGetResellerAssignedUi') ? ngwGetResellerAssignedUi($rId, $r) : 'default';
-    $rModuleAccClient = function_exists('ngwResolveResellerModuleAccess')
+    $rModuleAccRaw = function_exists('ngwResolveResellerModuleAccess')
         ? ngwResolveResellerModuleAccess($r)
-        : array('hotspot' => !empty($rEffectivePermissions['manage_hotspot']), 'pppoe' => !empty($rEffectivePermissions['manage_pppoe']));
+        : array(
+            'hotspot'    => !empty($rEffectivePermissions['manage_hotspot']),
+            'pppoe'      => !empty($rEffectivePermissions['manage_pppoe']),
+            'radio_link' => !empty($rEffectivePermissions['manage_radio_link']),
+        );
+    $rModuleAccClient = array(
+        'hotspot'    => !empty($rModuleAccRaw['hotspot']) && !empty($rEffectivePermissions['manage_hotspot']),
+        'pppoe'      => !empty($rModuleAccRaw['pppoe']) && !empty($rEffectivePermissions['manage_pppoe']),
+        'radio_link' => !empty($rModuleAccRaw['radio_link']) && !empty($rEffectivePermissions['manage_radio_link']),
+    );
     $resellersClientMap[$rId] = array(
         'id' => $rId,
         'username' => (string)$r['username'],
@@ -1403,7 +1416,7 @@ foreach ($resellers as $r) {
 }
 .ngw-mod-switch-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 8px;
 }
 @media (max-width: 520px) {
@@ -1431,6 +1444,10 @@ foreach ($resellers as $r) {
     border-color: rgba(139,92,246,0.65);
     background: rgba(139,92,246,0.14);
 }
+.ngw-mod-switch-card.is-rl.is-on {
+    border-color: rgba(16,185,129,0.65);
+    background: rgba(16,185,129,0.14);
+}
 .ngw-mod-switch-card.is-off {
     opacity: 0.72;
 }
@@ -1453,6 +1470,7 @@ foreach ($resellers as $r) {
 }
 .ngw-mod-switch-card.is-hs.is-on .ngw-mod-switch-ico { background: rgba(14,165,233,0.22); color: #38bdf8; }
 .ngw-mod-switch-card.is-pp.is-on .ngw-mod-switch-ico { background: rgba(139,92,246,0.22); color: #a78bfa; }
+.ngw-mod-switch-card.is-rl.is-on .ngw-mod-switch-ico { background: rgba(16,185,129,0.22); color: #34d399; }
 .ngw-mod-switch-title {
     font-size: 12px;
     font-weight: 700;
@@ -1509,6 +1527,7 @@ foreach ($resellers as $r) {
 }
 .ngw-mod-badge.is-hs { background: rgba(14,165,233,0.18); color: #38bdf8; border: 1px solid rgba(14,165,233,0.35); }
 .ngw-mod-badge.is-pp { background: rgba(139,92,246,0.18); color: #a78bfa; border: 1px solid rgba(139,92,246,0.35); }
+.ngw-mod-badge.is-rl { background: rgba(16,185,129,0.18); color: #34d399; border: 1px solid rgba(16,185,129,0.35); }
 .ngw-pg-master-bar {
     display: flex;
     flex-wrap: wrap;
@@ -1534,8 +1553,10 @@ foreach ($resellers as $r) {
 var NGW_RESELLERS = <?= json_encode($resellersClientMap, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT); ?>;
 var NGW_HOTSPOT_MODULE_KEYS = <?= json_encode(array_merge(array('manage_hotspot'), function_exists('ngwGetHotspotModulePermissionKeys') ? ngwGetHotspotModulePermissionKeys() : array())); ?>;
 var NGW_PPPOE_MODULE_KEYS = <?= json_encode(array_merge(array('manage_pppoe'), function_exists('ngwGetPppoeModulePermissionKeys') ? ngwGetPppoeModulePermissionKeys() : array())); ?>;
+var NGW_RADIOLINK_MODULE_KEYS = <?= json_encode(array_merge(array('manage_radio_link'), function_exists('ngwGetRadioLinkModulePermissionKeys') ? ngwGetRadioLinkModulePermissionKeys() : array())); ?>;
 var NGW_ADMIN_CAN_HOTSPOT = <?= (isMikhmonAdminStore() || hasResellerPermission('manage_hotspot')) ? 'true' : 'false'; ?>;
 var NGW_ADMIN_CAN_PPPOE = <?= (isMikhmonAdminStore() || hasResellerPermission('manage_pppoe')) ? 'true' : 'false'; ?>;
+var NGW_ADMIN_CAN_RADIOLINK = <?= (isMikhmonAdminStore() || hasResellerPermission('manage_radio_link')) ? 'true' : 'false'; ?>;
 
 function closeResellerActionMenus(exceptId) {
     var allMenus = document.querySelectorAll('.ngw-action-menu');
@@ -1964,12 +1985,15 @@ function onPermissionModeChange(mode) {
 function syncResellerModuleSwitches(fromUserClick) {
     var hsCb = document.getElementById('r_mod_hotspot');
     var ppCb = document.getElementById('r_mod_pppoe');
+    var rlCb = document.getElementById('r_mod_radio_link');
     var hsOn = hsCb ? !!hsCb.checked : false;
     var ppOn = ppCb ? !!ppCb.checked : false;
+    var rlOn = rlCb ? !!rlCb.checked : false;
 
     [
-        { cb: hsCb, cardId: 'ngwModCardHotspot', stateId: 'ngwModStateHotspot' },
-        { cb: ppCb, cardId: 'ngwModCardPppoe',   stateId: 'ngwModStatePppoe' }
+        { cb: hsCb, cardId: 'ngwModCardHotspot',   stateId: 'ngwModStateHotspot' },
+        { cb: ppCb, cardId: 'ngwModCardPppoe',     stateId: 'ngwModStatePppoe' },
+        { cb: rlCb, cardId: 'ngwModCardRadioLink', stateId: 'ngwModStateRadioLink' }
     ].forEach(function(item) {
         var card = document.getElementById(item.cardId);
         var stEl = document.getElementById(item.stateId);
@@ -1987,10 +2011,12 @@ function syncResellerModuleSwitches(fromUserClick) {
     if (fromUserClick) {
         var hsHasAny = false;
         var ppHasAny = false;
+        var rlHasAny = false;
         for (var c = 0; c < boxes.length; c++) {
             var p = boxes[c].getAttribute('data-perm');
             if (boxes[c].checked && NGW_HOTSPOT_MODULE_KEYS.indexOf(p) !== -1 && p !== 'manage_hotspot') hsHasAny = true;
             if (boxes[c].checked && NGW_PPPOE_MODULE_KEYS.indexOf(p) !== -1 && p !== 'manage_pppoe') ppHasAny = true;
+            if (boxes[c].checked && NGW_RADIOLINK_MODULE_KEYS.indexOf(p) !== -1 && p !== 'manage_radio_link') rlHasAny = true;
         }
         for (var i = 0; i < boxes.length; i++) {
             if (boxes[i].disabled) continue;
@@ -2009,9 +2035,16 @@ function syncResellerModuleSwitches(fromUserClick) {
                     boxes[i].checked = true;
                 }
             }
+            if (NGW_RADIOLINK_MODULE_KEYS.indexOf(pk) !== -1) {
+                if (!rlOn) {
+                    boxes[i].checked = false;
+                } else if (pk === 'manage_radio_link' || !rlHasAny) {
+                    boxes[i].checked = true;
+                }
+            }
         }
         // Always ensure view_dashboard stays checked when at least one module is enabled
-        if (hsOn || ppOn) {
+        if (hsOn || ppOn || rlOn) {
             var dashCb = document.querySelector('.perm-checkbox[data-perm="view_dashboard"]');
             if (dashCb && !dashCb.disabled) dashCb.checked = true;
         }
@@ -2024,6 +2057,8 @@ function syncResellerModuleSwitches(fromUserClick) {
         var slug = secCards[s].getAttribute('data-sec');
         if (slug === 'pppoe') {
             secCards[s].style.opacity = ppOn ? '1' : '0.42';
+        } else if (slug === 'device_management') {
+            secCards[s].style.opacity = rlOn ? '1' : '0.42';
         } else if (slug === 'hotspot' || hsOnlySlugs.indexOf(slug) !== -1) {
             secCards[s].style.opacity = hsOn ? '1' : '0.42';
         }
@@ -2032,7 +2067,9 @@ function syncResellerModuleSwitches(fromUserClick) {
 }
 
 function togglePgModuleMaster(moduleName, modeName, enableState) {
-    var keys = (moduleName === 'pppoe') ? NGW_PPPOE_MODULE_KEYS : NGW_HOTSPOT_MODULE_KEYS;
+    var keys = (moduleName === 'pppoe')
+        ? NGW_PPPOE_MODULE_KEYS
+        : ((moduleName === 'radio_link') ? NGW_RADIOLINK_MODULE_KEYS : NGW_HOTSPOT_MODULE_KEYS);
     for (var i = 0; i < keys.length; i++) {
         var sel = 'input.pg-mode-cb[data-mode="' + modeName + '"][name="grp_perms[' + modeName + '][' + keys[i] + ']"]:not(:disabled)';
         var cb = document.querySelector(sel);
@@ -2060,21 +2097,27 @@ function syncCustomTileHighlights() {
 function setPermPreset(mode) {
     var hsCb = document.getElementById('r_mod_hotspot');
     var ppCb = document.getElementById('r_mod_pppoe');
+    var rlCb = document.getElementById('r_mod_radio_link');
     if (mode === 'all') {
         if (hsCb && NGW_ADMIN_CAN_HOTSPOT) hsCb.checked = true;
         if (ppCb && NGW_ADMIN_CAN_PPPOE) ppCb.checked = true;
+        if (rlCb && NGW_ADMIN_CAN_RADIOLINK) rlCb.checked = true;
     } else if (mode === 'none') {
         if (hsCb) hsCb.checked = false;
         if (ppCb) ppCb.checked = false;
+        if (rlCb) rlCb.checked = false;
     } else if (mode === 'reset_only') {
         if (hsCb && NGW_ADMIN_CAN_HOTSPOT) hsCb.checked = true;
         if (ppCb) ppCb.checked = false;
+        if (rlCb) rlCb.checked = false;
     } else if (mode === 'pppoe_only') {
         if (hsCb) hsCb.checked = false;
         if (ppCb && NGW_ADMIN_CAN_PPPOE) ppCb.checked = true;
+        if (rlCb) rlCb.checked = false;
     } else if (mode === 'hotspot_only') {
         if (hsCb && NGW_ADMIN_CAN_HOTSPOT) hsCb.checked = true;
         if (ppCb) ppCb.checked = false;
+        if (rlCb) rlCb.checked = false;
     }
 
     var boxes = document.querySelectorAll('.perm-checkbox');
@@ -2090,7 +2133,7 @@ function setPermPreset(mode) {
         } else if (mode === 'pppoe_only') {
             boxes[i].checked = (NGW_PPPOE_MODULE_KEYS.indexOf(pk) !== -1 || pk === 'view_dashboard' || pk === 'view_traffic' || pk === 'manage_own_profile' || pk === 'change_own_password' || pk === 'switch_language_theme');
         } else if (mode === 'hotspot_only') {
-            boxes[i].checked = (NGW_PPPOE_MODULE_KEYS.indexOf(pk) === -1 && pk !== 'view_scheduler' && pk !== 'manage_scheduler');
+            boxes[i].checked = (NGW_PPPOE_MODULE_KEYS.indexOf(pk) === -1 && NGW_RADIOLINK_MODULE_KEYS.indexOf(pk) === -1 && pk !== 'view_scheduler' && pk !== 'manage_scheduler');
         }
     }
     syncResellerModuleSwitches(false);
@@ -2220,8 +2263,10 @@ function openAddResellerModal() {
     document.getElementById('r_permission_mode').value = 'Write';
     var hsCbAdd = document.getElementById('r_mod_hotspot');
     var ppCbAdd = document.getElementById('r_mod_pppoe');
+    var rlCbAdd = document.getElementById('r_mod_radio_link');
     if (hsCbAdd) hsCbAdd.checked = NGW_ADMIN_CAN_HOTSPOT;
     if (ppCbAdd) ppCbAdd.checked = NGW_ADMIN_CAN_PPPOE;
+    if (rlCbAdd) rlCbAdd.checked = NGW_ADMIN_CAN_RADIOLINK;
     onPermissionModeChange('Write');
 
     NGW_ROUTER_PICKER_MODE = 'form';
@@ -2269,11 +2314,15 @@ function openEditResellerModal(id) {
     document.getElementById('r_permission_mode').value = r.permission_mode;
     var hsCbEdit = document.getElementById('r_mod_hotspot');
     var ppCbEdit = document.getElementById('r_mod_pppoe');
+    var rlCbEdit = document.getElementById('r_mod_radio_link');
     if (hsCbEdit) {
         hsCbEdit.checked = !!(r.module_access ? r.module_access.hotspot : (r.permissions && r.permissions.manage_hotspot));
     }
     if (ppCbEdit) {
         ppCbEdit.checked = !!(r.module_access ? r.module_access.pppoe : (r.permissions && r.permissions.manage_pppoe));
+    }
+    if (rlCbEdit) {
+        rlCbEdit.checked = !!(r.module_access ? r.module_access.radio_link : (r.permissions && r.permissions.manage_radio_link));
     }
     onPermissionModeChange(r.permission_mode);
 
@@ -2319,7 +2368,7 @@ function openResellerDetailsModal(id) {
     document.getElementById('det_mode').textContent = r.permission_mode;
     var detMods = document.getElementById('det_modules');
     if (detMods) {
-        var modInfo = (r.module_access && typeof r.module_access === 'object') ? r.module_access : { hotspot: true, pppoe: false };
+        var modInfo = (r.module_access && typeof r.module_access === 'object') ? r.module_access : { hotspot: true, pppoe: false, radio_link: false };
         detMods.innerHTML = '';
         if (modInfo.hotspot) {
             var hsSp = document.createElement('span');
@@ -2331,10 +2380,17 @@ function openResellerDetailsModal(id) {
         if (modInfo.pppoe) {
             var ppSp = document.createElement('span');
             ppSp.className = 'ngw-mod-badge is-pp';
+            ppSp.style.marginRight = '5px';
             ppSp.innerHTML = '<i class="fa fa-plug"></i> PPPoE';
             detMods.appendChild(ppSp);
         }
-        if (!modInfo.hotspot && !modInfo.pppoe) {
+        if (modInfo.radio_link) {
+            var rlSp = document.createElement('span');
+            rlSp.className = 'ngw-mod-badge is-rl';
+            rlSp.innerHTML = '<i class="fa fa-rss"></i> Radio Link';
+            detMods.appendChild(rlSp);
+        }
+        if (!modInfo.hotspot && !modInfo.pppoe && !modInfo.radio_link) {
             var offSp = document.createElement('span');
             offSp.className = 'ngw-mod-badge is-off';
             offSp.textContent = <?= json_encode($isBn ? 'সব মডিউল বন্ধ' : 'No Modules'); ?>;
@@ -2466,6 +2522,15 @@ function closeResellerDetailsModal() {
                   <button type="button" class="ngw-pg-qbtn" onclick="togglePgModuleMaster('pppoe','Write',false)">Write OFF</button>
                   <button type="button" class="ngw-pg-qbtn" onclick="togglePgModuleMaster('pppoe','Full',true)">Full ON</button>
                   <button type="button" class="ngw-pg-qbtn" onclick="togglePgModuleMaster('pppoe','Full',false)">Full OFF</button>
+                </div>
+                <div class="ngw-pg-master-group">
+                  <b style="color:#34d399;"><i class="fa fa-rss"></i> <?= $isBn ? 'রেডিও লিংক / ডিভাইস:' : 'Radio Link Module:' ?></b>
+                  <button type="button" class="ngw-pg-qbtn" onclick="togglePgModuleMaster('radio_link','Read',true)">Read ON</button>
+                  <button type="button" class="ngw-pg-qbtn" onclick="togglePgModuleMaster('radio_link','Read',false)">Read OFF</button>
+                  <button type="button" class="ngw-pg-qbtn" onclick="togglePgModuleMaster('radio_link','Write',true)">Write ON</button>
+                  <button type="button" class="ngw-pg-qbtn" onclick="togglePgModuleMaster('radio_link','Write',false)">Write OFF</button>
+                  <button type="button" class="ngw-pg-qbtn" onclick="togglePgModuleMaster('radio_link','Full',true)">Full ON</button>
+                  <button type="button" class="ngw-pg-qbtn" onclick="togglePgModuleMaster('radio_link','Full',false)">Full OFF</button>
                 </div>
               </div>
               <?php } ?>
@@ -2727,12 +2792,15 @@ function closeResellerDetailsModal() {
                       <i class="fa fa-shield" aria-hidden="true"></i> <?= htmlspecialchars($rModeBadge, ENT_QUOTES, 'UTF-8'); ?>
                     </span>
                     <?php
-                      $rModC = isset($rMetaClient['module_access']) && is_array($rMetaClient['module_access']) ? $rMetaClient['module_access'] : array('hotspot' => true, 'pppoe' => false);
+                      $rModC = isset($rMetaClient['module_access']) && is_array($rMetaClient['module_access']) ? $rMetaClient['module_access'] : array('hotspot' => true, 'pppoe' => false, 'radio_link' => false);
                       if (!empty($rModC['hotspot'])) { ?>
                       <span class="ngw-mod-badge is-hs"><i class="fa fa-wifi"></i> <?= $isBn ? 'হটস্পট' : 'Hotspot'; ?></span>
                     <?php }
                       if (!empty($rModC['pppoe'])) { ?>
                       <span class="ngw-mod-badge is-pp"><i class="fa fa-plug"></i> PPPoE</span>
+                    <?php }
+                      if (!empty($rModC['radio_link'])) { ?>
+                      <span class="ngw-mod-badge is-rl"><i class="fa fa-rss"></i> <?= $isBn ? 'রেডিও লিংক' : 'Radio Link'; ?></span>
                     <?php } ?>
                     <?php if ($canManageResellers) { ?>
                     <button type="button" class="ngw-glass-btn" style="padding:3px 9px;font-size:11.5px;border-radius:8px;" onclick="openQuickRouterAssignModal('<?= htmlspecialchars($rId, ENT_QUOTES, 'UTF-8'); ?>')" title="<?= $isBn ? 'রাউটার অ্যাসাইন করুন' : 'Assign Routers'; ?>">
@@ -2902,12 +2970,15 @@ function closeResellerDetailsModal() {
                           <td data-label="<?= htmlspecialchars($isBn ? 'পারমিশন মোড' : 'Mode', ENT_QUOTES, 'UTF-8'); ?>">
                             <span class="ngw-mode-chip"><?= htmlspecialchars($rModeBadge); ?></span>
                             <?php
-                              $rModT = isset($resellersClientMap[$rId]['module_access']) ? $resellersClientMap[$rId]['module_access'] : array('hotspot' => true, 'pppoe' => false);
+                              $rModT = isset($resellersClientMap[$rId]['module_access']) ? $resellersClientMap[$rId]['module_access'] : array('hotspot' => true, 'pppoe' => false, 'radio_link' => false);
                               if (!empty($rModT['hotspot'])) { ?>
                               <span class="ngw-mod-badge is-hs"><i class="fa fa-wifi"></i> <?= $isBn ? 'হটস্পট' : 'Hotspot'; ?></span>
                             <?php }
                               if (!empty($rModT['pppoe'])) { ?>
                               <span class="ngw-mod-badge is-pp"><i class="fa fa-plug"></i> PPPoE</span>
+                            <?php }
+                              if (!empty($rModT['radio_link'])) { ?>
+                              <span class="ngw-mod-badge is-rl"><i class="fa fa-rss"></i> <?= $isBn ? 'রেডিও লিংক' : 'Radio Link'; ?></span>
                             <?php } ?>
                           </td>
                           <?php if ($canManageResellers) { ?>
@@ -3014,8 +3085,9 @@ function closeResellerDetailsModal() {
             </td>
           </tr>
           <?php
-            $canGrantHotspotMod = isMikhmonAdminStore() || hasResellerPermission('manage_hotspot');
-            $canGrantPppoeMod   = isMikhmonAdminStore() || hasResellerPermission('manage_pppoe');
+            $canGrantHotspotMod   = isMikhmonAdminStore() || hasResellerPermission('manage_hotspot');
+            $canGrantPppoeMod     = isMikhmonAdminStore() || hasResellerPermission('manage_pppoe');
+            $canGrantRadioLinkMod = isMikhmonAdminStore() || hasResellerPermission('manage_radio_link');
           ?>
           <tr id="ngwResellerModuleRow">
             <td class="align-middle">
@@ -3058,6 +3130,24 @@ function closeResellerDetailsModal() {
                 </label>
                 <?php } else { ?>
                 <input type="hidden" name="r_module_pppoe" value="0">
+                <?php } ?>
+
+                <?php if ($canGrantRadioLinkMod) { ?>
+                <label class="ngw-mod-switch-card is-rl is-on" id="ngwModCardRadioLink">
+                  <div class="ngw-mod-switch-left">
+                    <span class="ngw-mod-switch-ico"><i class="fa fa-rss"></i></span>
+                    <div>
+                      <div class="ngw-mod-switch-title"><?= $isBn ? 'রেডিও লিংক / ডিভাইস' : 'Radio Link / Device'; ?></div>
+                      <div class="ngw-mod-switch-state" id="ngwModStateRadioLink" data-on="<?= $isBn ? 'চালু আছে' : 'Enabled'; ?>" data-off="<?= $isBn ? 'সম্পূর্ণ বন্ধ' : 'Hidden / OFF'; ?>"><?= $isBn ? 'চালু আছে' : 'Enabled'; ?></div>
+                    </div>
+                  </div>
+                  <span class="ngw-mod-toggle">
+                    <input type="checkbox" id="r_mod_radio_link" name="r_module_radio_link" value="1" checked onchange="syncResellerModuleSwitches(true)">
+                    <span class="ngw-mod-slider"></span>
+                  </span>
+                </label>
+                <?php } else { ?>
+                <input type="hidden" name="r_module_radio_link" value="0">
                 <?php } ?>
               </div>
             </td>

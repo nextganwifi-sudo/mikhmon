@@ -864,7 +864,7 @@ $(document).ready(function(){
   <a href="./?hotspot=dhcp-leases&session=<?= $ngwSessEnc; ?>" class="menu <?= $slease; ?>"><i class=" fa fa-sitemap"></i> <?= $_dhcp_leases ?></a>
   <?php } ?>
   <!--ubiquiti devices / radio link-->
-  <?php if (hasResellerPermission('view_ubiquiti_devices') || hasResellerPermission('manage_ubiquiti_devices')) { ?>
+  <?php if (hasResellerPermission('manage_radio_link') && (hasResellerPermission('view_ubiquiti_devices') || hasResellerPermission('manage_ubiquiti_devices'))) { ?>
   <a href="./?hotspot=radio-link&session=<?= $ngwSessEnc; ?>" class="menu <?= isset($sradiolink) ? $sradiolink : ''; ?>"><i class="fa fa-rss"></i> <?= ($langid === 'bn') ? 'রেডিও লিংক' : 'Radio Link'; ?></a>
   <?php } ?>
   <!--traffic monitor-->

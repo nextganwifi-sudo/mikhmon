@@ -107,6 +107,11 @@ function getAllMikhmonPermissionCategories() {
             'assign_template'           => 'Assign or Change Reseller Template (Protected Admin-Only)',
             'manage_global_templates'   => 'Manage Global Voucher Templates (Protected Admin-Only)',
         ),
+        'Device Management (Radio Link & AP)' => array(
+            'manage_radio_link'       => 'Device Management Master Access (Enable/Disable Radio Link & AP Section)',
+            'view_ubiquiti_devices'   => 'View Devices, Radio Links, Access Points & Live Telemetry',
+            'manage_ubiquiti_devices' => 'Add, Edit, Delete & Ping Radio Link / AP Devices',
+        ),
         'Network, IP Binding & DHCP' => array(
             'view_hosts'       => 'View Hotspot Hosts',
             'manage_hosts'     => 'Remove Hotspot Hosts',
@@ -115,10 +120,8 @@ function getAllMikhmonPermissionCategories() {
             'manage_ipbinding' => 'Add, Enable, Disable & Remove IP Bindings',
             'edit_ipbinding'   => 'Edit IP Bindings, Status Type & Comments',
             'view_cookies'     => 'View Hotspot Cookies',
-            'delete_cookies'          => 'Delete Hotspot Cookies',
-            'view_dhcp'               => 'View DHCP Leases',
-            'view_ubiquiti_devices'   => 'View Ubiquiti Devices & Radio Link Status',
-            'manage_ubiquiti_devices' => 'Add, Edit, Delete & Configure Ubiquiti Radio Link Devices',
+            'delete_cookies'   => 'Delete Hotspot Cookies',
+            'view_dhcp'        => 'View DHCP Leases',
         ),
         'Reports, Logs & Traffic Monitor' => array(
             'view_logs'     => 'View Hotspot Log & User Log',
@@ -249,6 +252,22 @@ function getMikhmonPermissionSectionsMeta() {
                 'manage_global_templates'   => 'গ্লোবাল ভাউচার টেমপ্লেট ম্যানেজমেন্ট (অ্যাডমিন সংরক্ষিত)',
             ),
         ),
+        'Device Management (Radio Link & AP)' => array(
+            'slug'     => 'device_management',
+            'icon'     => 'fa-rss',
+            'color'    => '#0ea5e9',
+            'bg'       => 'rgba(14, 165, 233, 0.14)',
+            'border'   => 'rgba(56, 189, 248, 0.40)',
+            'title_en' => 'Device Management (Radio Link & AP)',
+            'title_bn' => 'ডিভাইস ম্যানেজমেন্ট (রেডিও লিংক ও AP)',
+            'short_en' => 'Radio Link',
+            'short_bn' => 'রেডিও লিংক',
+            'items_bn' => array(
+                'manage_radio_link'       => 'ডিভাইস ম্যানেজমেন্ট মাস্টার অ্যাক্সেস (পুরো রেডিও লিংক ও AP সেকশন চালু/বন্ধ)',
+                'view_ubiquiti_devices'   => 'ডিভাইস, রেডিও লিংক, অ্যাক্সেস পয়েন্ট ও লাইভ ডিটেইলস দেখা',
+                'manage_ubiquiti_devices' => 'রেডিও লিংক ও AP ডিভাইস যোগ, এডিট, ডিলিট ও পিং করা',
+            ),
+        ),
         'Network, IP Binding & DHCP' => array(
             'slug'     => 'network',
             'icon'     => 'fa-sitemap',
@@ -267,10 +286,8 @@ function getMikhmonPermissionSectionsMeta() {
                 'manage_ipbinding' => 'IP বাইন্ডিং যোগ, ইনেবল, ডিজেবল ও ডিলিট করা',
                 'edit_ipbinding'   => 'IP বাইন্ডিং, স্ট্যাটাস (Regular/Bypassed/Blocked) ও কমেন্ট এডিট করা',
                 'view_cookies'     => 'হটস্পট কুকিজ দেখা',
-                'delete_cookies'          => 'হটস্পট কুকিজ ডিলিট করা',
-                'view_dhcp'               => 'DHCP লিজ দেখা',
-                'view_ubiquiti_devices'   => 'Ubiquiti ডিভাইস ও রেডিও লিংক স্ট্যাটাস দেখা',
-                'manage_ubiquiti_devices' => 'Ubiquiti রেডিও লিংক ডিভাইস যোগ, এডিট ও ডিলিট করা',
+                'delete_cookies'   => 'হটস্পট কুকিজ ডিলিট করা',
+                'view_dhcp'        => 'DHCP লিজ দেখা',
             ),
         ),
         'Reports, Logs & Traffic Monitor' => array(
@@ -470,6 +487,9 @@ function sanitizeResellerPermissions($permMap) {
                 || !empty($permMap['view_ipbinding'])
                 || !empty($permMap['view_cookies']);
         }
+        if (!array_key_exists('manage_radio_link', $permMap)) {
+            $permMap['manage_radio_link'] = !empty($permMap['view_ubiquiti_devices']) || !empty($permMap['manage_ubiquiti_devices']);
+        }
         if (!array_key_exists('view_pppoe_dashboard', $permMap) && !empty($permMap['manage_pppoe']) && !empty($permMap['view_dashboard']) && !empty($permMap['view_pppoe_users'])) {
             $permMap['view_pppoe_dashboard'] = true;
         }
@@ -484,7 +504,7 @@ function sanitizeResellerPermissions($permMap) {
                 $clean[$k] = !empty($permMap[$k]);
             }
         }
-        // Strict Master Module Gates: if Hotspot or PPPoE master is OFF, zero out all sub-permissions of that module
+        // Strict Master Module Gates: if Hotspot, PPPoE, or Radio Link master is OFF, zero out all sub-permissions of that module
         if (empty($clean['manage_hotspot'])) {
             foreach (ngwGetHotspotModulePermissionKeys() as $hsSubKey) {
                 if (array_key_exists($hsSubKey, $clean)) {
@@ -496,6 +516,13 @@ function sanitizeResellerPermissions($permMap) {
             foreach (ngwGetPppoeModulePermissionKeys() as $ppSubKey) {
                 if (array_key_exists($ppSubKey, $clean)) {
                     $clean[$ppSubKey] = false;
+                }
+            }
+        }
+        if (empty($clean['manage_radio_link'])) {
+            foreach (ngwGetRadioLinkModulePermissionKeys() as $rlSubKey) {
+                if (array_key_exists($rlSubKey, $clean)) {
+                    $clean[$rlSubKey] = false;
                 }
             }
         }
@@ -575,30 +602,46 @@ function ngwGetPppoeModulePermissionKeys() {
 }
 
 /**
- * Resolve module_access ['hotspot' => bool, 'pppoe' => bool] for a reseller record.
+ * Central list of all Radio Link / Device Management permission keys gated by manage_radio_link.
+ */
+function ngwGetRadioLinkModulePermissionKeys() {
+    return array(
+        'view_ubiquiti_devices',
+        'manage_ubiquiti_devices',
+    );
+}
+
+/**
+ * Resolve module_access ['hotspot' => bool, 'pppoe' => bool, 'radio_link' => bool] for a reseller record.
  */
 function ngwResolveResellerModuleAccess($reseller) {
-    if (is_array($reseller) && isset($reseller['module_access']) && is_array($reseller['module_access'])) {
-        return array(
-            'hotspot' => !empty($reseller['module_access']['hotspot']),
-            'pppoe'   => !empty($reseller['module_access']['pppoe']),
-        );
-    }
     $perms = (is_array($reseller) && isset($reseller['permissions']) && is_array($reseller['permissions']))
         ? $reseller['permissions']
         : array();
+    $inferRl = !empty($perms['manage_radio_link']) || !empty($perms['view_ubiquiti_devices']) || !empty($perms['manage_ubiquiti_devices']);
+    if (is_array($reseller) && isset($reseller['module_access']) && is_array($reseller['module_access'])) {
+        $hasRl = array_key_exists('radio_link', $reseller['module_access'])
+            ? !empty($reseller['module_access']['radio_link'])
+            : $inferRl;
+        return array(
+            'hotspot'    => !empty($reseller['module_access']['hotspot']),
+            'pppoe'      => !empty($reseller['module_access']['pppoe']),
+            'radio_link' => $hasRl,
+        );
+    }
     $hasHs = array_key_exists('manage_hotspot', $perms)
         ? !empty($perms['manage_hotspot'])
         : (!empty($perms['view_users']) || !empty($perms['add_user']) || !empty($perms['generate_voucher']) || !empty($perms['reset_voucher']) || !empty($perms['view_profiles']) || !empty($perms['view_active']));
     $hasPp = !empty($perms['manage_pppoe']);
     return array(
-        'hotspot' => $hasHs,
-        'pppoe'   => $hasPp,
+        'hotspot'    => $hasHs,
+        'pppoe'      => $hasPp,
+        'radio_link' => $inferRl,
     );
 }
 
 /**
- * Apply master Hotspot / PPPoE module switches onto a permission map (supports Read / Write / Full / Custom modes).
+ * Apply master Hotspot / PPPoE / Radio Link module switches onto a permission map (supports Read / Write / Full / Custom modes).
  */
 function ngwApplyResellerModuleGates($permMap, $moduleAccess = null, $mode = 'Custom') {
     if (!is_array($permMap)) {
@@ -607,8 +650,11 @@ function ngwApplyResellerModuleGates($permMap, $moduleAccess = null, $mode = 'Cu
     if (!is_array($moduleAccess)) {
         return sanitizeResellerPermissions($permMap);
     }
-    $allowHotspot = !empty($moduleAccess['hotspot']);
-    $allowPppoe   = !empty($moduleAccess['pppoe']);
+    $allowHotspot   = !empty($moduleAccess['hotspot']);
+    $allowPppoe     = !empty($moduleAccess['pppoe']);
+    $allowRadioLink = array_key_exists('radio_link', $moduleAccess)
+        ? !empty($moduleAccess['radio_link'])
+        : (!empty($permMap['manage_radio_link']) || !empty($permMap['view_ubiquiti_devices']) || !empty($permMap['manage_ubiquiti_devices']));
 
     $defaults = getDefaultPermissionGroupDefinitions();
     $fallbackMode = in_array($mode, array('Read', 'Write', 'Full', 'Reset Voucher'), true) ? $mode : 'Write';
@@ -658,6 +704,28 @@ function ngwApplyResellerModuleGates($permMap, $moduleAccess = null, $mode = 'Cu
         }
     }
 
+    if (!$allowRadioLink) {
+        $permMap['manage_radio_link'] = false;
+        foreach (ngwGetRadioLinkModulePermissionKeys() as $rk) {
+            $permMap[$rk] = false;
+        }
+    } else {
+        $permMap['manage_radio_link'] = true;
+        if ($mode !== 'Custom') {
+            $anyRl = false;
+            foreach (ngwGetRadioLinkModulePermissionKeys() as $rk) {
+                if (!empty($permMap[$rk])) { $anyRl = true; break; }
+            }
+            if (!$anyRl) {
+                foreach (ngwGetRadioLinkModulePermissionKeys() as $rk) {
+                    if (!empty($defaultModeMap[$rk])) {
+                        $permMap[$rk] = true;
+                    }
+                }
+            }
+        }
+    }
+
     return sanitizeResellerPermissions($permMap);
 }
 
@@ -685,6 +753,8 @@ function getDefaultPermissionGroupDefinitions() {
         'view_pppoe_active',
         'view_pppoe_history',
         'view_pppoe_logs',
+        'manage_radio_link',
+        'view_ubiquiti_devices',
         'use_assigned_template',
         'preview_assigned_template',
         'manage_own_profile',
@@ -715,6 +785,7 @@ function getDefaultPermissionGroupDefinitions() {
         'edit_pppoe_user',
         'enable_disable_pppoe_user',
         'disconnect_pppoe_active',
+        'manage_ubiquiti_devices',
         'change_own_password',
     ));
 
@@ -1469,6 +1540,19 @@ function getAdminShortcutPermissionGroups() {
                 'disconnect_pppoe_active', 'view_pppoe_history', 'view_pppoe_logs'
             ),
         ),
+        'radio_link' => array(
+            'title_en' => 'Radio Link / Device Mgmt',
+            'title_bn' => 'রেডিও লিংক / ডিভাইস ম্যানেজমেন্ট',
+            'short_en' => 'Radio Link',
+            'short_bn' => 'রেডিও লিংক',
+            'desc_en'  => 'Device Management access (Monitor & manage Radio Links and Access Points via Router API)',
+            'desc_bn'  => 'ডিভাইস ম্যানেজমেন্ট অ্যাক্সেস (রেডিও লিংক ও অ্যাক্সেস পয়েন্ট মনিটরিং এবং ম্যানেজমেন্ট)',
+            'icon'     => 'fa-rss',
+            'color'    => '#0ea5e9',
+            'keys'     => array(
+                'manage_radio_link', 'view_ubiquiti_devices', 'manage_ubiquiti_devices'
+            ),
+        ),
         'reseller' => array(
             'title_en' => 'Reseller Permission',
             'title_bn' => 'রিসেলার পারমিশন (Reseller)',
@@ -1629,6 +1713,13 @@ function resolveEffectiveAdminPermissions($admRecord) {
         foreach (ngwGetPppoeModulePermissionKeys() as $ppSubKey) {
             if (array_key_exists($ppSubKey, $map)) {
                 $map[$ppSubKey] = false;
+            }
+        }
+    }
+    if (empty($map['manage_radio_link'])) {
+        foreach (ngwGetRadioLinkModulePermissionKeys() as $rlSubKey) {
+            if (array_key_exists($rlSubKey, $map)) {
+                $map[$rlSubKey] = false;
             }
         }
     }

@@ -1,6 +1,6 @@
 <?php
 /*
- * NextGan WiFi Solution — Ubiquiti Device Management / Radio Link Monitoring View
+ * NextGan WiFi Solution — Device Management (Radio Link & Access Point Monitoring)
  * Matches existing Dark Navy / Blue-Cyan / Glass design across all 4 UIs & 5 themes.
  */
 
@@ -10,22 +10,19 @@ if (!isset($_SESSION['mikhmon'])) {
 }
 
 $ubntSession = isset($session) ? (string)$session : '';
-$ubntRouterLabel = (!empty($hotspotname) && $hotspotname !== $ubntSession)
-    ? ($hotspotname . ' (' . $ubntSession . ')')
-    : $ubntSession;
 $ubntCsrf = function_exists('ngwCsrfToken') ? ngwCsrfToken('ngw_ubiquiti_csrf') : '';
 $ubntCanManage = function_exists('hasResellerPermission') ? hasResellerPermission('manage_ubiquiti_devices') : true;
 $ubntIsBn = (isset($langid) && $langid === 'bn');
 ?>
 
 <style>
-/* Ubiquiti / Radio Link Monitoring — Theme-Aware Scoped Styles */
+/* Device Management (Radio Link & AP) — Theme-Aware Scoped Styles */
 .ngw-ubnt-wrap {
   --ubnt-bg: rgba(15, 23, 42, 0.72);
   --ubnt-surface: rgba(15, 23, 42, 0.84);
   --ubnt-surface-2: rgba(30, 41, 59, 0.62);
   --ubnt-border: rgba(148, 163, 184, 0.18);
-  --ubnt-border-strong: rgba(56, 189, 248, 0.34);
+  --ubnt-border-strong: rgba(56, 189, 248, 0.38);
   --ubnt-text: #f1f5f9;
   --ubnt-muted: #94a3b8;
   --ubnt-accent: #0ea5e9;
@@ -39,6 +36,12 @@ $ubntIsBn = (isset($langid) && $langid === 'bn');
   --ubnt-amber: #f59e0b;
   --ubnt-amber-bg: rgba(245, 158, 11, 0.15);
   --ubnt-amber-bd: rgba(245, 158, 11, 0.40);
+  --ubnt-purple: #a855f7;
+  --ubnt-purple-bg: rgba(168, 85, 247, 0.15);
+  --ubnt-purple-bd: rgba(168, 85, 247, 0.38);
+  --ubnt-teal: #14b8a6;
+  --ubnt-teal-bg: rgba(20, 184, 166, 0.14);
+  --ubnt-teal-bd: rgba(20, 184, 166, 0.36);
   --ubnt-gray-bg: rgba(148, 163, 184, 0.14);
   --ubnt-gray-bd: rgba(148, 163, 184, 0.32);
   --ubnt-row-hover: rgba(14, 165, 233, 0.08);
@@ -56,13 +59,13 @@ html[data-theme="light"] .ngw-ubnt-wrap {
   --ubnt-surface: #ffffff;
   --ubnt-surface-2: #f8fafc;
   --ubnt-border: rgba(15, 23, 42, 0.12);
-  --ubnt-border-strong: rgba(14, 165, 233, 0.38);
+  --ubnt-border-strong: rgba(14, 165, 233, 0.42);
   --ubnt-text: #0f172a;
   --ubnt-muted: #64748b;
   --ubnt-row-hover: rgba(14, 165, 233, 0.06);
 }
 
-/* Modern Studio & Nova Command (UI #2 & #3) subtle surface polish */
+/* Modern Studio & Nova Command (UI #2 & #3) */
 body[data-ngw-ui="modern"] .ngw-ubnt-wrap {
   --ubnt-surface: rgba(15, 23, 42, 0.88);
   --ubnt-surface-2: rgba(30, 41, 59, 0.68);
@@ -77,14 +80,14 @@ body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-ubnt-panel {
   border-radius: 10px;
 }
 
-/* Crystal Glass OS (4th UI: data-ngw-ui="aurora") adaptation */
+/* Crystal Glass OS (4th UI: data-ngw-ui="aurora") */
 body[data-ngw-ui="aurora"] .ngw-ubnt-wrap,
 body.ngw-ui-aurora .ngw-ubnt-wrap {
   --ubnt-bg: rgba(15, 23, 42, 0.44);
   --ubnt-surface: rgba(15, 23, 42, 0.52);
   --ubnt-surface-2: rgba(30, 41, 59, 0.42);
   --ubnt-border: rgba(255, 255, 255, 0.16);
-  --ubnt-border-strong: rgba(56, 189, 248, 0.44);
+  --ubnt-border-strong: rgba(56, 189, 248, 0.46);
 }
 body[data-ngw-ui="aurora"] .ngw-ubnt-header,
 body[data-ngw-ui="aurora"] .ngw-ubnt-kpi,
@@ -108,14 +111,14 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] .ngw-ubnt-panel {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 10px 26px -10px rgba(15, 23, 42, 0.14);
 }
 
+/* Minimal Clean Header */
 .ngw-ubnt-header {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  margin-bottom: 12px;
+  gap: 10px;
+  padding: 11px 15px;
+  margin-bottom: 10px;
   border-radius: 12px;
   background: var(--ubnt-surface);
   border: 1px solid var(--ubnt-border);
@@ -126,168 +129,61 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] .ngw-ubnt-panel {
 .ngw-ubnt-title-group {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   min-width: 0;
 }
 
 .ngw-ubnt-title-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(135deg, rgba(14, 165, 233, 0.24), rgba(37, 99, 235, 0.24));
   border: 1px solid var(--ubnt-border-strong);
   color: #38bdf8;
-  font-size: 18px;
+  font-size: 15px;
   flex-shrink: 0;
 }
 
 .ngw-ubnt-title-text h2 {
   margin: 0;
-  font-size: 16px;
+  font-size: 15.5px;
   font-weight: 700;
   line-height: 1.25;
   color: var(--ubnt-text);
 }
 
-.ngw-ubnt-subtitle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 3px;
-  font-size: 12px;
-  color: var(--ubnt-muted);
-}
-
-.ngw-ubnt-router-tag {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  background: rgba(14, 165, 233, 0.14);
-  border: 1px solid rgba(56, 189, 248, 0.30);
-  color: #38bdf8;
-}
-
-body[data-ngw-theme="light"] .ngw-ubnt-router-tag,
-body.light .ngw-ubnt-router-tag {
-  color: #0369a1;
-  background: rgba(14, 165, 233, 0.12);
-}
-
-.ngw-ubnt-live-indicator {
-  display: inline-flex;
-  align-items: center;
+/* Shared Buttons */
+.ngw-ubnt-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
   gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ubnt-muted);
-}
-
-.ngw-ubnt-live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ubnt-green);
-  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22);
-}
-
-.ngw-ubnt-live-dot.is-checking {
-  background: var(--ubnt-accent);
-  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.26);
-  animation: ngwUbntPulse 1s infinite;
-}
-
-.ngw-ubnt-live-dot.is-paused {
-  background: var(--ubnt-amber);
-  box-shadow: none;
-}
-
-.ngw-ubnt-live-dot.is-error {
-  background: var(--ubnt-red);
-  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.24);
-}
-
-@keyframes ngwUbntPulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.85); }
-}
-
-.ngw-ubnt-header-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.ngw-ubnt-interval-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px;
-  height: 34px;
-  border-radius: 8px;
-  background: var(--ubnt-surface-2);
-  border: 1px solid var(--ubnt-border);
-  font-size: 12px;
-  color: var(--ubnt-muted);
-}
-
-.ngw-ubnt-interval-wrap select {
-  background: transparent !important;
-  border: none !important;
-  color: var(--ubnt-text) !important;
+  height: 32px;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
   font-size: 12px !important;
   font-weight: 600 !important;
-  padding: 2px 4px !important;
-  margin: 0 !important;
-  height: auto !important;
-  min-width: 64px;
-  outline: none !important;
-  box-shadow: none !important;
-  cursor: pointer;
-}
-
-.ngw-ubnt-interval-wrap select option {
-  background: #0f172a;
-  color: #f8fafc;
-}
-body[data-ngw-theme="light"] .ngw-ubnt-interval-wrap select option,
-body.light .ngw-ubnt-interval-wrap select option {
-  background: #ffffff;
-  color: #0f172a;
-}
-
-.ngw-ubnt-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 34px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-size: 12.5px;
-  font-weight: 600;
+  line-height: 1 !important;
   white-space: nowrap;
   flex-shrink: 0;
   cursor: pointer;
-  border: 1px solid var(--ubnt-border);
-  background: var(--ubnt-surface-2);
-  color: var(--ubnt-text);
-  transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
-  text-decoration: none;
+  border: 1px solid var(--ubnt-border) !important;
+  background: var(--ubnt-surface-2) !important;
+  color: var(--ubnt-text) !important;
+  box-shadow: none !important;
+  transform: none !important;
+  transition: background 0.16s ease, border-color 0.16s ease;
+  text-decoration: none !important;
+  box-sizing: border-box !important;
 }
 
 .ngw-ubnt-btn:hover {
-  border-color: var(--ubnt-border-strong);
-  background: rgba(14, 165, 233, 0.14);
-  color: var(--ubnt-text);
+  border-color: var(--ubnt-border-strong) !important;
+  background: rgba(14, 165, 233, 0.14) !important;
+  color: var(--ubnt-text) !important;
 }
 
 .ngw-ubnt-btn:disabled {
@@ -299,7 +195,7 @@ body.light .ngw-ubnt-interval-wrap select option {
   background: linear-gradient(135deg, #0284c7, #2563eb) !important;
   border-color: rgba(56, 189, 248, 0.45) !important;
   color: #ffffff !important;
-  box-shadow: 0 4px 14px rgba(14, 165, 233, 0.25);
+  box-shadow: 0 3px 12px rgba(14, 165, 233, 0.24) !important;
 }
 
 .ngw-ubnt-btn-primary:hover {
@@ -330,13 +226,13 @@ body.light .ngw-ubnt-btn-danger {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 11px 14px;
-  margin-bottom: 12px;
+  padding: 10px 14px;
+  margin-bottom: 10px;
   border-radius: 10px;
   background: var(--ubnt-red-bg);
   border: 1px solid var(--ubnt-red-bd);
   color: #fecaca;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 body[data-ngw-theme="light"] .ngw-ubnt-banner,
 body.light .ngw-ubnt-banner {
@@ -350,43 +246,84 @@ body.light .ngw-ubnt-banner {
 .ngw-ubnt-banner-msg {
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   min-width: 0;
-  flex: 1 1 260px;
+  flex: 1 1 240px;
 }
 
-/* KPI Summary Strip */
+/* 5 Clickable KPI Filter Cards */
 .ngw-ubnt-kpis {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 12px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 9px;
+  margin-bottom: 10px;
 }
 
 .ngw-ubnt-kpi {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 13px 16px;
-  border-radius: 12px;
-  background: var(--ubnt-surface);
-  border: 1px solid var(--ubnt-border);
+  width: 100%;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px;
+  padding: 11px 13px !important;
+  margin: 0 !important;
+  border-radius: 11px !important;
+  background: var(--ubnt-surface) !important;
+  border: 1px solid var(--ubnt-border) !important;
+  color: var(--ubnt-text) !important;
+  text-align: left !important;
+  cursor: pointer !important;
+  box-sizing: border-box !important;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+  box-shadow: none !important;
+  transform: none !important;
+  transition: border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+}
+
+.ngw-ubnt-kpi:hover {
+  border-color: var(--ubnt-border-strong) !important;
+}
+
+.ngw-ubnt-kpi.is-active {
+  border-color: var(--ubnt-accent) !important;
+  box-shadow: 0 0 0 2px rgba(14, 165, 233, 0.24) !important;
+}
+.ngw-ubnt-kpi.kpi-online.is-active {
+  border-color: var(--ubnt-green) !important;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.24) !important;
+}
+.ngw-ubnt-kpi.kpi-offline.is-active {
+  border-color: var(--ubnt-red) !important;
+  box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.24) !important;
+}
+.ngw-ubnt-kpi.kpi-radio.is-active {
+  border-color: var(--ubnt-purple) !important;
+  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.24) !important;
+}
+.ngw-ubnt-kpi.kpi-ap.is-active {
+  border-color: var(--ubnt-teal) !important;
+  box-shadow: 0 0 0 2px rgba(20, 184, 166, 0.24) !important;
+}
+
+.ngw-ubnt-kpi-info {
+  min-width: 0;
 }
 
 .ngw-ubnt-kpi-label {
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 10.5px;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.035em;
   color: var(--ubnt-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ngw-ubnt-kpi-value {
-  margin-top: 4px;
-  font-size: 24px;
+  margin-top: 3px;
+  font-size: 21px;
   font-weight: 800;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
@@ -394,13 +331,13 @@ body.light .ngw-ubnt-banner {
 }
 
 .ngw-ubnt-kpi-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  font-size: 14px;
   flex-shrink: 0;
 }
 
@@ -421,8 +358,29 @@ body.light .ngw-ubnt-banner {
   color: var(--ubnt-red);
   border: 1px solid var(--ubnt-red-bd);
 }
+.ngw-ubnt-kpi.kpi-radio .ngw-ubnt-kpi-value { color: #c084fc; }
+body[data-ngw-theme="light"] .ngw-ubnt-kpi.kpi-radio .ngw-ubnt-kpi-value,
+body.light .ngw-ubnt-kpi.kpi-radio .ngw-ubnt-kpi-value { color: #7e22ce; }
+.ngw-ubnt-kpi.kpi-radio .ngw-ubnt-kpi-icon {
+  background: var(--ubnt-purple-bg);
+  color: #c084fc;
+  border: 1px solid var(--ubnt-purple-bd);
+}
+body[data-ngw-theme="light"] .ngw-ubnt-kpi.kpi-radio .ngw-ubnt-kpi-icon,
+body.light .ngw-ubnt-kpi.kpi-radio .ngw-ubnt-kpi-icon { color: #7e22ce; }
 
-/* Main Panel (Search + Table) */
+.ngw-ubnt-kpi.kpi-ap .ngw-ubnt-kpi-value { color: #2dd4bf; }
+body[data-ngw-theme="light"] .ngw-ubnt-kpi.kpi-ap .ngw-ubnt-kpi-value,
+body.light .ngw-ubnt-kpi.kpi-ap .ngw-ubnt-kpi-value { color: #0f766e; }
+.ngw-ubnt-kpi.kpi-ap .ngw-ubnt-kpi-icon {
+  background: var(--ubnt-teal-bg);
+  color: #2dd4bf;
+  border: 1px solid var(--ubnt-teal-bd);
+}
+body[data-ngw-theme="light"] .ngw-ubnt-kpi.kpi-ap .ngw-ubnt-kpi-icon,
+body.light .ngw-ubnt-kpi.kpi-ap .ngw-ubnt-kpi-icon { color: #0f766e; }
+
+/* Main Panel (Compact Search + Add Toolbar + Table) */
 .ngw-ubnt-panel {
   border-radius: 12px;
   background: var(--ubnt-surface);
@@ -434,39 +392,40 @@ body.light .ngw-ubnt-banner {
 
 .ngw-ubnt-toolbar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 14px;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--ubnt-border);
 }
 
 .ngw-ubnt-search-wrap {
   position: relative;
-  flex: 1 1 230px;
-  max-width: 340px;
+  flex: 0 1 250px;
+  min-width: 0;
+  width: 250px;
 }
 
 .ngw-ubnt-search-wrap i {
   position: absolute;
-  left: 11px;
+  left: 10px;
   top: 50%;
   transform: translateY(-50%);
   color: var(--ubnt-muted);
-  font-size: 13px;
+  font-size: 12px;
   pointer-events: none;
 }
 
 .ngw-ubnt-search-wrap input {
   width: 100%;
-  height: 34px;
-  padding: 0 12px 0 32px !important;
+  height: 32px !important;
+  padding: 0 10px 0 29px !important;
   border-radius: 8px !important;
   border: 1px solid var(--ubnt-border) !important;
   background: var(--ubnt-surface-2) !important;
   color: var(--ubnt-text) !important;
-  font-size: 12.5px !important;
+  font-size: 12px !important;
   box-sizing: border-box !important;
   margin: 0 !important;
 }
@@ -476,47 +435,10 @@ body.light .ngw-ubnt-banner {
   outline: none !important;
 }
 
-.ngw-ubnt-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
-.ngw-ubnt-filter-tab {
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 7px;
-  border: 1px solid var(--ubnt-border);
-  background: transparent;
-  color: var(--ubnt-muted);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.ngw-ubnt-filter-tab:hover {
-  color: var(--ubnt-text);
-  border-color: var(--ubnt-border-strong);
-}
-
-.ngw-ubnt-filter-tab.is-active {
-  background: rgba(14, 165, 233, 0.18);
-  border-color: rgba(56, 189, 248, 0.45);
-  color: #38bdf8;
-}
-body[data-ngw-theme="light"] .ngw-ubnt-filter-tab.is-active,
-body.light .ngw-ubnt-filter-tab.is-active {
-  color: #0369a1;
-  background: rgba(14, 165, 233, 0.14);
-}
-
-.ngw-ubnt-last-sync {
-  font-size: 11.5px;
-  color: var(--ubnt-muted);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.ngw-ubnt-add-compact {
+  height: 32px !important;
+  padding: 0 11px !important;
+  font-size: 12px !important;
 }
 
 /* Desktop Table */
@@ -546,7 +468,7 @@ body.light .ngw-ubnt-filter-tab.is-active {
 }
 
 .ngw-ubnt-table td {
-  padding: 11px 14px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--ubnt-border);
   vertical-align: middle;
   color: var(--ubnt-text);
@@ -560,11 +482,45 @@ body.light .ngw-ubnt-filter-tab.is-active {
   background: var(--ubnt-row-hover);
 }
 
+.ngw-ubnt-dev-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
 .ngw-ubnt-dev-name {
   font-weight: 700;
   color: var(--ubnt-text);
   line-height: 1.3;
 }
+
+.ngw-ubnt-cat-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.ngw-ubnt-cat-chip.cat-radio_link {
+  background: var(--ubnt-purple-bg);
+  border: 1px solid var(--ubnt-purple-bd);
+  color: #d8b4fe;
+}
+body[data-ngw-theme="light"] .ngw-ubnt-cat-chip.cat-radio_link,
+body.light .ngw-ubnt-cat-chip.cat-radio_link { color: #7e22ce; }
+
+.ngw-ubnt-cat-chip.cat-ap {
+  background: var(--ubnt-teal-bg);
+  border: 1px solid var(--ubnt-teal-bd);
+  color: #5eead4;
+}
+body[data-ngw-theme="light"] .ngw-ubnt-cat-chip.cat-ap,
+body.light .ngw-ubnt-cat-chip.cat-ap { color: #0f766e; }
 
 .ngw-ubnt-dev-desc {
   margin-top: 2px;
@@ -705,7 +661,7 @@ body.light .ngw-ubnt-dots-btn.is-open {
   background: rgba(14, 165, 233, 0.12) !important;
 }
 
-/* Portaled Floating Three-Dot Dropdown (attached to document.body — immune to overflow & Glass backdrop-filter clipping) */
+/* Portaled Floating Three-Dot Dropdown (attached to document.body) */
 .ngw-ubnt-dropdown {
   position: fixed;
   top: -9999px;
@@ -794,13 +750,9 @@ body.light .ngw-ubnt-dd-item:hover:not(:disabled) {
   opacity: 0.44 !important;
   cursor: not-allowed !important;
 }
-.ngw-ubnt-dd-item.is-success {
-  color: #4ade80 !important;
-}
+.ngw-ubnt-dd-item.is-success { color: #4ade80 !important; }
 body[data-ngw-theme="light"] .ngw-ubnt-dd-item.is-success,
-body.light .ngw-ubnt-dd-item.is-success {
-  color: #15803d !important;
-}
+body.light .ngw-ubnt-dd-item.is-success { color: #15803d !important; }
 .ngw-ubnt-dd-item.is-success:hover:not(:disabled) {
   background: rgba(34, 197, 94, 0.16) !important;
   color: #4ade80 !important;
@@ -810,13 +762,9 @@ body.light .ngw-ubnt-dd-item.is-success:hover:not(:disabled) {
   background: rgba(34, 197, 94, 0.14) !important;
   color: #15803d !important;
 }
-.ngw-ubnt-dd-item.is-danger {
-  color: #f87171 !important;
-}
+.ngw-ubnt-dd-item.is-danger { color: #f87171 !important; }
 body[data-ngw-theme="light"] .ngw-ubnt-dd-item.is-danger,
-body.light .ngw-ubnt-dd-item.is-danger {
-  color: #dc2626 !important;
-}
+body.light .ngw-ubnt-dd-item.is-danger { color: #dc2626 !important; }
 .ngw-ubnt-dd-item.is-danger:hover:not(:disabled) {
   background: rgba(239, 68, 68, 0.16) !important;
   color: #fca5a5 !important;
@@ -849,7 +797,7 @@ body.light .ngw-ubnt-dd-sep {
   border-radius: 10px;
   border: 1px solid var(--ubnt-border);
   background: var(--ubnt-surface-2);
-  padding: 12px;
+  padding: 11px;
   min-width: 0;
   box-sizing: border-box;
 }
@@ -873,8 +821,8 @@ body.light .ngw-ubnt-dd-sep {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  margin-top: 10px;
-  padding-top: 9px;
+  margin-top: 9px;
+  padding-top: 8px;
   border-top: 1px solid var(--ubnt-border);
   font-size: 11.5px;
 }
@@ -896,20 +844,20 @@ body.light .ngw-ubnt-dd-sep {
 
 /* Empty & Loading States */
 .ngw-ubnt-empty {
-  padding: 40px 20px;
+  padding: 36px 18px;
   text-align: center;
   color: var(--ubnt-muted);
 }
 
 .ngw-ubnt-empty-icon {
-  width: 54px;
-  height: 54px;
+  width: 50px;
+  height: 50px;
   margin: 0 auto 12px;
-  border-radius: 14px;
+  border-radius: 13px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 22px;
+  font-size: 20px;
   background: rgba(14, 165, 233, 0.12);
   border: 1px solid var(--ubnt-border-strong);
   color: #38bdf8;
@@ -917,20 +865,18 @@ body.light .ngw-ubnt-dd-sep {
 
 .ngw-ubnt-empty h4 {
   margin: 0 0 6px;
-  font-size: 15px;
+  font-size: 14.5px;
   color: var(--ubnt-text);
 }
 
 .ngw-ubnt-empty p {
-  margin: 0 auto 16px;
+  margin: 0 auto 14px;
   max-width: 420px;
   font-size: 12.5px;
   line-height: 1.5;
 }
 
-.ngw-ubnt-skeleton-row td {
-  padding: 13px 14px;
-}
+.ngw-ubnt-skeleton-row td { padding: 13px 14px; }
 .ngw-ubnt-skel {
   height: 13px;
   border-radius: 5px;
@@ -943,7 +889,7 @@ body.light .ngw-ubnt-dd-sep {
   100% { background-position: -200% 0; }
 }
 
-/* Portaled Modals (attached to document.body) */
+/* Portaled Modals */
 .ngw-ubnt-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -957,10 +903,7 @@ body.light .ngw-ubnt-dd-sep {
   -webkit-backdrop-filter: blur(6px);
   box-sizing: border-box;
 }
-
-.ngw-ubnt-modal-backdrop.is-open {
-  display: flex;
-}
+.ngw-ubnt-modal-backdrop.is-open { display: flex; }
 
 .ngw-ubnt-modal {
   width: 100%;
@@ -976,10 +919,7 @@ body.light .ngw-ubnt-dd-sep {
   overflow: hidden;
   box-sizing: border-box;
 }
-
-.ngw-ubnt-modal.is-wide {
-  max-width: 680px;
-}
+.ngw-ubnt-modal.is-wide { max-width: 700px; }
 
 body[data-ngw-theme="light"] .ngw-ubnt-modal,
 body.light .ngw-ubnt-modal {
@@ -1004,10 +944,9 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] .ngw-ubnt-modal {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 18px;
+  padding: 13px 17px;
   border-bottom: 1px solid rgba(148, 163, 184, 0.18);
 }
-
 .ngw-ubnt-modal-head h3 {
   margin: 0;
   font-size: 15px;
@@ -1030,12 +969,10 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] .ngw-ubnt-modal {
   align-items: center;
   justify-content: center;
 }
-.ngw-ubnt-modal-close:hover {
-  background: rgba(148, 163, 184, 0.16);
-}
+.ngw-ubnt-modal-close:hover { background: rgba(148, 163, 184, 0.16); }
 
 .ngw-ubnt-modal-body {
-  padding: 16px 18px;
+  padding: 15px 17px;
   overflow-y: auto;
   flex: 1 1 auto;
 }
@@ -1045,21 +982,15 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] .ngw-ubnt-modal {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  padding: 12px 18px;
+  padding: 11px 17px;
   border-top: 1px solid rgba(148, 163, 184, 0.18);
   background: rgba(15, 23, 42, 0.35);
 }
 body[data-ngw-theme="light"] .ngw-ubnt-modal-foot,
-body.light .ngw-ubnt-modal-foot {
-  background: #f8fafc;
-}
+body.light .ngw-ubnt-modal-foot { background: #f8fafc; }
 
-.ngw-ubnt-field {
-  margin-bottom: 13px;
-}
-.ngw-ubnt-field:last-child {
-  margin-bottom: 0;
-}
+.ngw-ubnt-field { margin-bottom: 12px; }
+.ngw-ubnt-field:last-child { margin-bottom: 0; }
 .ngw-ubnt-field label {
   display: block;
   font-size: 12px;
@@ -1068,14 +999,13 @@ body.light .ngw-ubnt-modal-foot {
   color: #cbd5e1;
 }
 body[data-ngw-theme="light"] .ngw-ubnt-field label,
-body.light .ngw-ubnt-field label {
-  color: #334155;
-}
+body.light .ngw-ubnt-field label { color: #334155; }
+
 .ngw-ubnt-field input,
 .ngw-ubnt-field textarea,
 .ngw-ubnt-field select {
   width: 100%;
-  padding: 9px 11px !important;
+  padding: 8px 11px !important;
   border-radius: 8px !important;
   border: 1px solid rgba(148, 163, 184, 0.26) !important;
   background: rgba(30, 41, 59, 0.72) !important;
@@ -1105,6 +1035,7 @@ body.light .ngw-ubnt-field select {
   grid-template-columns: 1fr 1fr;
   gap: 10px;
 }
+
 .ngw-ubnt-form-error {
   display: none;
   padding: 9px 11px;
@@ -1120,9 +1051,7 @@ body.light .ngw-ubnt-form-error {
   background: #fef2f2;
   color: #b91c1c;
 }
-.ngw-ubnt-form-error.is-visible {
-  display: block;
-}
+.ngw-ubnt-form-error.is-visible { display: block; }
 
 /* Details Modal Metrics & History */
 .ngw-ubnt-detail-notice {
@@ -1143,19 +1072,17 @@ body.light .ngw-ubnt-detail-notice {
   background: #fffbeb;
   color: #92400e;
 }
-.ngw-ubnt-detail-notice.is-visible {
-  display: flex;
-}
+.ngw-ubnt-detail-notice.is-visible { display: flex; }
 
 .ngw-ubnt-detail-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 16px;
+  gap: 9px;
+  margin-bottom: 14px;
 }
 
 .ngw-ubnt-detail-box {
-  padding: 10px 12px;
+  padding: 9px 12px;
   border-radius: 9px;
   background: rgba(30, 41, 59, 0.56);
   border: 1px solid rgba(148, 163, 184, 0.16);
@@ -1166,7 +1093,7 @@ body.light .ngw-ubnt-detail-box {
   border-color: rgba(15, 23, 42, 0.1);
 }
 .ngw-ubnt-detail-lbl {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -1175,7 +1102,7 @@ body.light .ngw-ubnt-detail-box {
 body[data-ngw-theme="light"] .ngw-ubnt-detail-lbl,
 body.light .ngw-ubnt-detail-lbl { color: #64748b; }
 .ngw-ubnt-detail-val {
-  margin-top: 4px;
+  margin-top: 3px;
   font-size: 13px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -1195,7 +1122,7 @@ body.light .ngw-ubnt-detail-lbl { color: #64748b; }
   display: flex;
   flex-direction: column;
   gap: 7px;
-  max-height: 250px;
+  max-height: 240px;
   overflow-y: auto;
   padding-right: 2px;
 }
@@ -1205,7 +1132,7 @@ body.light .ngw-ubnt-detail-lbl { color: #64748b; }
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
-  padding: 9px 11px;
+  padding: 8px 11px;
   border-radius: 8px;
   background: rgba(30, 41, 59, 0.45);
   border: 1px solid rgba(148, 163, 184, 0.14);
@@ -1265,24 +1192,50 @@ body.light .ngw-ubnt-toast {
 .ngw-ubnt-toast.is-err { border-color: rgba(239, 68, 68, 0.55); }
 
 /* Responsive Breakpoints */
+@media (max-width: 960px) and (min-width: 768px) {
+  .ngw-ubnt-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 767px) {
   .ngw-ubnt-wrap { padding: 4px 2px 16px; }
-  .ngw-ubnt-header { padding: 12px; gap: 10px; }
-  .ngw-ubnt-title-text { min-width: 0; flex: 1 1 auto; }
+  .ngw-ubnt-header { padding: 10px 12px; margin-bottom: 8px; }
+  .ngw-ubnt-title-icon { width: 30px; height: 30px; font-size: 14px; }
   .ngw-ubnt-title-text h2 { font-size: 14.5px; }
-  .ngw-ubnt-header-actions { width: 100%; justify-content: space-between; gap: 6px; }
-  .ngw-ubnt-header-actions .ngw-ubnt-btn { flex: 1 1 auto; padding: 0 10px; font-size: 12px; }
-  .ngw-ubnt-interval-wrap { padding: 0 6px; }
-  .ngw-ubnt-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .ngw-ubnt-kpi { padding: 9px 8px; }
+  /* 3 cards across top row + 2 cards across bottom row — clean, balanced, zero overflow */
+  .ngw-ubnt-kpis {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .ngw-ubnt-kpi.kpi-total,
+  .ngw-ubnt-kpi.kpi-online,
+  .ngw-ubnt-kpi.kpi-offline {
+    grid-column: span 2;
+  }
+  .ngw-ubnt-kpi.kpi-radio,
+  .ngw-ubnt-kpi.kpi-ap {
+    grid-column: span 3;
+  }
+  .ngw-ubnt-kpi { padding: 8px 9px !important; }
   .ngw-ubnt-kpi-label { font-size: 9.5px; }
-  .ngw-ubnt-kpi-value { font-size: 19px; }
+  .ngw-ubnt-kpi-value { font-size: 18px; }
   .ngw-ubnt-kpi-icon { display: none; }
-  .ngw-ubnt-toolbar { padding: 10px; gap: 8px; }
-  .ngw-ubnt-search-wrap { flex: 1 1 100%; max-width: 100%; }
-  .ngw-ubnt-filters { width: 100%; }
-  .ngw-ubnt-filter-tab { flex: 1 1 auto; text-align: center; padding: 0 6px; font-size: 11.5px; }
-  .ngw-ubnt-last-sync { width: 100%; font-size: 11px; }
+  /* Compact search + compact Add Device side-by-side on mobile */
+  .ngw-ubnt-toolbar {
+    padding: 8px 10px;
+    gap: 7px;
+  }
+  .ngw-ubnt-search-wrap {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+  .ngw-ubnt-add-compact {
+    padding: 0 10px !important;
+    font-size: 11.5px !important;
+  }
   .ngw-ubnt-table-wrap { display: none; }
   .ngw-ubnt-cards { display: flex; }
   .ngw-ubnt-dots-btn { width: 34px; height: 34px; font-size: 15px !important; }
@@ -1298,53 +1251,22 @@ body.light .ngw-ubnt-toast {
 </style>
 
 <div class="ngw-ubnt-wrap" id="ngwUbntApp">
-  <!-- Header -->
+  <!-- Minimal Header -->
   <div class="ngw-ubnt-header">
     <div class="ngw-ubnt-title-group">
       <div class="ngw-ubnt-title-icon" aria-hidden="true">
         <i class="fa fa-rss"></i>
       </div>
       <div class="ngw-ubnt-title-text">
-        <h2><?= $ubntIsBn ? 'Ubiquiti ডিভাইস ও রেডিও লিংক মনিটরিং' : 'Ubiquiti Device Management — Radio Link'; ?></h2>
-        <div class="ngw-ubnt-subtitle">
-          <span class="ngw-ubnt-router-tag"><i class="fa fa-server"></i> <?= htmlspecialchars($ubntRouterLabel, ENT_QUOTES, 'UTF-8'); ?></span>
-          <span class="ngw-ubnt-live-indicator" id="ubntLiveIndicator">
-            <span class="ngw-ubnt-live-dot" id="ubntLiveDot"></span>
-            <span id="ubntLiveText"><?= $ubntIsBn ? 'সক্রিয় মনিটরিং চালু' : 'Active Page Monitoring'; ?></span>
-          </span>
-        </div>
+        <h2><?= $ubntIsBn ? 'ডিভাইস ম্যানেজমেন্ট' : 'Device Management'; ?></h2>
       </div>
-    </div>
-
-    <div class="ngw-ubnt-header-actions">
-      <label class="ngw-ubnt-interval-wrap" title="<?= $ubntIsBn ? 'পিং ইন্টারভাল' : 'Ping Interval'; ?>">
-        <i class="fa fa-clock-o"></i>
-        <select id="ubntIntervalSelect" <?= $ubntCanManage ? '' : 'disabled'; ?>>
-          <option value="15">15s</option>
-          <option value="30" selected>30s</option>
-          <option value="60">60s</option>
-          <option value="120">120s</option>
-        </select>
-      </label>
-
-      <button type="button" id="ubntRefreshBtn" class="ngw-ubnt-btn ngw-gl-raw">
-        <i class="fa fa-refresh" id="ubntRefreshIcon"></i>
-        <span><?= $ubntIsBn ? 'রিফ্রেশ' : 'Refresh'; ?></span>
-      </button>
-
-      <?php if ($ubntCanManage) { ?>
-      <button type="button" id="ubntAddBtn" class="ngw-ubnt-btn ngw-ubnt-btn-primary ngw-gl-raw">
-        <i class="fa fa-plus"></i>
-        <span><?= $ubntIsBn ? 'ডিভাইস যোগ করুন' : 'Add Device'; ?></span>
-      </button>
-      <?php } ?>
     </div>
   </div>
 
   <!-- Router Connection Alert Banner -->
   <div class="ngw-ubnt-banner" id="ubntConnBanner" role="alert">
     <div class="ngw-ubnt-banner-msg">
-      <i class="fa fa-exclamation-triangle" style="font-size:16px;flex-shrink:0;"></i>
+      <i class="fa fa-exclamation-triangle" style="font-size:15px;flex-shrink:0;"></i>
       <div>
         <strong id="ubntConnBannerTitle"><?= $ubntIsBn ? 'MikroTik রাউটার API সংযোগ বিচ্ছিন্ন:' : 'MikroTik Router API Connection Issue:'; ?></strong>
         <span id="ubntConnBannerText"></span>
@@ -1355,31 +1277,47 @@ body.light .ngw-ubnt-toast {
     </button>
   </div>
 
-  <!-- Top Summary KPIs -->
-  <div class="ngw-ubnt-kpis">
-    <div class="ngw-ubnt-kpi kpi-total">
-      <div>
+  <!-- 5 Clickable KPI Filter Cards -->
+  <div class="ngw-ubnt-kpis" id="ubntKpiFilters" role="group" aria-label="<?= $ubntIsBn ? 'ডিভাইস ফিল্টার' : 'Device Filters'; ?>">
+    <button type="button" class="ngw-ubnt-kpi kpi-total ngw-gl-raw is-active" data-kpi-filter="all" aria-pressed="true">
+      <div class="ngw-ubnt-kpi-info">
         <div class="ngw-ubnt-kpi-label"><?= $ubntIsBn ? 'মোট ডিভাইস' : 'Total Devices'; ?></div>
         <div class="ngw-ubnt-kpi-value" id="ubntKpiTotal">0</div>
       </div>
-      <div class="ngw-ubnt-kpi-icon" aria-hidden="true"><i class="fa fa-wifi"></i></div>
-    </div>
+      <div class="ngw-ubnt-kpi-icon" aria-hidden="true"><i class="fa fa-server"></i></div>
+    </button>
 
-    <div class="ngw-ubnt-kpi kpi-online">
-      <div>
-        <div class="ngw-ubnt-kpi-label"><?= $ubntIsBn ? 'অনলাইন ডিভাইস' : 'Online Devices'; ?></div>
+    <button type="button" class="ngw-ubnt-kpi kpi-online ngw-gl-raw" data-kpi-filter="online" aria-pressed="false">
+      <div class="ngw-ubnt-kpi-info">
+        <div class="ngw-ubnt-kpi-label"><?= $ubntIsBn ? 'অনলাইন' : 'Online'; ?></div>
         <div class="ngw-ubnt-kpi-value" id="ubntKpiOnline">0</div>
       </div>
       <div class="ngw-ubnt-kpi-icon" aria-hidden="true"><i class="fa fa-check-circle"></i></div>
-    </div>
+    </button>
 
-    <div class="ngw-ubnt-kpi kpi-offline">
-      <div>
-        <div class="ngw-ubnt-kpi-label"><?= $ubntIsBn ? 'অফলাইন ডিভাইস' : 'Offline Devices'; ?></div>
+    <button type="button" class="ngw-ubnt-kpi kpi-offline ngw-gl-raw" data-kpi-filter="offline" aria-pressed="false">
+      <div class="ngw-ubnt-kpi-info">
+        <div class="ngw-ubnt-kpi-label"><?= $ubntIsBn ? 'অফলাইন' : 'Offline'; ?></div>
         <div class="ngw-ubnt-kpi-value" id="ubntKpiOffline">0</div>
       </div>
       <div class="ngw-ubnt-kpi-icon" aria-hidden="true"><i class="fa fa-times-circle"></i></div>
-    </div>
+    </button>
+
+    <button type="button" class="ngw-ubnt-kpi kpi-radio ngw-gl-raw" data-kpi-filter="radio_link" aria-pressed="false">
+      <div class="ngw-ubnt-kpi-info">
+        <div class="ngw-ubnt-kpi-label"><?= $ubntIsBn ? 'রেডিও লিংক' : 'Radio Link'; ?></div>
+        <div class="ngw-ubnt-kpi-value" id="ubntKpiRadio">0</div>
+      </div>
+      <div class="ngw-ubnt-kpi-icon" aria-hidden="true"><i class="fa fa-rss"></i></div>
+    </button>
+
+    <button type="button" class="ngw-ubnt-kpi kpi-ap ngw-gl-raw" data-kpi-filter="ap" aria-pressed="false">
+      <div class="ngw-ubnt-kpi-info">
+        <div class="ngw-ubnt-kpi-label"><?= $ubntIsBn ? 'এক্সেস পয়েন্ট (AP)' : 'Access Point (AP)'; ?></div>
+        <div class="ngw-ubnt-kpi-value" id="ubntKpiAp">0</div>
+      </div>
+      <div class="ngw-ubnt-kpi-icon" aria-hidden="true"><i class="fa fa-wifi"></i></div>
+    </button>
   </div>
 
   <!-- Device List Panel -->
@@ -1387,17 +1325,15 @@ body.light .ngw-ubnt-toast {
     <div class="ngw-ubnt-toolbar">
       <div class="ngw-ubnt-search-wrap">
         <i class="fa fa-search"></i>
-        <input type="text" id="ubntSearchInput" placeholder="<?= $ubntIsBn ? 'ডিভাইসের নাম, IP বা বিবরণ খুঁজুন...' : 'Search device name, IP address, or note...'; ?>" autocomplete="off">
+        <input type="text" id="ubntSearchInput" placeholder="<?= $ubntIsBn ? 'নাম, IP বা ভেন্ডর খুঁজুন...' : 'Search name, IP, MAC, vendor...'; ?>" autocomplete="off">
       </div>
 
-      <div class="ngw-ubnt-filters" id="ubntStatusFilters">
-        <button type="button" class="ngw-ubnt-filter-tab ngw-gl-raw is-active" data-filter="all"><?= $ubntIsBn ? 'সব' : 'All'; ?></button>
-        <button type="button" class="ngw-ubnt-filter-tab ngw-gl-raw" data-filter="online"><?= $ubntIsBn ? 'অনলাইন' : 'Online'; ?></button>
-        <button type="button" class="ngw-ubnt-filter-tab ngw-gl-raw" data-filter="offline"><?= $ubntIsBn ? 'অফলাইন' : 'Offline'; ?></button>
-        <button type="button" class="ngw-ubnt-filter-tab ngw-gl-raw" data-filter="disabled"><?= $ubntIsBn ? 'বন্ধ' : 'Disabled'; ?></button>
-      </div>
-
-      <div class="ngw-ubnt-last-sync" id="ubntLastSyncText">--</div>
+      <?php if ($ubntCanManage) { ?>
+      <button type="button" id="ubntAddBtn" class="ngw-ubnt-btn ngw-ubnt-btn-primary ngw-ubnt-add-compact ngw-gl-raw">
+        <i class="fa fa-plus"></i>
+        <span><?= $ubntIsBn ? 'ডিভাইস যোগ করুন' : 'Add Device'; ?></span>
+      </button>
+      <?php } ?>
     </div>
 
     <!-- Desktop Table -->
@@ -1427,8 +1363,8 @@ body.light .ngw-ubnt-toast {
     <!-- Empty State -->
     <div class="ngw-ubnt-empty" id="ubntEmptyState" style="display:none;">
       <div class="ngw-ubnt-empty-icon"><i class="fa fa-rss"></i></div>
-      <h4 id="ubntEmptyTitle"><?= $ubntIsBn ? 'কোনো Ubiquiti ডিভাইস যোগ করা হয়নি' : 'No Ubiquiti devices added yet'; ?></h4>
-      <p id="ubntEmptySub"><?= $ubntIsBn ? 'এই রাউটারের নেটওয়ার্কে থাকা Ubiquiti রেডিও ডিভাইসের Static IP যোগ করুন, তারপর রাউটারের API সংযোগ দিয়ে লাইভ স্ট্যাটাস মনিটর করুন।' : 'Add static IP addresses of Ubiquiti radio link devices reachable from this MikroTik router to monitor live uptime and downtime.'; ?></p>
+      <h4 id="ubntEmptyTitle"><?= $ubntIsBn ? 'কোনো ডিভাইস যোগ করা হয়নি' : 'No devices added yet'; ?></h4>
+      <p id="ubntEmptySub"><?= $ubntIsBn ? 'এই রাউটারের নেটওয়ার্কে থাকা Radio Link বা Access Point (AP) ডিভাইসের Static IP যোগ করুন।' : 'Add static IP addresses of Radio Link or Access Point (AP) devices reachable from this MikroTik router.'; ?></p>
       <?php if ($ubntCanManage) { ?>
       <button type="button" id="ubntEmptyAddBtn" class="ngw-ubnt-btn ngw-ubnt-btn-primary ngw-gl-raw">
         <i class="fa fa-plus"></i> <?= $ubntIsBn ? 'প্রথম ডিভাইস যোগ করুন' : 'Add First Device'; ?>
@@ -1442,7 +1378,7 @@ body.light .ngw-ubnt-toast {
 <div class="ngw-ubnt-modal-backdrop" id="ubntFormModal" role="dialog" aria-modal="true" aria-labelledby="ubntFormModalTitle">
   <div class="ngw-ubnt-modal">
     <div class="ngw-ubnt-modal-head">
-      <h3 id="ubntFormModalTitle"><i class="fa fa-plus-circle"></i> <span><?= $ubntIsBn ? 'নতুন Ubiquiti ডিভাইস যোগ করুন' : 'Add Ubiquiti Device'; ?></span></h3>
+      <h3 id="ubntFormModalTitle"><i class="fa fa-plus-circle"></i> <span><?= $ubntIsBn ? 'নতুন ডিভাইস যোগ করুন' : 'Add Device'; ?></span></h3>
       <button type="button" class="ngw-ubnt-modal-close ngw-gl-raw" data-close-modal="ubntFormModal" aria-label="Close">&times;</button>
     </div>
     <form id="ubntDeviceForm" novalidate>
@@ -1451,8 +1387,16 @@ body.light .ngw-ubnt-toast {
         <input type="hidden" id="ubntFieldId" value="">
 
         <div class="ngw-ubnt-field">
+          <label for="ubntFieldCategory"><?= $ubntIsBn ? 'ডিভাইস ক্যাটাগরি *' : 'Device Category *'; ?></label>
+          <select id="ubntFieldCategory">
+            <option value="radio_link"><?= $ubntIsBn ? 'রেডিও লিংক (Radio Link)' : 'Radio Link'; ?></option>
+            <option value="ap"><?= $ubntIsBn ? 'এক্সেস পয়েন্ট (Access Point / AP)' : 'Access Point (AP)'; ?></option>
+          </select>
+        </div>
+
+        <div class="ngw-ubnt-field">
           <label for="ubntFieldName"><?= $ubntIsBn ? 'ডিভাইসের নাম *' : 'Device Name *'; ?></label>
-          <input type="text" id="ubntFieldName" maxlength="80" placeholder="e.g. North Tower LiteBeam 5AC" required>
+          <input type="text" id="ubntFieldName" maxlength="80" placeholder="e.g. North Tower LiteBeam / Bazar AP-01" required>
         </div>
 
         <div class="ngw-ubnt-field">
@@ -1462,7 +1406,7 @@ body.light .ngw-ubnt-toast {
 
         <div class="ngw-ubnt-field">
           <label for="ubntFieldDesc"><?= $ubntIsBn ? 'বিবরণ (ঐচ্ছিক)' : 'Description (Optional)'; ?></label>
-          <textarea id="ubntFieldDesc" rows="2" maxlength="255" placeholder="e.g. Point-to-Point Backhaul — 3.8 km link"></textarea>
+          <textarea id="ubntFieldDesc" rows="2" maxlength="255" placeholder="e.g. PtP Backhaul / Outdoor Hotspot AP"></textarea>
         </div>
 
         <div class="ngw-ubnt-field-row">
@@ -1513,8 +1457,28 @@ body.light .ngw-ubnt-toast {
           <div class="ngw-ubnt-detail-val" id="ubntDetName">--</div>
         </div>
         <div class="ngw-ubnt-detail-box">
+          <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'ক্যাটাগরি' : 'Category'; ?></div>
+          <div class="ngw-ubnt-detail-val" id="ubntDetCategory">--</div>
+        </div>
+        <div class="ngw-ubnt-detail-box">
           <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'আইপি অ্যাড্রেস' : 'IP Address'; ?></div>
           <div class="ngw-ubnt-detail-val ngw-ubnt-mono" id="ubntDetIp">--</div>
+        </div>
+        <div class="ngw-ubnt-detail-box">
+          <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'ম্যাক অ্যাড্রেস' : 'MAC Address'; ?></div>
+          <div class="ngw-ubnt-detail-val ngw-ubnt-mono" id="ubntDetMac">--</div>
+        </div>
+        <div class="ngw-ubnt-detail-box">
+          <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'ভেন্ডর / ব্র্যান্ড' : 'Vendor'; ?></div>
+          <div class="ngw-ubnt-detail-val" id="ubntDetVendor">--</div>
+        </div>
+        <div class="ngw-ubnt-detail-box">
+          <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'ডিভাইস মডেল' : 'Device Model'; ?></div>
+          <div class="ngw-ubnt-detail-val" id="ubntDetModel">--</div>
+        </div>
+        <div class="ngw-ubnt-detail-box">
+          <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'ফার্মওয়্যার ভার্সন' : 'Firmware Version'; ?></div>
+          <div class="ngw-ubnt-detail-val ngw-ubnt-mono" id="ubntDetFirmware">--</div>
         </div>
         <div class="ngw-ubnt-detail-box">
           <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'স্ট্যাটাস' : 'Status'; ?></div>
@@ -1532,17 +1496,13 @@ body.light .ngw-ubnt-toast {
           <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'আপ টাইম (পাওয়ার অন)' : 'Uptime (Power-On)'; ?></div>
           <div class="ngw-ubnt-detail-val ngw-ubnt-mono" id="ubntDetPowerUptime">--</div>
         </div>
-        <div class="ngw-ubnt-detail-box">
-          <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'ডিভাইস মডেল' : 'Device Model'; ?></div>
-          <div class="ngw-ubnt-detail-val" id="ubntDetModel">--</div>
-        </div>
-        <div class="ngw-ubnt-detail-box">
-          <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'ফার্মওয়্যার ভার্সন' : 'Firmware Version'; ?></div>
-          <div class="ngw-ubnt-detail-val ngw-ubnt-mono" id="ubntDetFirmware">--</div>
-        </div>
         <div class="ngw-ubnt-detail-box" id="ubntDetRadioWrap" style="display:none;">
-          <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'রেডিও মোড ও সিগন্যাল' : 'Radio Mode & Signal'; ?></div>
+          <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'রেডিও / সিগন্যাল / CCQ' : 'Radio / Signal / CCQ'; ?></div>
           <div class="ngw-ubnt-detail-val ngw-ubnt-mono" id="ubntDetRadio">--</div>
+        </div>
+        <div class="ngw-ubnt-detail-box" id="ubntDetLinkWrap" style="display:none;">
+          <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'SSID / ফ্রিকোয়েন্সি / স্পিড' : 'SSID / Frequency / TX-RX Rate'; ?></div>
+          <div class="ngw-ubnt-detail-val ngw-ubnt-mono" id="ubntDetLink">--</div>
         </div>
         <div class="ngw-ubnt-detail-box">
           <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'সর্বশেষ সংযুক্ত সময়' : 'Last Connected'; ?></div>
@@ -1558,12 +1518,12 @@ body.light .ngw-ubnt-toast {
         </div>
       </div>
 
-      <div id="ubntDetSnmpHint" class="ngw-ubnt-detail-notice" style="margin-bottom:14px;">
+      <div id="ubntDetSnmpHint" class="ngw-ubnt-detail-notice" style="margin-bottom:12px;">
         <i class="fa fa-info-circle" style="margin-top:2px;flex-shrink:0;"></i>
-        <span><?= $ubntIsBn ? 'ডিভাইসের আসল মডেল, ফার্মওয়্যার, পাওয়ার-অন আপ টাইম ও AP-Station কানেকশন টাইম স্বয়ংক্রিয়ভাবে দেখতে Ubiquiti রেডিওর Services মেনু থেকে SNMP Agent (v1) চালু করুন।' : 'To auto-fetch Device Model, Firmware, Power-On Uptime, and AP-Station Connection Time via MikroTik, enable SNMP Agent (v1) under Services on the Ubiquiti radio.'; ?></span>
+        <span><?= $ubntIsBn ? 'মডেল, ফার্মওয়্যার, পাওয়ার-অন আপ টাইম, সিগন্যাল ও কানেকশন টাইম স্বয়ংক্রিয়ভাবে পেতে ডিভাইসে SNMP (v1/v2c) চালু রাখুন।' : 'Enable SNMP (v1/v2c) on the device to auto-fetch Device Model, Firmware, Power-On Uptime, Signal, and Link Metrics via MikroTik.'; ?></span>
       </div>
 
-      <div id="ubntDetDescWrap" class="ngw-ubnt-detail-box" style="margin-bottom:14px;display:none;">
+      <div id="ubntDetDescWrap" class="ngw-ubnt-detail-box" style="margin-bottom:12px;display:none;">
         <div class="ngw-ubnt-detail-lbl"><?= $ubntIsBn ? 'বিবরণ' : 'Description'; ?></div>
         <div class="ngw-ubnt-detail-val" style="font-weight:500;font-size:12.5px;" id="ubntDetDesc"></div>
       </div>
@@ -1589,7 +1549,7 @@ body.light .ngw-ubnt-toast {
 <div class="ngw-ubnt-modal-backdrop" id="ubntDeleteModal" role="dialog" aria-modal="true" aria-labelledby="ubntDeleteTitle">
   <div class="ngw-ubnt-modal" style="max-width:420px;">
     <div class="ngw-ubnt-modal-head">
-      <h3 id="ubntDeleteTitle"><i class="fa fa-trash" style="color:#f87171;"></i> <?= $ubntIsBn ? 'ডিভাইস মুছে ফেলবেন?' : 'Delete Ubiquiti Device?'; ?></h3>
+      <h3 id="ubntDeleteTitle"><i class="fa fa-trash" style="color:#f87171;"></i> <?= $ubntIsBn ? 'ডিভাইস মুছে ফেলবেন?' : 'Delete Device?'; ?></h3>
       <button type="button" class="ngw-ubnt-modal-close ngw-gl-raw" data-close-modal="ubntDeleteModal" aria-label="Close">&times;</button>
     </div>
     <div class="ngw-ubnt-modal-body">
@@ -1625,7 +1585,7 @@ body.light .ngw-ubnt-toast {
     apiUrl: './ubiquiti/api.php'
   };
 
-  // Portal modals, floating three-dot action menu, and toast to document.body to prevent clipping across all 4 UIs (especially Crystal Glass)
+  // Portal modals, floating three-dot action menu, and toast to document.body (immune to backdrop-filter/overflow clipping across all 4 UIs)
   ['ubntFormModal', 'ubntDetailsModal', 'ubntDeleteModal', 'ubntActionMenu', 'ubntToast'].forEach(function(id){
     var el = document.getElementById(id);
     if (el && el.parentNode !== document.body) {
@@ -1633,10 +1593,13 @@ body.light .ngw-ubnt-toast {
     }
   });
 
+  var FAST_POLL_SEC = 10;
+  var BACKOFF_POLL_SEC = 15;
+
   var state = {
     devices: [],
-    summary: { total: 0, online: 0, offline: 0, disabled: 0, unknown: 0 },
-    pollIntervalSec: 30,
+    summary: { total: 0, online: 0, offline: 0, disabled: 0, unknown: 0, radio_link: 0, ap: 0 },
+    pollIntervalSec: FAST_POLL_SEC,
     failureThreshold: 3,
     filter: 'all',
     search: '',
@@ -1644,6 +1607,7 @@ body.light .ngw-ubnt-toast {
     pollInFlight: false,
     pollTimer: null,
     pollAbort: null,
+    lastPollError: false,
     pageAlive: true,
     detailDeviceId: null,
     deleteDeviceId: null,
@@ -1653,23 +1617,19 @@ body.light .ngw-ubnt-toast {
   };
 
   var els = {
-    intervalSelect: document.getElementById('ubntIntervalSelect'),
-    refreshBtn: document.getElementById('ubntRefreshBtn'),
-    refreshIcon: document.getElementById('ubntRefreshIcon'),
     addBtn: document.getElementById('ubntAddBtn'),
     emptyAddBtn: document.getElementById('ubntEmptyAddBtn'),
     connBanner: document.getElementById('ubntConnBanner'),
     connBannerTitle: document.getElementById('ubntConnBannerTitle'),
     connBannerText: document.getElementById('ubntConnBannerText'),
     retryConnBtn: document.getElementById('ubntRetryConnBtn'),
-    liveDot: document.getElementById('ubntLiveDot'),
-    liveText: document.getElementById('ubntLiveText'),
+    kpiFilters: document.getElementById('ubntKpiFilters'),
     kpiTotal: document.getElementById('ubntKpiTotal'),
     kpiOnline: document.getElementById('ubntKpiOnline'),
     kpiOffline: document.getElementById('ubntKpiOffline'),
+    kpiRadio: document.getElementById('ubntKpiRadio'),
+    kpiAp: document.getElementById('ubntKpiAp'),
     searchInput: document.getElementById('ubntSearchInput'),
-    statusFilters: document.getElementById('ubntStatusFilters'),
-    lastSyncText: document.getElementById('ubntLastSyncText'),
     tableBody: document.getElementById('ubntTableBody'),
     mobileCards: document.getElementById('ubntMobileCards'),
     emptyState: document.getElementById('ubntEmptyState'),
@@ -1680,6 +1640,7 @@ body.light .ngw-ubnt-toast {
     deviceForm: document.getElementById('ubntDeviceForm'),
     formError: document.getElementById('ubntFormError'),
     fieldId: document.getElementById('ubntFieldId'),
+    fieldCategory: document.getElementById('ubntFieldCategory'),
     fieldName: document.getElementById('ubntFieldName'),
     fieldIp: document.getElementById('ubntFieldIp'),
     fieldDesc: document.getElementById('ubntFieldDesc'),
@@ -1692,15 +1653,20 @@ body.light .ngw-ubnt-toast {
     detGapNotice: document.getElementById('ubntDetGapNotice'),
     detGapText: document.getElementById('ubntDetGapText'),
     detName: document.getElementById('ubntDetName'),
+    detCategory: document.getElementById('ubntDetCategory'),
     detIp: document.getElementById('ubntDetIp'),
+    detMac: document.getElementById('ubntDetMac'),
+    detVendor: document.getElementById('ubntDetVendor'),
+    detModel: document.getElementById('ubntDetModel'),
+    detFirmware: document.getElementById('ubntDetFirmware'),
     detStatus: document.getElementById('ubntDetStatus'),
     detRtt: document.getElementById('ubntDetRtt'),
     detConnTime: document.getElementById('ubntDetConnTime'),
     detPowerUptime: document.getElementById('ubntDetPowerUptime'),
-    detModel: document.getElementById('ubntDetModel'),
-    detFirmware: document.getElementById('ubntDetFirmware'),
     detRadioWrap: document.getElementById('ubntDetRadioWrap'),
     detRadio: document.getElementById('ubntDetRadio'),
+    detLinkWrap: document.getElementById('ubntDetLinkWrap'),
+    detLink: document.getElementById('ubntDetLink'),
     detLastConn: document.getElementById('ubntDetLastConn'),
     detLastDisc: document.getElementById('ubntDetLastDisc'),
     detDowntime: document.getElementById('ubntDetDowntime'),
@@ -1733,6 +1699,14 @@ body.light .ngw-ubnt-toast {
       return url.trim();
     }
     return '';
+  }
+
+  function categoryLabel(cat, shortMode) {
+    if (cat === 'ap') {
+      if (shortMode) return 'AP';
+      return CFG.isBn ? 'এক্সেস পয়েন্ট (AP)' : 'Access Point (AP)';
+    }
+    return CFG.isBn ? 'রেডিও লিংক' : 'Radio Link';
   }
 
   function formatTs(unixSec) {
@@ -1777,12 +1751,6 @@ body.light .ngw-ubnt-toast {
     }, 3200);
   }
 
-  function setLiveIndicator(mode, text) {
-    if (!els.liveDot || !els.liveText) return;
-    els.liveDot.className = 'ngw-ubnt-live-dot' + (mode ? (' ' + mode) : '');
-    els.liveText.textContent = text;
-  }
-
   function showConnBanner(errMsg, isRouterError) {
     if (!els.connBanner) return;
     if (errMsg) {
@@ -1794,18 +1762,22 @@ body.light .ngw-ubnt-toast {
       }
       els.connBannerText.textContent = errMsg;
       els.connBanner.classList.add('is-visible');
-      setLiveIndicator('is-error', CFG.isBn ? 'রাউটার API বিচ্ছিন্ন' : 'Router API Disconnected');
     } else {
       els.connBanner.classList.remove('is-visible');
     }
   }
 
-  function openModal(el) {
-    if (el) el.classList.add('is-open');
-  }
+  function openModal(el) { if (el) el.classList.add('is-open'); }
+  function closeModal(el) { if (el) el.classList.remove('is-open'); }
 
-  function closeModal(el) {
-    if (el) el.classList.remove('is-open');
+  function syncKpiFilterActiveUI() {
+    if (!els.kpiFilters) return;
+    var cards = els.kpiFilters.querySelectorAll('[data-kpi-filter]');
+    for (var i = 0; i < cards.length; i++) {
+      var match = (cards[i].getAttribute('data-kpi-filter') === state.filter);
+      cards[i].classList.toggle('is-active', match);
+      cards[i].setAttribute('aria-pressed', match ? 'true' : 'false');
+    }
   }
 
   function statusBadgeHtml(d) {
@@ -1875,13 +1847,13 @@ body.light .ngw-ubnt-toast {
   function getFilteredDevices() {
     var q = state.search.trim().toLowerCase();
     return state.devices.filter(function(d){
-      if (state.filter !== 'all') {
-        if (state.filter === 'disabled' && d.current_status !== 'disabled') return false;
-        if (state.filter === 'online' && d.current_status !== 'online') return false;
-        if (state.filter === 'offline' && d.current_status !== 'offline') return false;
-      }
+      var cat = (d.category === 'ap') ? 'ap' : 'radio_link';
+      if (state.filter === 'online' && d.current_status !== 'online') return false;
+      if (state.filter === 'offline' && d.current_status !== 'offline') return false;
+      if (state.filter === 'radio_link' && cat !== 'radio_link') return false;
+      if (state.filter === 'ap' && cat !== 'ap') return false;
       if (q !== '') {
-        var hay = (d.name + ' ' + d.ip_address + ' ' + (d.description || '')).toLowerCase();
+        var hay = (d.name + ' ' + d.ip_address + ' ' + (d.mac_address || '') + ' ' + (d.vendor || '') + ' ' + (d.device_model || '') + ' ' + (d.description || '') + ' ' + cat).toLowerCase();
         if (hay.indexOf(q) === -1) return false;
       }
       return true;
@@ -1959,7 +1931,6 @@ body.light .ngw-ubnt-toast {
 
     closeActionMenu();
 
-    // Ensure menu is portaled directly on document.body (immune to backdrop-filter/overflow stacking)
     if (els.actionMenu.parentNode !== document.body) {
       document.body.appendChild(els.actionMenu);
     }
@@ -1999,9 +1970,20 @@ body.light .ngw-ubnt-toast {
 
   function render() {
     closeActionMenu();
+    syncKpiFilterActiveUI();
+
+    var radioCount = (typeof state.summary.radio_link === 'number')
+      ? state.summary.radio_link
+      : state.devices.filter(function(x){ return x.category !== 'ap'; }).length;
+    var apCount = (typeof state.summary.ap === 'number')
+      ? state.summary.ap
+      : state.devices.filter(function(x){ return x.category === 'ap'; }).length;
+
     els.kpiTotal.textContent = String(state.summary.total || 0);
     els.kpiOnline.textContent = String(state.summary.online || 0);
     els.kpiOffline.textContent = String(state.summary.offline || 0);
+    if (els.kpiRadio) els.kpiRadio.textContent = String(radioCount);
+    if (els.kpiAp) els.kpiAp.textContent = String(apCount);
 
     var filtered = getFilteredDevices();
     if (filtered.length === 0) {
@@ -2010,11 +1992,11 @@ body.light .ngw-ubnt-toast {
       els.emptyState.style.display = 'block';
       if (state.devices.length > 0) {
         els.emptyTitle.textContent = CFG.isBn ? 'কোনো মিল পাওয়া যায়নি' : 'No matching devices found';
-        els.emptySub.textContent = CFG.isBn ? 'সার্চ টেক্সট বা স্ট্যাটাস ফিল্টার পরিবর্তন করে আবার দেখুন।' : 'Try adjusting your search query or status filter.';
+        els.emptySub.textContent = CFG.isBn ? 'অন্য ফিল্টার বা সার্চ টেক্সট দিয়ে আবার চেষ্টা করুন।' : 'Try selecting another box or clearing your search query.';
         if (els.emptyAddBtn) els.emptyAddBtn.style.display = 'none';
       } else {
-        els.emptyTitle.textContent = CFG.isBn ? 'কোনো Ubiquiti ডিভাইস যোগ করা হয়নি' : 'No Ubiquiti devices added yet';
-        els.emptySub.textContent = CFG.isBn ? 'এই রাউটারের নেটওয়ার্কে থাকা Ubiquiti রেডিও ডিভাইসের Static IP যোগ করুন, তারপর রাউটারের API সংযোগ দিয়ে লাইভ স্ট্যাটাস মনিটর করুন।' : 'Add static IP addresses of Ubiquiti radio link devices reachable from this MikroTik router to monitor live uptime and downtime.';
+        els.emptyTitle.textContent = CFG.isBn ? 'কোনো ডিভাইস যোগ করা হয়নি' : 'No devices added yet';
+        els.emptySub.textContent = CFG.isBn ? 'এই রাউটারের নেটওয়ার্কে থাকা Radio Link বা Access Point (AP) ডিভাইসের Static IP যোগ করুন।' : 'Add static IP addresses of Radio Link or Access Point (AP) devices reachable from this MikroTik router.';
         if (els.emptyAddBtn) els.emptyAddBtn.style.display = 'inline-flex';
       }
       return;
@@ -2026,6 +2008,8 @@ body.light .ngw-ubnt-toast {
     var cardsHtml = '';
 
     filtered.forEach(function(d){
+      var cat = (d.category === 'ap') ? 'ap' : 'radio_link';
+      var catChip = '<span class="ngw-ubnt-cat-chip cat-' + cat + '">' + esc(categoryLabel(cat, true)) + '</span>';
       var descLine = d.description ? ('<div class="ngw-ubnt-dev-desc" title="' + esc(d.description) + '">' + esc(d.description) + '</div>') : '';
       var staleNote = d.is_stale_observation ? ('<span class="ngw-ubnt-time-sub">' + (CFG.isBn ? 'সর্বশেষ পর্যবেক্ষিত' : 'Last observed') + '</span>') : '';
       var badge = statusBadgeHtml(d);
@@ -2035,7 +2019,7 @@ body.light .ngw-ubnt-toast {
       var actions = renderActionsHtml(d);
 
       rowsHtml += '<tr>' +
-        '<td><div class="ngw-ubnt-dev-name">' + esc(d.name) + '</div>' + descLine + '</td>' +
+        '<td><div class="ngw-ubnt-dev-title-row"><span class="ngw-ubnt-dev-name">' + esc(d.name) + '</span>' + catChip + '</div>' + descLine + '</td>' +
         '<td class="ngw-ubnt-mono">' + esc(d.ip_address) + '</td>' +
         '<td class="ngw-ubnt-time-cell ngw-ubnt-mono">' + connTime + '</td>' +
         '<td class="ngw-ubnt-time-cell ngw-ubnt-mono">' + upTime + '</td>' +
@@ -2047,7 +2031,7 @@ body.light .ngw-ubnt-toast {
       cardsHtml += '<div class="ngw-ubnt-card">' +
         '<div class="ngw-ubnt-card-top">' +
           '<div style="min-width:0;flex:1 1 auto;">' +
-            '<div class="ngw-ubnt-dev-name">' + esc(d.name) + '</div>' +
+            '<div class="ngw-ubnt-dev-title-row"><span class="ngw-ubnt-dev-name">' + esc(d.name) + '</span>' + catChip + '</div>' +
             '<div class="ngw-ubnt-mono" style="margin-top:2px;color:var(--ubnt-muted);">' + esc(d.ip_address) + '</div>' +
             descLine +
           '</div>' +
@@ -2073,14 +2057,7 @@ body.light .ngw-ubnt-toast {
     if (Array.isArray(data.devices)) state.devices = data.devices;
     if (data.summary) state.summary = data.summary;
     if (data.settings) {
-      state.pollIntervalSec = parseInt(data.settings.poll_interval_seconds, 10) || 30;
       state.failureThreshold = parseInt(data.settings.failure_threshold, 10) || 3;
-      if (els.intervalSelect) {
-        var optVal = String(state.pollIntervalSec);
-        if (els.intervalSelect.querySelector('option[value="' + optVal + '"]')) {
-          els.intervalSelect.value = optVal;
-        }
-      }
     }
     state.loading = false;
     render();
@@ -2130,31 +2107,20 @@ body.light .ngw-ubnt-toast {
 
   function scheduleNextPoll() {
     stopPollTimer();
-    if (!state.pageAlive || document.hidden) {
-      setLiveIndicator('is-paused', CFG.isBn ? 'ট্যাব লুকানো — মনিটরিং বিরতিতে' : 'Paused (Tab Hidden)');
-      return;
-    }
-    var ms = Math.max(10, state.pollIntervalSec) * 1000;
+    if (!state.pageAlive || document.hidden) return;
+    var sec = state.lastPollError ? BACKOFF_POLL_SEC : FAST_POLL_SEC;
     state.pollTimer = setTimeout(function(){
       runPollCycle(false);
-    }, ms);
+    }, sec * 1000);
   }
 
   function runPollCycle(isManual) {
     if (!state.pageAlive) return;
-    if (!isManual && document.hidden) {
-      setLiveIndicator('is-paused', CFG.isBn ? 'ট্যাব লুকানো — মনিটরিং বিরতিতে' : 'Paused (Tab Hidden)');
-      return;
-    }
-    if (state.pollInFlight) {
-      return;
-    }
+    if (!isManual && document.hidden) return;
+    if (state.pollInFlight) return;
 
     stopPollTimer();
     state.pollInFlight = true;
-    if (els.refreshBtn) els.refreshBtn.disabled = true;
-    if (els.refreshIcon) els.refreshIcon.classList.add('fa-spin');
-    setLiveIndicator('is-checking', CFG.isBn ? 'MikroTik রাউটার দিয়ে পিং চলছে...' : 'Pinging via MikroTik Router...');
 
     var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     state.pollAbort = ctrl;
@@ -2163,20 +2129,18 @@ body.light .ngw-ubnt-toast {
       .then(function(res){
         if (!state.pageAlive) return;
         if (!res || !res.ok) {
+          state.lastPollError = true;
           showConnBanner((res && res.error) ? res.error : 'Unable to reach monitoring endpoint.', false);
           return;
         }
         applyListPayload(res);
         if (res.router_connected === false) {
+          state.lastPollError = true;
           showConnBanner(res.router_error || 'MikroTik router API connection failed.', true);
         } else {
+          state.lastPollError = false;
           showConnBanner('');
-          setLiveIndicator('', (CFG.isBn ? 'সক্রিয় মনিটরিং (' : 'Live Monitoring (') + state.pollIntervalSec + 's)');
-          if (els.lastSyncText) {
-            els.lastSyncText.textContent = (CFG.isBn ? 'শেষ চেক: ' : 'Last checked: ') + formatTs(res.server_time || Math.floor(Date.now() / 1000));
-          }
         }
-        // Keep open details modal in sync if open
         if (state.detailDeviceId && els.detailsModal.classList.contains('is-open')) {
           loadDeviceDetails(state.detailDeviceId, true);
         }
@@ -2184,13 +2148,12 @@ body.light .ngw-ubnt-toast {
       .catch(function(err){
         if (err && err.name === 'AbortError') return;
         if (!state.pageAlive) return;
+        state.lastPollError = true;
         showConnBanner(CFG.isBn ? 'সার্ভারের সাথে সংযোগে সমস্যা হয়েছে।' : 'Network request failed while polling router.', false);
       })
       .finally(function(){
         state.pollInFlight = false;
         state.pollAbort = null;
-        if (els.refreshBtn) els.refreshBtn.disabled = false;
-        if (els.refreshIcon) els.refreshIcon.classList.remove('fa-spin');
         if (state.pageAlive && !document.hidden) {
           scheduleNextPoll();
         }
@@ -2203,23 +2166,21 @@ body.light .ngw-ubnt-toast {
         if (!state.pageAlive) return;
         if (res && res.ok) {
           applyListPayload(res);
-          // Immediately run active-page poll if there are enabled devices
           var hasEnabled = state.devices.some(function(d){ return d.is_enabled; });
           if (hasEnabled) {
             runPollCycle(false);
           } else {
-            setLiveIndicator('', (CFG.isBn ? 'সক্রিয় মনিটরিং (' : 'Live Monitoring (') + state.pollIntervalSec + 's)');
             scheduleNextPoll();
           }
         } else {
-          showConnBanner((res && res.error) ? res.error : 'Failed to load Ubiquiti devices.', false);
+          showConnBanner((res && res.error) ? res.error : 'Failed to load devices.', false);
           state.loading = false;
           render();
         }
       })
       .catch(function(){
         if (!state.pageAlive) return;
-        showConnBanner('Failed to load Ubiquiti devices from server.', false);
+        showConnBanner('Failed to load devices from server.', false);
         state.loading = false;
         render();
       });
@@ -2227,6 +2188,9 @@ body.light .ngw-ubnt-toast {
 
   function openAddModal() {
     els.fieldId.value = '';
+    if (els.fieldCategory) {
+      els.fieldCategory.value = (state.filter === 'ap') ? 'ap' : 'radio_link';
+    }
     els.fieldName.value = '';
     els.fieldIp.value = '';
     els.fieldDesc.value = '';
@@ -2235,7 +2199,7 @@ body.light .ngw-ubnt-toast {
     if (els.fieldSnmp) els.fieldSnmp.value = 'public';
     els.formError.classList.remove('is-visible');
     els.formError.textContent = '';
-    els.formModalTitle.innerHTML = '<i class="fa fa-plus-circle"></i> <span>' + (CFG.isBn ? 'নতুন Ubiquiti ডিভাইস যোগ করুন' : 'Add Ubiquiti Device') + '</span>';
+    els.formModalTitle.innerHTML = '<i class="fa fa-plus-circle"></i> <span>' + (CFG.isBn ? 'নতুন ডিভাইস যোগ করুন' : 'Add Device') + '</span>';
     openModal(els.formModal);
     setTimeout(function(){ els.fieldName.focus(); }, 40);
   }
@@ -2244,6 +2208,7 @@ body.light .ngw-ubnt-toast {
     var d = state.devices.find(function(x){ return x.id === deviceId; });
     if (!d) return;
     els.fieldId.value = String(d.id);
+    if (els.fieldCategory) els.fieldCategory.value = (d.category === 'ap') ? 'ap' : 'radio_link';
     els.fieldName.value = d.name || '';
     els.fieldIp.value = d.ip_address || '';
     els.fieldDesc.value = d.description || '';
@@ -2252,7 +2217,7 @@ body.light .ngw-ubnt-toast {
     if (els.fieldSnmp) els.fieldSnmp.value = d.snmp_community || 'public';
     els.formError.classList.remove('is-visible');
     els.formError.textContent = '';
-    els.formModalTitle.innerHTML = '<i class="fa fa-pencil"></i> <span>' + (CFG.isBn ? 'Ubiquiti ডিভাইস এডিট করুন' : 'Edit Ubiquiti Device') + '</span>';
+    els.formModalTitle.innerHTML = '<i class="fa fa-pencil"></i> <span>' + (CFG.isBn ? 'ডিভাইস এডিট করুন' : 'Edit Device') + '</span>';
     openModal(els.formModal);
     setTimeout(function(){ els.fieldName.focus(); }, 40);
   }
@@ -2261,7 +2226,14 @@ body.light .ngw-ubnt-toast {
     state.detailDeviceId = d.id;
     els.detTitleText.textContent = d.name;
     els.detName.textContent = d.name;
+    if (els.detCategory) {
+      els.detCategory.textContent = categoryLabel(d.category === 'ap' ? 'ap' : 'radio_link', false);
+    }
     els.detIp.textContent = d.ip_address;
+    if (els.detMac) els.detMac.textContent = d.mac_address ? d.mac_address : '--';
+    if (els.detVendor) els.detVendor.textContent = d.vendor ? d.vendor : '--';
+    els.detModel.textContent = d.device_model ? d.device_model : '--';
+    els.detFirmware.textContent = d.firmware_version ? d.firmware_version : '--';
     els.detStatus.innerHTML = statusBadgeHtml(d);
 
     if (d.last_rtt_ms !== null && d.last_rtt_ms !== undefined && d.current_status !== 'offline') {
@@ -2286,17 +2258,38 @@ body.light .ngw-ubnt-toast {
       els.detPowerUptime.textContent = '--';
     }
 
-    els.detModel.textContent = d.device_model ? d.device_model : '--';
-    els.detFirmware.textContent = d.firmware_version ? d.firmware_version : '--';
-
     var radioParts = [];
     if (d.radio_mode) radioParts.push(d.radio_mode);
-    if (d.signal_dbm !== null && d.signal_dbm !== undefined) radioParts.push(d.signal_dbm + ' dBm');
+    if (d.signal_dbm !== null && d.signal_dbm !== undefined) {
+      var sigStr = d.signal_dbm + ' dBm';
+      if (d.noise_floor_dbm !== null && d.noise_floor_dbm !== undefined) {
+        sigStr += ' / Noise ' + d.noise_floor_dbm + ' dBm';
+      }
+      radioParts.push(sigStr);
+    }
+    if (d.ccq_percent !== null && d.ccq_percent !== undefined) {
+      radioParts.push('CCQ ' + d.ccq_percent + '%');
+    }
     if (radioParts.length > 0 && els.detRadioWrap && els.detRadio) {
       els.detRadio.textContent = radioParts.join(' · ');
       els.detRadioWrap.style.display = 'block';
     } else if (els.detRadioWrap) {
       els.detRadioWrap.style.display = 'none';
+    }
+
+    var linkParts = [];
+    if (d.ssid) linkParts.push(d.ssid);
+    if (d.frequency_mhz !== null && d.frequency_mhz !== undefined) linkParts.push(d.frequency_mhz + ' MHz');
+    if (d.tx_rate_mbps !== null && d.tx_rate_mbps !== undefined) {
+      var rateStr = 'TX ' + d.tx_rate_mbps;
+      if (d.rx_rate_mbps !== null && d.rx_rate_mbps !== undefined) rateStr += ' / RX ' + d.rx_rate_mbps;
+      linkParts.push(rateStr + ' Mbps');
+    }
+    if (linkParts.length > 0 && els.detLinkWrap && els.detLink) {
+      els.detLink.textContent = linkParts.join(' · ');
+      els.detLinkWrap.style.display = 'block';
+    } else if (els.detLinkWrap) {
+      els.detLinkWrap.style.display = 'none';
     }
 
     if (els.detSnmpHint) {
@@ -2422,9 +2415,7 @@ body.light .ngw-ubnt-toast {
           }
         }
       })
-      .catch(function(){
-        showToast('Ping request failed', true);
-      })
+      .catch(function(){ showToast('Ping request failed', true); })
       .finally(function(){
         state.pingingDeviceId = null;
         render();
@@ -2460,29 +2451,7 @@ body.light .ngw-ubnt-toast {
   // Event Bindings
   if (els.addBtn) els.addBtn.addEventListener('click', openAddModal);
   if (els.emptyAddBtn) els.emptyAddBtn.addEventListener('click', openAddModal);
-
-  if (els.refreshBtn) {
-    els.refreshBtn.addEventListener('click', function(){ runPollCycle(true); });
-  }
-  if (els.retryConnBtn) {
-    els.retryConnBtn.addEventListener('click', function(){ runPollCycle(true); });
-  }
-
-  if (els.intervalSelect) {
-    els.intervalSelect.addEventListener('change', function(){
-      var val = parseInt(this.value, 10) || 30;
-      state.pollIntervalSec = val;
-      apiPost('save_settings', { poll_interval_seconds: val })
-        .then(function(res){
-          if (res && res.ok) {
-            showToast((CFG.isBn ? 'পিং ইন্টারভাল সেভ হয়েছে: ' : 'Polling interval saved: ') + val + 's');
-            setLiveIndicator('', (CFG.isBn ? 'সক্রিয় মনিটরিং (' : 'Live Monitoring (') + val + 's)');
-            scheduleNextPoll();
-          }
-        })
-        .catch(function(){});
-    });
-  }
+  if (els.retryConnBtn) els.retryConnBtn.addEventListener('click', function(){ runPollCycle(true); });
 
   if (els.searchInput) {
     els.searchInput.addEventListener('input', function(){
@@ -2491,20 +2460,21 @@ body.light .ngw-ubnt-toast {
     });
   }
 
-  if (els.statusFilters) {
-    els.statusFilters.addEventListener('click', function(e){
-      var btn = e.target.closest('[data-filter]');
-      if (!btn) return;
-      state.filter = btn.getAttribute('data-filter') || 'all';
-      var all = els.statusFilters.querySelectorAll('[data-filter]');
-      for (var i = 0; i < all.length; i++) {
-        all[i].classList.toggle('is-active', all[i] === btn);
+  // Clickable KPI boxes act as filters (clicking active non-total box resets to 'all')
+  if (els.kpiFilters) {
+    els.kpiFilters.addEventListener('click', function(e){
+      var card = e.target.closest('[data-kpi-filter]');
+      if (!card) return;
+      var nextFilter = card.getAttribute('data-kpi-filter') || 'all';
+      if (state.filter === nextFilter && nextFilter !== 'all') {
+        state.filter = 'all';
+      } else {
+        state.filter = nextFilter;
       }
       render();
     });
   }
 
-  // Auto-update default port when switching HTTP/HTTPS if user hasn't picked a custom port
   if (els.fieldScheme) {
     els.fieldScheme.addEventListener('change', function(){
       if (this.value === 'https' && els.fieldPort.value === '80') els.fieldPort.value = '443';
@@ -2516,6 +2486,7 @@ body.light .ngw-ubnt-toast {
     els.deviceForm.addEventListener('submit', function(e){
       e.preventDefault();
       var idVal = els.fieldId.value.trim();
+      var catVal = els.fieldCategory ? els.fieldCategory.value : 'radio_link';
       var nameVal = els.fieldName.value.trim();
       var ipVal = els.fieldIp.value.trim();
       var descVal = els.fieldDesc.value.trim();
@@ -2539,6 +2510,7 @@ body.light .ngw-ubnt-toast {
 
       var action = idVal ? 'edit' : 'add';
       var payload = {
+        category: catVal,
         name: nameVal,
         ip_address: ipVal,
         description: descVal,
@@ -2636,7 +2608,7 @@ body.light .ngw-ubnt-toast {
     });
   }
 
-  // Modal close buttons, backdrop click, and outside click for three-dot menu
+  // Outside clicks & modal close handlers
   document.addEventListener('click', function(e){
     if (state.openMenuDeviceId !== null) {
       if (!e.target.closest || (!e.target.closest('#ubntActionMenu') && !e.target.closest('[data-ubnt-menu-toggle]'))) {
@@ -2671,7 +2643,7 @@ body.light .ngw-ubnt-toast {
     }
   });
 
-  // Strict Active-Page-Only Polling Lifecycle
+  // Silent Active-Page-Only Background Polling Lifecycle
   document.addEventListener('visibilitychange', function(){
     if (!state.pageAlive) return;
     if (document.hidden) {
@@ -2679,7 +2651,6 @@ body.light .ngw-ubnt-toast {
       if (state.pollAbort) {
         try { state.pollAbort.abort(); } catch (e) {}
       }
-      setLiveIndicator('is-paused', CFG.isBn ? 'ট্যাব লুকানো — মনিটরিং বিরতিতে' : 'Paused (Tab Hidden)');
     } else {
       runPollCycle(false);
     }
