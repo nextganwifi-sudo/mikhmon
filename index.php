@@ -152,8 +152,19 @@ if (!isset($_SESSION["mikhmon"])) {
   $minterface = $_GET['interface'];
 
   // Pre-update navigation session state before releasing the session file lock
-  $ngwUrlLeft = explode("=", $url)[0];
-  $ngwIsRootSessionUrl = (substr($ngwUrlLeft, -9) == "/?session" || substr($ngwUrlLeft, -18) == "/index.php?session");
+  $ngwUrlLeft = explode("=", (string)$url)[0];
+  $ngwIsRootSessionUrl = (
+    (substr($ngwUrlLeft, -9) == "/?session" || substr($ngwUrlLeft, -18) == "/index.php?session")
+    || (!empty($session) && empty($hotspot) && empty($hotspotuser) && empty($userprofile) && empty($report) && empty($minterface) && empty($sys) && empty($pppoe) && empty($pppoe_user)
+      && empty($removeuseractive) && empty($removehost) && empty($removecookie) && empty($removeipbinding)
+      && empty($removehotspotuser) && empty($removehotspotusers) && empty($removeuserprofile)
+      && empty($resethotspotuser) && empty($resethotspotmacs) && empty($removehotspotuserbycomment)
+      && empty($removeexpiredhotspotuser) && empty($enablehotspotuser) && empty($disablehotspotuser)
+      && empty($enableipbinding) && empty($disableipbinding) && empty($enablesch) && empty($disablesch)
+      && empty($removesch) && empty($macbinding) && empty($removereport)
+      && empty($enable_pppoe_user) && empty($disable_pppoe_user) && empty($remove_pppoe_user)
+      && empty($remove_pppoe_profile) && empty($disconnect_pppoe_active))
+  );
   if ($hotspot == "dashboard" || $ngwIsRootSessionUrl) {
     $_SESSION['ubn'] = "";
   } elseif ($hotspot == "add-user") {
@@ -202,6 +213,16 @@ if (!isset($_SESSION["mikhmon"])) {
   if ($hotspot == "users" && !empty($_SESSION['ngw_hotspot_users_notice']) && is_array($_SESSION['ngw_hotspot_users_notice'])) {
     $ngwHotspotUsersNotice = $_SESSION['ngw_hotspot_users_notice'];
     unset($_SESSION['ngw_hotspot_users_notice']);
+  }
+
+  $ngwAddUserSuccessFlash = '';
+  if (($hotspotuser == "add" || $hotspot == "add-user") && !empty($_SESSION['ngw_adduser_success'])) {
+    $ngwAddUserSuccessFlash = (string)$_SESSION['ngw_adduser_success'];
+    unset($_SESSION['ngw_adduser_success']);
+  }
+
+  if (empty($_SESSION['voucher_batch_csrf'])) {
+    $_SESSION['voucher_batch_csrf'] = bin2hex(random_bytes(32));
   }
 
   if (function_exists('ngwCsrfToken')) {
@@ -272,7 +293,7 @@ if (!isset($_SESSION["mikhmon"])) {
 };
 </script>';
 
-  $defRedirect = './?session=' . $session;
+  $defRedirect = './?session=' . rawurlencode((string)$session);
 
 // logout
   if ($hotspot == "logout") {
@@ -590,7 +611,7 @@ elseif ($removeexpiredhotspotuser != "") {
 // hotspot bindings
   elseif ($hotspot == "binding") {
     requireResellerPermission('view_ipbinding', $defRedirect);
-    include_once('./hotspot/binding.php');
+    include_once('./hotspot/ipbinding.php');
   }
 
 // template editor
@@ -868,7 +889,7 @@ elseif ($report == "export") {
 // Legacy Reset PPPoE User route redirects to PPPoE Users list (Recharge lives in row action menu)
   elseif ($pppoe == "reset") {
     requireResellerPermission('view_pppoe_users', $defRedirect);
-    echo "<script>window.location='./?pppoe=users&session=" . urlencode((string)$session) . "';</script>";
+    echo "<script>window.location='./?pppoe=users&session=" . rawurlencode((string)$session) . "';</script>";
     exit;
   }
 
@@ -915,7 +936,9 @@ elseif ($report == "export") {
 </script>
 
 <?php
-if ($hotspot == "dashboard" || !empty($ngwIsRootSessionUrl) || substr(end(explode("/", $url)), 0, 8) == "?session") {
+$ngwUrlParts = explode("/", (string)$url);
+$ngwUrlLast = end($ngwUrlParts);
+if ($hotspot == "dashboard" || !empty($ngwIsRootSessionUrl) || substr((string)$ngwUrlLast, 0, 8) == "?session") {
   $canSeeLogs = hasResellerPermission('view_logs');
   $canSeeHotspotBox = hasResellerPermission('manage_hotspot') && (hasResellerPermission('view_active') || hasResellerPermission('view_users') || hasResellerPermission('add_user') || hasResellerPermission('generate_voucher'));
   $canSeePppoeBox = hasResellerPermission('manage_pppoe') && hasResellerPermission('view_pppoe_dashboard');

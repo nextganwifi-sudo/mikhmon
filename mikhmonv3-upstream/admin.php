@@ -438,7 +438,7 @@ if ($isLoginRoute) {
     $portHint = 'RouterOS API (port 8728; API service must be enabled)';
     if ($langid === 'bn') {
       echo "<script>alert('NextGan WiFi Solution সংযুক্ত হতে পারেনি!".$nl."অনুগ্রহ করে মাইক্রোটিকের IP, Username, Password এবং API সার্ভিস (পোর্ট ৮৭২৮) চালু আছে কিনা যাচাই করুন।')</script>";
-    } elseif ($currency == in_array($currency, $cekindo['indo'])) {
+    } elseif (in_array($currency, $cekindo['indo'], true)) {
       echo "<script>alert('NextGan WiFi Solution not connected!".$nl."Silakan periksa kembali IP, User, Password dan port ".$portHint." harus enable.')</script>";
     }else{
       echo "<script>alert('NextGan WiFi Solution not connected!".$nl."Please check the IP, Username, Password and ensure MikroTik ".$portHint." is enabled.')</script>";
@@ -462,11 +462,11 @@ if ($isLoginRoute) {
   session_write_close();
   include_once('./settings/uplogo.php');
 } elseif ($id == "reboot"  && !empty($session)) {
-  requireResellerPermission('reboot_shutdown', './?session=' . $session);
+  requireResellerPermission('reboot_shutdown', './?session=' . rawurlencode((string)$session));
   session_write_close();
   include_once('./process/reboot.php');
 } elseif ($id == "shutdown"  && !empty($session)) {
-  requireResellerPermission('reboot_shutdown', './?session=' . $session);
+  requireResellerPermission('reboot_shutdown', './?session=' . rawurlencode((string)$session));
   session_write_close();
   include_once('./process/shutdown.php');
 } elseif ($id == "remove-session" && $session != "") {

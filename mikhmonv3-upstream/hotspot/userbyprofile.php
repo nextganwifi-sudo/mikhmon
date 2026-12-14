@@ -58,7 +58,7 @@ if (!isset($_SESSION["mikhmon"])) {
         <div class="box bmh-75 box-bordered <?= $color[rand(1, 11)]; ?>">
           <div class="box-group">
             <div class="box-group-icon">
-              <a title='Open User by profile all'  href='./?hotspot=users&profile=all&session=<?= $session; ?>'>
+              <a title='Open User by profile all'  href='./?hotspot=users&amp;profile=all&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>'>
               <i class="fa fa-ticket"></i></a>
             </div>
               <div class="box-group-area">
@@ -71,9 +71,9 @@ if (!isset($_SESSION["mikhmon"])) {
                 }
                 ?></h3>
 
-              <a title="Open User by profile all" href="./?hotspot=users&profile=all&session=<?= $session; ?>"><i class="fa fa-external-link"></i> <?= $_open ?></a>&nbsp;
+              <a title="Open User by profile all" href="./?hotspot=users&amp;profile=all&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>"><i class="fa fa-external-link"></i> <?= $_open ?></a>&nbsp;
               <?php if (hasResellerPermission('generate_voucher')) { ?>
-              <a title="Generate User" href="./?hotspot-user=generate&session=<?= $session; ?>"><i class="fa fa-users"></i> <?= $_generate ?></a>&nbsp;
+              <a title="Generate User" href="./?hotspot-user=generate&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>"><i class="fa fa-users"></i> <?= $_generate ?></a>&nbsp;
               <?php } ?>
               </div>
             </div>
@@ -86,17 +86,20 @@ $getprofile = $API->comm("/ip/hotspot/user/profile/print");
 $TotalReg = is_array($getprofile) ? count($getprofile) : 0;
 for ($i = 0; $i < $TotalReg; $i++) {
   $profiledetalis = $getprofile[$i];
-  $pname = $profiledetalis['name'];
+  $pname = isset($profiledetalis['name']) ? (string)$profiledetalis['name'] : '';
+  $pnameSafe = htmlspecialchars($pname, ENT_QUOTES, 'UTF-8');
+  $pnameEnc = htmlspecialchars(rawurlencode($pname), ENT_QUOTES, 'UTF-8');
+  $sessEnc = htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8');
   ?>
 	     <div class="col-4">
         <div class="box bmh-75 box-bordered <?= $color[rand(1, 11)]; ?>">
           <div class="box-group">
             <div class="box-group-icon">
-              <a title='Open User by profile <?= $pname; ?>'  href='./?hotspot=users&profile=<?= $pname; ?>&session=<?= $session; ?>'>
+              <a title='Open User by profile <?= $pnameSafe; ?>'  href='./?hotspot=users&amp;profile=<?= $pnameEnc; ?>&amp;session=<?= $sessEnc; ?>'>
             	<i class="fa fa-ticket"></i></a>
             </div>
               <div class="box-group-area">
-                <h3 ><?= $_profile ?> : <?= $pname; ?><br>
+                <h3 ><?= $_profile ?> : <?= $pnameSafe; ?><br>
                 <?php	$countuser = isset($profileUserCounts[$pname]) ? $profileUserCounts[$pname] : 0;
                 if ($countuser < 2) {
                   echo $countuser . ($langid === 'bn' ? " টি আইটেম" : " Item");
@@ -105,9 +108,9 @@ for ($i = 0; $i < $TotalReg; $i++) {
                 }
                 ?></h3>
 
-              <a title="Open User by profile <?= $pname; ?>" href="./?hotspot=users&profile=<?= $pname; ?>&session=<?= $session; ?>"><i class="fa fa-external-link"></i> <?= $_open ?></a>&nbsp;
+              <a title="Open User by profile <?= $pnameSafe; ?>" href="./?hotspot=users&amp;profile=<?= $pnameEnc; ?>&amp;session=<?= $sessEnc; ?>"><i class="fa fa-external-link"></i> <?= $_open ?></a>&nbsp;
               <?php if (hasResellerPermission('generate_voucher')) { ?>
-              <a title="Generate User by profile <?= $pname; ?>" href="./?hotspot-user=generate&genprof=<?= $pname; ?>&session=<?= $session; ?>"><i class="fa fa-users"></i> <?= $_generate ?></a>&nbsp;
+              <a title="Generate User by profile <?= $pnameSafe; ?>" href="./?hotspot-user=generate&amp;genprof=<?= $pnameEnc; ?>&amp;session=<?= $sessEnc; ?>"><i class="fa fa-users"></i> <?= $_generate ?></a>&nbsp;
               <?php } ?>
               </div>
             </div>

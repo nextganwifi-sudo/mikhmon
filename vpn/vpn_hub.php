@@ -994,7 +994,10 @@ foreach ($voicePresets as $pk => $pv) {
 ?>
 
 <style>
-.ngw-vpn-wrap {
+.ngw-vpn-wrap,
+.ngw-vpn-dropdown[data-ngw-vpn-floating="1"],
+.ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"],
+.ngw-vpn-toast[data-ngw-vpn-floating="1"] {
   --vpn-surface: #3a4149;
   --vpn-head-bg: #343b41;
   --vpn-surface-alt: #2f353a;
@@ -1007,13 +1010,27 @@ foreach ($voicePresets as $pk => $pv) {
   --vpn-warning: #ffc107;
   --vpn-code-bg: #1e2328;
   --vpn-code-fg: #dbe6f0;
+}
+.ngw-vpn-wrap {
   width: 100%;
   min-width: 0;
 }
 .ngw-vpn-wrap[data-theme="light"],
 .ngw-vpn-wrap[data-theme="blue"],
 .ngw-vpn-wrap[data-theme="green"],
-.ngw-vpn-wrap[data-theme="pink"] {
+.ngw-vpn-wrap[data-theme="pink"],
+.ngw-vpn-dropdown[data-ngw-vpn-floating="1"][data-theme="light"],
+.ngw-vpn-dropdown[data-ngw-vpn-floating="1"][data-theme="blue"],
+.ngw-vpn-dropdown[data-ngw-vpn-floating="1"][data-theme="green"],
+.ngw-vpn-dropdown[data-ngw-vpn-floating="1"][data-theme="pink"],
+.ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"][data-theme="light"],
+.ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"][data-theme="blue"],
+.ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"][data-theme="green"],
+.ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"][data-theme="pink"],
+.ngw-vpn-toast[data-ngw-vpn-floating="1"][data-theme="light"],
+.ngw-vpn-toast[data-ngw-vpn-floating="1"][data-theme="blue"],
+.ngw-vpn-toast[data-ngw-vpn-floating="1"][data-theme="green"],
+.ngw-vpn-toast[data-ngw-vpn-floating="1"][data-theme="pink"] {
   --vpn-surface: #ffffff;
   --vpn-head-bg: #f0f3f5;
   --vpn-surface-alt: #f7f9fb;
@@ -1023,10 +1040,18 @@ foreach ($voicePresets as $pk => $pv) {
   --vpn-code-bg: #1c2128;
   --vpn-code-fg: #e6edf3;
 }
-.ngw-vpn-wrap[data-theme="green"] { --vpn-accent: #4dbd74; }
-.ngw-vpn-wrap[data-theme="pink"] { --vpn-accent: #e83e8c; }
+.ngw-vpn-wrap[data-theme="green"],
+.ngw-vpn-dropdown[data-ngw-vpn-floating="1"][data-theme="green"],
+.ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"][data-theme="green"],
+.ngw-vpn-toast[data-ngw-vpn-floating="1"][data-theme="green"] { --vpn-accent: #4dbd74; }
+.ngw-vpn-wrap[data-theme="pink"],
+.ngw-vpn-dropdown[data-ngw-vpn-floating="1"][data-theme="pink"],
+.ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"][data-theme="pink"],
+.ngw-vpn-toast[data-ngw-vpn-floating="1"][data-theme="pink"] { --vpn-accent: #e83e8c; }
 
-.ngw-vpn-wrap * { box-sizing: border-box; }
+.ngw-vpn-wrap *,
+.ngw-vpn-dropdown *,
+.ngw-vpn-modal-backdrop * { box-sizing: border-box; }
 .ngw-vpn-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
@@ -1245,12 +1270,16 @@ foreach ($voicePresets as $pk => $pv) {
   display: none;
   position: fixed;
   min-width: 172px;
+  max-width: min(260px, calc(100vw - 16px));
+  max-height: min(340px, calc(100dvh - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 4px 0;
-  border-radius: 4px;
+  border-radius: 6px;
   border: 1px solid var(--vpn-border);
   background: var(--vpn-surface);
   color: var(--vpn-text);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
   z-index: 10020;
   text-align: left;
 }
@@ -1794,6 +1823,25 @@ foreach ($voicePresets as $pk => $pv) {
     grid-template-columns: 1fr;
   }
   .ngw-vpn-field.span-2 { grid-column: span 1; }
+  .ngw-vpn-tabs { padding: 0 6px; gap: 2px; }
+  .ngw-vpn-tab { padding: 8px 10px; font-size: 12px; }
+  .ngw-vpn-toolbar { gap: 6px; margin-bottom: 9px; }
+  .ngw-vpn-toolbar > div:last-child { flex: 1 1 180px; min-width: 0; }
+  .ngw-vpn-toolbar input[type="search"] { width: 100% !important; max-width: 100%; }
+  .ngw-vpn-table th,
+  .ngw-vpn-table td { padding: 6px 8px; font-size: 12px; }
+  .ngw-vpn-modal-backdrop { padding: 8px; }
+  .ngw-vpn-modal.card { max-height: calc(100dvh - 16px); }
+  .ngw-vpn-modal.card > .card-body,
+  .ngw-vpn-modal-form-body { padding: 11px 12px; }
+  .ngw-vpn-modal-foot { padding: 8px 12px; }
+}
+@media (max-width: 480px) {
+  .ngw-vpn-topbar { gap: 6px; }
+  .ngw-vpn-topbar-left,
+  .ngw-vpn-topbar-right { width: 100%; justify-content: space-between; }
+  #vpnRouterSearch { width: 100% !important; flex: 1 1 100%; }
+  .ngw-vpn-seg button { padding: 4px 8px; font-size: 11.5px; }
 }
 </style>
 
@@ -1803,13 +1851,13 @@ foreach ($voicePresets as $pk => $pv) {
     <?php if ($vpnMsg !== '') { ?>
       <div class="alert alert-success" role="status" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;">
         <span><i class="fa fa-check-circle"></i> <?= htmlspecialchars($vpnMsg, ENT_QUOTES, 'UTF-8'); ?></span>
-        <button type="button" onclick="this.parentElement.style.display='none'" style="background:none;border:0;color:inherit;cursor:pointer;">&times;</button>
+        <button type="button" class="ngw-gl-raw" onclick="this.parentElement.style.display='none'" style="background:none;border:0;color:inherit;cursor:pointer;">&times;</button>
       </div>
     <?php } ?>
     <?php if ($vpnErr !== '') { ?>
       <div class="alert alert-danger" role="alert" style="margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;">
         <span><i class="fa fa-exclamation-triangle"></i> <?= htmlspecialchars($vpnErr, ENT_QUOTES, 'UTF-8'); ?></span>
-        <button type="button" onclick="this.parentElement.style.display='none'" style="background:none;border:0;color:inherit;cursor:pointer;">&times;</button>
+        <button type="button" class="ngw-gl-raw" onclick="this.parentElement.style.display='none'" style="background:none;border:0;color:inherit;cursor:pointer;">&times;</button>
       </div>
     <?php } ?>
 
@@ -1883,12 +1931,12 @@ foreach ($voicePresets as $pk => $pv) {
                         </div>
                         <div class="ngw-vpn-router-actions">
                           <a href="<?= htmlspecialchars($openHref, ENT_QUOTES, 'UTF-8'); ?>"><i class="fa fa-external-link"></i> <?= ngwVpnText('Open', 'খুলুন') ?></a>
-                          <button type="button" onclick='ngwVpnOpenRouterModal(<?= $safeRouterJson; ?>)'><i class="fa fa-edit"></i> <?= ngwVpnText('Edit', 'এডিট') ?></button>
+                          <button type="button" class="ngw-gl-raw" onclick='ngwVpnOpenRouterModal(<?= $safeRouterJson; ?>)'><i class="fa fa-edit"></i> <?= ngwVpnText('Edit', 'এডিট') ?></button>
                           <form method="post" action="<?= htmlspecialchars($baseVpnUrl, ENT_QUOTES, 'UTF-8'); ?>" style="display:inline;" onsubmit="return confirm(<?= htmlspecialchars(json_encode(ngwVpnText('Remove VPN Router "' . $vr['name'] . '"?', 'VPN রাউটার "' . $vr['name'] . '" মুছে ফেলবেন?')), ENT_QUOTES, 'UTF-8'); ?>);">
                             <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                             <input type="hidden" name="vpn_action" value="delete_router">
                             <input type="hidden" name="del_router_id" value="<?= htmlspecialchars($vr['id'], ENT_QUOTES, 'UTF-8'); ?>">
-                            <button type="submit"><i class="fa fa-trash"></i> <?= ngwVpnText('Delete', 'ডিলিট') ?></button>
+                            <button type="submit" class="ngw-gl-raw"><i class="fa fa-trash"></i> <?= ngwVpnText('Delete', 'ডিলিট') ?></button>
                           </form>
                         </div>
                       </div>
@@ -1936,7 +1984,7 @@ foreach ($voicePresets as $pk => $pv) {
               <?php } ?>
             </div>
             <div class="ngw-vpn-topbar-right">
-              <button type="button" class="ngw-vpn-icon-btn" onclick='ngwVpnOpenSettingsModal(<?= $activeRouterJson; ?>)'>
+              <button type="button" class="ngw-vpn-icon-btn ngw-gl-raw" onclick='ngwVpnOpenSettingsModal(<?= $activeRouterJson; ?>)'>
                 <i class="fa fa-cog"></i> <?= ngwVpnText('Settings', 'সেটিংস') ?>
               </button>
               <a href="<?= htmlspecialchars($workspaceBaseUrl . '&tab=' . rawurlencode($activeTab), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-vpn-icon-btn" title="<?= ngwVpnText('Refresh', 'রিলোড') ?>">
@@ -1991,10 +2039,10 @@ foreach ($voicePresets as $pk => $pv) {
                     <i class="fa fa-plus"></i> <?= ngwVpnText('Create User', 'নতুন ইউজার') ?>
                   </button>
                   <div class="ngw-vpn-seg" id="vpnSvcFilter">
-                    <button type="button" class="active" data-svc="all"><?= ngwVpnText('All', 'সব') ?></button>
-                    <button type="button" data-svc="sstp">SSTP</button>
-                    <button type="button" data-svc="l2tp">L2TP</button>
-                    <button type="button" data-svc="pptp">PPTP</button>
+                    <button type="button" class="ngw-gl-raw active" data-svc="all"><?= ngwVpnText('All', 'সব') ?></button>
+                    <button type="button" class="ngw-gl-raw" data-svc="sstp">SSTP</button>
+                    <button type="button" class="ngw-gl-raw" data-svc="l2tp">L2TP</button>
+                    <button type="button" class="ngw-gl-raw" data-svc="pptp">PPTP</button>
                   </div>
                 </div>
                 <div>
@@ -2068,7 +2116,7 @@ foreach ($voicePresets as $pk => $pv) {
                                   $extP = (string)$uNat[$svcKey]['dst-port'];
                                   $copyTarget = $activeRouter['host'] . ':' . $extP;
                             ?>
-                              <button type="button" class="ngw-vpn-copy-link ngw-vpn-mono" onclick='ngwVpnCopyText(<?= htmlspecialchars(json_encode($copyTarget), ENT_QUOTES, 'UTF-8'); ?>)' title="<?= htmlspecialchars($copyTarget, ENT_QUOTES, 'UTF-8'); ?>">
+                              <button type="button" class="ngw-vpn-copy-link ngw-vpn-mono ngw-gl-raw" onclick='ngwVpnCopyText(<?= htmlspecialchars(json_encode($copyTarget), ENT_QUOTES, 'UTF-8'); ?>)' title="<?= htmlspecialchars($copyTarget, ENT_QUOTES, 'UTF-8'); ?>">
                                 <?= $svcLabel; ?>:<?= htmlspecialchars($extP, ENT_QUOTES, 'UTF-8'); ?> <i class="fa fa-copy" style="font-size:10px;opacity:0.7;"></i>
                               </button>
                             <?php } } } else { ?>
@@ -2093,14 +2141,14 @@ foreach ($voicePresets as $pk => $pv) {
                           </td>
                           <td style="text-align:right;">
                             <div class="ngw-vpn-menu-wrap">
-                              <button type="button" class="ngw-vpn-dots-btn" onclick="ngwVpnToggleMenu(this, event)" aria-haspopup="true" aria-expanded="false" title="<?= ngwVpnText('Actions', 'অ্যাকশন') ?>">
+                              <button type="button" class="ngw-vpn-dots-btn ngw-gl-raw" onclick="ngwVpnToggleMenu(this, event)" aria-haspopup="true" aria-expanded="false" title="<?= ngwVpnText('Actions', 'অ্যাকশন') ?>">
                                 <i class="fa fa-ellipsis-v"></i>
                               </button>
                               <div class="ngw-vpn-dropdown" role="menu">
-                                <button type="button" class="ngw-vpn-dd-item" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnOpenClientScript(<?= $secPayload; ?>)'>
+                                <button type="button" class="ngw-vpn-dd-item ngw-gl-raw" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnOpenClientScript(<?= $secPayload; ?>)'>
                                   <i class="fa fa-terminal"></i> <?= ngwVpnText('Script (v6 / v7)', 'স্ক্রিপ্ট (v6 / v7)') ?>
                                 </button>
-                                <button type="button" class="ngw-vpn-dd-item" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnOpenUserModal(<?= $secPayload; ?>)'>
+                                <button type="button" class="ngw-vpn-dd-item ngw-gl-raw" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnOpenUserModal(<?= $secPayload; ?>)'>
                                   <i class="fa fa-pencil"></i> <?= ngwVpnText('Edit', 'এডিট') ?>
                                 </button>
                                 <form method="post" action="<?= htmlspecialchars($workspaceBaseUrl . '&tab=users', ENT_QUOTES, 'UTF-8'); ?>">
@@ -2109,7 +2157,7 @@ foreach ($voicePresets as $pk => $pv) {
                                   <input type="hidden" name="sec_id" value="<?= htmlspecialchars($sId, ENT_QUOTES, 'UTF-8'); ?>">
                                   <input type="hidden" name="u_name" value="<?= htmlspecialchars($sName, ENT_QUOTES, 'UTF-8'); ?>">
                                   <input type="hidden" name="target_disabled" value="<?= $sDisabled ? '0' : '1'; ?>">
-                                  <button type="submit" class="ngw-vpn-dd-item <?= $sDisabled ? 'is-success' : ''; ?>" role="menuitem">
+                                  <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw <?= $sDisabled ? 'is-success' : ''; ?>" role="menuitem">
                                     <i class="fa fa-power-off"></i> <?= $sDisabled ? ngwVpnText('Enable', 'ইনেবল') : ngwVpnText('Disable', 'ডিজেবল') ?>
                                   </button>
                                 </form>
@@ -2119,7 +2167,7 @@ foreach ($voicePresets as $pk => $pv) {
                                   <input type="hidden" name="username" value="<?= htmlspecialchars($sName, ENT_QUOTES, 'UTF-8'); ?>">
                                   <input type="hidden" name="voice_enabled" value="<?= $isVoiceOn ? '0' : '1'; ?>">
                                   <input type="hidden" name="return_tab" value="users">
-                                  <button type="submit" class="ngw-vpn-dd-item <?= $isVoiceOn ? '' : 'is-success'; ?>" role="menuitem">
+                                  <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw <?= $isVoiceOn ? '' : 'is-success'; ?>" role="menuitem">
                                     <i class="fa fa-whatsapp"></i> <?= $isVoiceOn ? ngwVpnText('Voice Call: OFF', 'ভয়েস কল বন্ধ') : ngwVpnText('Voice Call: ON', 'ভয়েস কল চালু') ?>
                                   </button>
                                 </form>
@@ -2129,7 +2177,7 @@ foreach ($voicePresets as $pk => $pv) {
                                   <input type="hidden" name="vpn_action" value="delete_secret">
                                   <input type="hidden" name="sec_id" value="<?= htmlspecialchars($sId, ENT_QUOTES, 'UTF-8'); ?>">
                                   <input type="hidden" name="u_name" value="<?= htmlspecialchars($sName, ENT_QUOTES, 'UTF-8'); ?>">
-                                  <button type="submit" class="ngw-vpn-dd-item is-danger" role="menuitem">
+                                  <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw is-danger" role="menuitem">
                                     <i class="fa fa-trash"></i> <?= ngwVpnText('Remove', 'রিমুভ') ?>
                                   </button>
                                 </form>
@@ -2153,10 +2201,10 @@ foreach ($voicePresets as $pk => $pv) {
                     <i class="fa fa-random"></i> <?= ngwVpnText('Forward', 'ফরওয়ার্ড') ?>
                   </button>
                   <div class="ngw-vpn-seg" id="vpnNatFilter">
-                    <button type="button" class="active" data-nat-filter="dstnat">DST-NAT (<?= $dstNatCount; ?>)</button>
-                    <button type="button" data-nat-filter="all"><?= ngwVpnText('All NAT', 'সব NAT') ?> (<?= count($vpnNatRules); ?>)</button>
-                    <button type="button" data-nat-filter="active"><?= ngwVpnText('Active', 'চালু') ?></button>
-                    <button type="button" data-nat-filter="disabled"><?= ngwVpnText('Disabled', 'ডিজেবল') ?></button>
+                    <button type="button" class="ngw-gl-raw active" data-nat-filter="dstnat">DST-NAT (<?= $dstNatCount; ?>)</button>
+                    <button type="button" class="ngw-gl-raw" data-nat-filter="all"><?= ngwVpnText('All NAT', 'সব NAT') ?> (<?= count($vpnNatRules); ?>)</button>
+                    <button type="button" class="ngw-gl-raw" data-nat-filter="active"><?= ngwVpnText('Active', 'চালু') ?></button>
+                    <button type="button" class="ngw-gl-raw" data-nat-filter="disabled"><?= ngwVpnText('Disabled', 'ডিজেবল') ?></button>
                   </div>
                 </div>
                 <?php if (!empty($vpnNatRules)) { ?>
@@ -2231,7 +2279,7 @@ foreach ($voicePresets as $pk => $pv) {
                           <td class="ngw-vpn-mono" style="font-size:12px;"><?= htmlspecialchars($nSvc, ENT_QUOTES, 'UTF-8'); ?></td>
                           <td>
                             <?php if ($extHostPort !== '') { ?>
-                              <button type="button" class="ngw-vpn-copy-link ngw-vpn-mono" onclick='ngwVpnCopyText(<?= htmlspecialchars(json_encode($extHostPort), ENT_QUOTES, 'UTF-8'); ?>)'>
+                              <button type="button" class="ngw-vpn-copy-link ngw-vpn-mono ngw-gl-raw" onclick='ngwVpnCopyText(<?= htmlspecialchars(json_encode($extHostPort), ENT_QUOTES, 'UTF-8'); ?>)'>
                                 <?= htmlspecialchars($extHostPort, ENT_QUOTES, 'UTF-8'); ?> <i class="fa fa-copy" style="font-size:11px;opacity:0.75;"></i>
                               </button>
                             <?php } else { ?>
@@ -2248,16 +2296,16 @@ foreach ($voicePresets as $pk => $pv) {
                           </td>
                           <td style="text-align:right;">
                             <div class="ngw-vpn-menu-wrap">
-                              <button type="button" class="ngw-vpn-dots-btn" onclick="ngwVpnToggleMenu(this, event)" aria-haspopup="true" aria-expanded="false" title="<?= ngwVpnText('Actions', 'অ্যাকশন') ?>">
+                              <button type="button" class="ngw-vpn-dots-btn ngw-gl-raw" onclick="ngwVpnToggleMenu(this, event)" aria-haspopup="true" aria-expanded="false" title="<?= ngwVpnText('Actions', 'অ্যাকশন') ?>">
                                 <i class="fa fa-ellipsis-v"></i>
                               </button>
                               <div class="ngw-vpn-dropdown" role="menu">
                                 <?php if ($extHostPort !== '') { ?>
-                                  <button type="button" class="ngw-vpn-dd-item" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnCopyText(<?= htmlspecialchars(json_encode($extHostPort), ENT_QUOTES, 'UTF-8'); ?>)'>
+                                  <button type="button" class="ngw-vpn-dd-item ngw-gl-raw" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnCopyText(<?= htmlspecialchars(json_encode($extHostPort), ENT_QUOTES, 'UTF-8'); ?>)'>
                                     <i class="fa fa-copy"></i> <?= ngwVpnText('Copy Address', 'অ্যাড্রেস কপি') ?>
                                   </button>
                                 <?php } ?>
-                                <button type="button" class="ngw-vpn-dd-item" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnOpenNatEditModal(<?= $natEditPayload; ?>)'>
+                                <button type="button" class="ngw-vpn-dd-item ngw-gl-raw" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnOpenNatEditModal(<?= $natEditPayload; ?>)'>
                                   <i class="fa fa-pencil"></i> <?= ngwVpnText('Edit', 'এডিট') ?>
                                 </button>
                                 <form method="post" action="<?= htmlspecialchars($workspaceBaseUrl . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>">
@@ -2265,7 +2313,7 @@ foreach ($voicePresets as $pk => $pv) {
                                   <input type="hidden" name="vpn_action" value="toggle_nat">
                                   <input type="hidden" name="nat_id" value="<?= htmlspecialchars($nId, ENT_QUOTES, 'UTF-8'); ?>">
                                   <input type="hidden" name="target_disabled" value="<?= $nDisabled ? '0' : '1'; ?>">
-                                  <button type="submit" class="ngw-vpn-dd-item <?= $nDisabled ? 'is-success' : ''; ?>" role="menuitem">
+                                  <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw <?= $nDisabled ? 'is-success' : ''; ?>" role="menuitem">
                                     <i class="fa fa-power-off"></i> <?= $nDisabled ? ngwVpnText('Enable', 'ইনেবল') : ngwVpnText('Disable', 'ডিজেবল') ?>
                                   </button>
                                 </form>
@@ -2274,7 +2322,7 @@ foreach ($voicePresets as $pk => $pv) {
                                   <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                                   <input type="hidden" name="vpn_action" value="delete_nat">
                                   <input type="hidden" name="nat_id" value="<?= htmlspecialchars($nId, ENT_QUOTES, 'UTF-8'); ?>">
-                                  <button type="submit" class="ngw-vpn-dd-item is-danger" role="menuitem">
+                                  <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw is-danger" role="menuitem">
                                     <i class="fa fa-trash"></i> <?= ngwVpnText('Remove', 'রিমুভ') ?>
                                   </button>
                                 </form>
@@ -2308,7 +2356,7 @@ foreach ($voicePresets as $pk => $pv) {
                   <form method="post" action="<?= htmlspecialchars($workspaceBaseUrl . '&tab=voice', ENT_QUOTES, 'UTF-8'); ?>" style="display:inline;">
                     <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
                     <input type="hidden" name="vpn_action" value="scan_voice_traffic">
-                    <button type="submit" class="ngw-vpn-icon-btn" style="height:32px;padding:0 10px;">
+                    <button type="submit" class="ngw-vpn-icon-btn ngw-gl-raw" style="height:32px;padding:0 10px;">
                       <i class="fa fa-refresh"></i> <?= ngwVpnText('Scan Live', 'লাইভ স্ক্যান') ?>
                     </button>
                   </form>
@@ -2398,11 +2446,11 @@ foreach ($voicePresets as $pk => $pv) {
                           </td>
                           <td style="text-align:right;">
                             <div class="ngw-vpn-menu-wrap">
-                              <button type="button" class="ngw-vpn-dots-btn" onclick="ngwVpnToggleMenu(this, event)" aria-haspopup="true" aria-expanded="false" title="<?= ngwVpnText('Actions', 'অ্যাকশন') ?>">
+                              <button type="button" class="ngw-vpn-dots-btn ngw-gl-raw" onclick="ngwVpnToggleMenu(this, event)" aria-haspopup="true" aria-expanded="false" title="<?= ngwVpnText('Actions', 'অ্যাকশন') ?>">
                                 <i class="fa fa-ellipsis-v"></i>
                               </button>
                               <div class="ngw-vpn-dropdown" role="menu">
-                                <button type="button" class="ngw-vpn-dd-item" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnOpenVoiceScript(<?= $voicePayload; ?>)'>
+                                <button type="button" class="ngw-vpn-dd-item ngw-gl-raw" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnOpenVoiceScript(<?= $voicePayload; ?>)'>
                                   <i class="fa fa-terminal"></i> <?= ngwVpnText('Script', 'স্ক্রিপ্ট') ?>
                                 </button>
                                 <div class="ngw-vpn-dd-sep"></div>
@@ -2412,7 +2460,7 @@ foreach ($voicePresets as $pk => $pv) {
                                   <input type="hidden" name="username" value="<?= htmlspecialchars($sName, ENT_QUOTES, 'UTF-8'); ?>">
                                   <input type="hidden" name="voice_enabled" value="0">
                                   <input type="hidden" name="return_tab" value="voice">
-                                  <button type="submit" class="ngw-vpn-dd-item is-danger" role="menuitem">
+                                  <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw is-danger" role="menuitem">
                                     <i class="fa fa-trash"></i> <?= ngwVpnText('Remove', 'রিমুভ') ?>
                                   </button>
                                 </form>
@@ -2440,7 +2488,7 @@ foreach ($voicePresets as $pk => $pv) {
     <div class="card ngw-vpn-modal">
       <div class="card-header">
         <h3><i class="fa fa-shield"></i> <span id="vpnRouterModalTitle"><?= ngwVpnText('Add VPN Router', 'নতুন VPN রাউটার') ?></span></h3>
-        <button type="button" class="ngw-vpn-modal-close" onclick="ngwVpnCloseModal('vpnRouterModal')" aria-label="Close">&times;</button>
+        <button type="button" class="ngw-vpn-modal-close ngw-gl-raw" onclick="ngwVpnCloseModal('vpnRouterModal')" aria-label="Close">&times;</button>
       </div>
       <form method="post" action="<?= htmlspecialchars($activeRouter !== null ? ($baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=' . rawurlencode($activeTab)) : $baseVpnUrl, ENT_QUOTES, 'UTF-8'); ?>" style="display:flex;flex-direction:column;min-height:0;flex:1 1 auto;">
         <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
@@ -2489,7 +2537,7 @@ foreach ($voicePresets as $pk => $pv) {
     <div class="card ngw-vpn-modal">
       <div class="card-header">
         <h3><i class="fa fa-cog"></i> <?= ngwVpnText('VPN Settings', 'ভিপিএন সেটিংস') ?></h3>
-        <button type="button" class="ngw-vpn-modal-close" onclick="ngwVpnCloseModal('vpnSettingsModal')" aria-label="Close">&times;</button>
+        <button type="button" class="ngw-vpn-modal-close ngw-gl-raw" onclick="ngwVpnCloseModal('vpnSettingsModal')" aria-label="Close">&times;</button>
       </div>
       <form method="post" action="<?= htmlspecialchars($baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=' . rawurlencode($activeTab), ENT_QUOTES, 'UTF-8'); ?>" style="display:flex;flex-direction:column;min-height:0;flex:1 1 auto;">
         <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
@@ -2553,7 +2601,7 @@ foreach ($voicePresets as $pk => $pv) {
     <div class="card ngw-vpn-modal">
       <div class="card-header">
         <h3><i class="fa fa-user-secret"></i> <span id="vpnUserModalTitle"><?= ngwVpnText('Create VPN User', 'নতুন VPN ইউজার') ?></span></h3>
-        <button type="button" class="ngw-vpn-modal-close" onclick="ngwVpnCloseModal('vpnUserModal')" aria-label="Close">&times;</button>
+        <button type="button" class="ngw-vpn-modal-close ngw-gl-raw" onclick="ngwVpnCloseModal('vpnUserModal')" aria-label="Close">&times;</button>
       </div>
       <form method="post" action="<?= htmlspecialchars($baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=users', ENT_QUOTES, 'UTF-8'); ?>" style="display:flex;flex-direction:column;min-height:0;flex:1 1 auto;">
         <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
@@ -2570,7 +2618,7 @@ foreach ($voicePresets as $pk => $pv) {
               <label><?= ngwVpnText('Password', 'পাসওয়ার্ড') ?></label>
               <div style="display:flex;gap:4px;">
                 <input type="text" name="u_pass" id="uPass" class="ngw-vpn-input ngw-vpn-mono" required autocomplete="off">
-                <button type="button" class="ngw-vpn-icon-btn" style="height:34px;" onclick="ngwVpnGenPass()" title="<?= ngwVpnText('Generate', 'জেনারেট') ?>"><i class="fa fa-key"></i></button>
+                <button type="button" class="ngw-vpn-icon-btn ngw-gl-raw" style="height:34px;" onclick="ngwVpnGenPass()" title="<?= ngwVpnText('Generate', 'জেনারেট') ?>"><i class="fa fa-key"></i></button>
               </div>
             </div>
             <div class="ngw-vpn-field">
@@ -2627,18 +2675,18 @@ foreach ($voicePresets as $pk => $pv) {
     <div class="card ngw-vpn-modal wide">
       <div class="card-header">
         <h3><i class="fa fa-terminal"></i> <span id="csTitle">MikroTik VPN Script</span></h3>
-        <button type="button" class="ngw-vpn-modal-close" onclick="ngwVpnCloseModal('vpnClientScriptModal')" aria-label="Close">&times;</button>
+        <button type="button" class="ngw-vpn-modal-close ngw-gl-raw" onclick="ngwVpnCloseModal('vpnClientScriptModal')" aria-label="Close">&times;</button>
       </div>
       <div class="card-body">
         <div class="ngw-vpn-toolbar" style="margin-bottom:12px;">
           <div class="ngw-vpn-seg" id="csRosToggle">
-            <button type="button" class="active" data-ros="7" onclick="ngwVpnSetCsRos(7)">RouterOS v7</button>
-            <button type="button" data-ros="6" onclick="ngwVpnSetCsRos(6)">RouterOS v6</button>
+            <button type="button" class="ngw-gl-raw active" data-ros="7" onclick="ngwVpnSetCsRos(7)">RouterOS v7</button>
+            <button type="button" class="ngw-gl-raw" data-ros="6" onclick="ngwVpnSetCsRos(6)">RouterOS v6</button>
           </div>
           <div class="ngw-vpn-seg" id="csProtoToggle">
-            <button type="button" data-proto="sstp" onclick="ngwVpnSetCsProto('sstp')">SSTP</button>
-            <button type="button" data-proto="l2tp" onclick="ngwVpnSetCsProto('l2tp')">L2TP</button>
-            <button type="button" data-proto="pptp" onclick="ngwVpnSetCsProto('pptp')">PPTP</button>
+            <button type="button" class="ngw-gl-raw" data-proto="sstp" onclick="ngwVpnSetCsProto('sstp')">SSTP</button>
+            <button type="button" class="ngw-gl-raw" data-proto="l2tp" onclick="ngwVpnSetCsProto('l2tp')">L2TP</button>
+            <button type="button" class="ngw-gl-raw" data-proto="pptp" onclick="ngwVpnSetCsProto('pptp')">PPTP</button>
           </div>
         </div>
         <div class="ngw-vpn-form-grid cols-3" style="margin-bottom:12px;">
@@ -2684,15 +2732,15 @@ foreach ($voicePresets as $pk => $pv) {
     <div class="card ngw-vpn-modal wide">
       <div class="card-header">
         <h3><i class="fa fa-terminal"></i> <span id="vsTitle"><?= ngwVpnText('Script', 'স্ক্রিপ্ট') ?></span></h3>
-        <button type="button" class="ngw-vpn-modal-close" onclick="ngwVpnCloseModal('vpnVoiceScriptModal')" aria-label="Close">&times;</button>
+        <button type="button" class="ngw-vpn-modal-close ngw-gl-raw" onclick="ngwVpnCloseModal('vpnVoiceScriptModal')" aria-label="Close">&times;</button>
       </div>
       <div class="card-body">
         <div class="ngw-vpn-form-grid" style="margin-bottom:12px;">
           <div class="ngw-vpn-field">
             <label>RouterOS</label>
             <div class="ngw-vpn-seg" id="vsRosToggle">
-              <button type="button" class="active" data-ros="7" onclick="ngwVpnSetVsRos(7)">RouterOS v7</button>
-              <button type="button" data-ros="6" onclick="ngwVpnSetVsRos(6)">RouterOS v6</button>
+              <button type="button" class="ngw-gl-raw active" data-ros="7" onclick="ngwVpnSetVsRos(7)">RouterOS v7</button>
+              <button type="button" class="ngw-gl-raw" data-ros="6" onclick="ngwVpnSetVsRos(6)">RouterOS v6</button>
             </div>
           </div>
           <div class="ngw-vpn-field">
@@ -2748,7 +2796,7 @@ foreach ($voicePresets as $pk => $pv) {
     <div class="card ngw-vpn-modal">
       <div class="card-header">
         <h3><i class="fa fa-random"></i> <?= ngwVpnText('Port Forward', 'পোর্ট ফরওয়ার্ড') ?></h3>
-        <button type="button" class="ngw-vpn-modal-close" onclick="ngwVpnCloseModal('vpnNatModal')" aria-label="Close">&times;</button>
+        <button type="button" class="ngw-vpn-modal-close ngw-gl-raw" onclick="ngwVpnCloseModal('vpnNatModal')" aria-label="Close">&times;</button>
       </div>
       <form method="post" action="<?= htmlspecialchars($baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>" id="vpnNatCreateForm" style="display:flex;flex-direction:column;min-height:0;flex:1 1 auto;">
         <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
@@ -2831,7 +2879,7 @@ foreach ($voicePresets as $pk => $pv) {
     <div class="card ngw-vpn-modal">
       <div class="card-header">
         <h3><i class="fa fa-check-circle" style="color:var(--vpn-success);"></i> <?= ngwVpnText('Port Forward Confirmed', 'পোর্ট ফরওয়ার্ড সম্পন্ন হয়েছে') ?></h3>
-        <button type="button" class="ngw-vpn-modal-close" onclick="ngwVpnCloseModal('vpnNatConfirmModal')" aria-label="Close">&times;</button>
+        <button type="button" class="ngw-vpn-modal-close ngw-gl-raw" onclick="ngwVpnCloseModal('vpnNatConfirmModal')" aria-label="Close">&times;</button>
       </div>
       <div class="card-body">
         <div class="ngw-vpn-confirm-head">
@@ -2855,7 +2903,7 @@ foreach ($voicePresets as $pk => $pv) {
                 <span class="ngw-vpn-confirm-svc ngw-vpn-mono"><?= htmlspecialchars($lnkSvc, ENT_QUOTES, 'UTF-8'); ?></span>
                 <span class="ngw-vpn-confirm-addr ngw-vpn-mono"><?= htmlspecialchars($lnkAddr, ENT_QUOTES, 'UTF-8'); ?></span>
               </div>
-              <button type="button" class="ngw-vpn-icon-btn is-primary" onclick='ngwVpnCopyText(<?= htmlspecialchars(json_encode($lnkAddr), ENT_QUOTES, 'UTF-8'); ?>)'>
+              <button type="button" class="ngw-vpn-icon-btn is-primary ngw-gl-raw" onclick='ngwVpnCopyText(<?= htmlspecialchars(json_encode($lnkAddr), ENT_QUOTES, 'UTF-8'); ?>)'>
                 <i class="fa fa-copy"></i> <?= ngwVpnText('Copy', 'কপি') ?>
               </button>
             </div>
@@ -2863,7 +2911,7 @@ foreach ($voicePresets as $pk => $pv) {
         </div>
       </div>
       <div class="ngw-vpn-modal-foot">
-        <button type="button" class="ngw-vpn-icon-btn" onclick="ngwVpnCopyAllNatLinks()">
+        <button type="button" class="ngw-vpn-icon-btn ngw-gl-raw" onclick="ngwVpnCopyAllNatLinks()">
           <i class="fa fa-files-o fa-copy"></i> <?= ngwVpnText('Copy All', 'সব কপি') ?>
         </button>
         <div class="ngw-vpn-modal-foot-right">
@@ -2881,7 +2929,7 @@ foreach ($voicePresets as $pk => $pv) {
     <div class="card ngw-vpn-modal">
       <div class="card-header">
         <h3><i class="fa fa-pencil"></i> <span id="natEditTitle"><?= ngwVpnText('Edit Port Forward', 'পোর্ট ফরওয়ার্ড এডিট') ?></span></h3>
-        <button type="button" class="ngw-vpn-modal-close" onclick="ngwVpnCloseModal('vpnNatEditModal')" aria-label="Close">&times;</button>
+        <button type="button" class="ngw-vpn-modal-close ngw-gl-raw" onclick="ngwVpnCloseModal('vpnNatEditModal')" aria-label="Close">&times;</button>
       </div>
       <form method="post" action="<?= htmlspecialchars($baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>" style="display:flex;flex-direction:column;min-height:0;flex:1 1 auto;">
         <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
@@ -2945,7 +2993,7 @@ foreach ($voicePresets as $pk => $pv) {
     <div class="card ngw-vpn-modal wide">
       <div class="card-header">
         <h3><i class="fa fa-whatsapp" style="color:var(--vpn-success);"></i> <?= ngwVpnText('Add Voice Call', 'অ্যাড ভয়েস কল') ?></h3>
-        <button type="button" class="ngw-vpn-modal-close" onclick="ngwVpnCloseModal('vpnVoiceModal')" aria-label="Close">&times;</button>
+        <button type="button" class="ngw-vpn-modal-close ngw-gl-raw" onclick="ngwVpnCloseModal('vpnVoiceModal')" aria-label="Close">&times;</button>
       </div>
       <form method="post" action="<?= htmlspecialchars($baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=voice', ENT_QUOTES, 'UTF-8'); ?>" style="display:flex;flex-direction:column;min-height:0;flex:1 1 auto;">
         <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
@@ -2970,8 +3018,8 @@ foreach ($voicePresets as $pk => $pv) {
             <div class="ngw-vpn-field">
               <label>RouterOS</label>
               <div class="ngw-vpn-seg" id="vmRosToggle">
-                <button type="button" class="active" data-ros="7" onclick="ngwVpnSetVmRos(7)">RouterOS v7</button>
-                <button type="button" data-ros="6" onclick="ngwVpnSetVmRos(6)">RouterOS v6</button>
+                <button type="button" class="ngw-gl-raw active" data-ros="7" onclick="ngwVpnSetVmRos(7)">RouterOS v7</button>
+                <button type="button" class="ngw-gl-raw" data-ros="6" onclick="ngwVpnSetVmRos(6)">RouterOS v6</button>
               </div>
             </div>
           </div>
@@ -3012,7 +3060,7 @@ foreach ($voicePresets as $pk => $pv) {
           </div>
         </div>
         <div class="ngw-vpn-modal-foot">
-          <button type="button" class="ngw-vpn-icon-btn is-primary" id="vmCopyBtn" style="display:none;" onclick="ngwVpnCopyText(document.getElementById('vmCodeBox').value)">
+          <button type="button" class="ngw-vpn-icon-btn is-primary ngw-gl-raw" id="vmCopyBtn" style="display:none;" onclick="ngwVpnCopyText(document.getElementById('vmCodeBox').value)">
             <i class="fa fa-copy"></i> <?= ngwVpnText('Copy Script', 'স্ক্রিপ্ট কপি') ?>
           </button>
           <div class="ngw-vpn-modal-foot-right">
@@ -3057,10 +3105,29 @@ foreach ($voicePresets as $pk => $pv) {
     'scriptTitlePrefix' => ngwVpnText('Script', 'স্ক্রিপ্ট'),
   ), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
 
+  var vpnWrap = document.querySelector('.ngw-vpn-wrap');
+  var vpnTheme = vpnWrap ? (vpnWrap.getAttribute('data-theme') || 'dark') : 'dark';
+
+  function portalToBody(el) {
+    if (!el) return;
+    el.setAttribute('data-ngw-vpn-floating', '1');
+    el.setAttribute('data-theme', vpnTheme);
+    if (el.parentNode !== document.body) {
+      document.body.appendChild(el);
+    }
+  }
+
+  var modalBackdrops = document.querySelectorAll('.ngw-vpn-modal-backdrop');
+  for (var mb = 0; mb < modalBackdrops.length; mb++) {
+    portalToBody(modalBackdrops[mb]);
+  }
+  portalToBody(document.getElementById('ngwVpnToast'));
+
   var toastTimer = null;
   window.ngwVpnToast = function(msg) {
     var el = document.getElementById('ngwVpnToast');
     if (!el) return;
+    portalToBody(el);
     el.textContent = msg || vpnConfig.copiedLabel;
     el.classList.add('show');
     clearTimeout(toastTimer);
@@ -3097,21 +3164,34 @@ foreach ($voicePresets as $pk => $pv) {
 
   window.ngwVpnCloseAllMenus = function() {
     var openDrops = document.querySelectorAll('.ngw-vpn-dropdown.open');
-    for (var i = 0; i < openDrops.length; i++) openDrops[i].classList.remove('open');
+    for (var i = 0; i < openDrops.length; i++) {
+      openDrops[i].classList.remove('open');
+      openDrops[i].style.visibility = '';
+      if (openDrops[i]._ngwVpnBtn) {
+        openDrops[i]._ngwVpnBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
     var expBtns = document.querySelectorAll('.ngw-vpn-dots-btn[aria-expanded="true"]');
     for (var j = 0; j < expBtns.length; j++) expBtns[j].setAttribute('aria-expanded', 'false');
   };
 
   window.ngwVpnToggleMenu = function(btn, evt) {
-    if (evt) evt.stopPropagation();
+    if (evt) {
+      evt.preventDefault();
+      evt.stopPropagation();
+    }
     var wrap = btn.closest('.ngw-vpn-menu-wrap');
-    if (!wrap) return;
-    var menu = wrap.querySelector('.ngw-vpn-dropdown');
+    var menu = btn._ngwVpnMenu || (wrap ? wrap.querySelector('.ngw-vpn-dropdown') : null);
     if (!menu) return;
+    btn._ngwVpnMenu = menu;
+    menu._ngwVpnBtn = btn;
+
     var wasOpen = menu.classList.contains('open');
     ngwVpnCloseAllMenus();
     if (wasOpen) return;
 
+    portalToBody(menu);
+    menu.style.visibility = 'hidden';
     menu.classList.add('open');
     btn.setAttribute('aria-expanded', 'true');
 
@@ -3121,16 +3201,21 @@ foreach ($voicePresets as $pk => $pv) {
     var vh = window.innerHeight || document.documentElement.clientHeight;
 
     var left = rect.right - mRect.width;
-    if (left < 8) left = 8;
     if (left + mRect.width > vw - 8) left = vw - mRect.width - 8;
+    if (left < 8) left = 8;
 
     var top = rect.bottom + 4;
-    if (top + mRect.height > vh - 8 && rect.top - mRect.height - 4 > 8) {
-      top = rect.top - mRect.height - 4;
+    if (top + mRect.height > vh - 8) {
+      if (rect.top - mRect.height - 4 >= 8) {
+        top = rect.top - mRect.height - 4;
+      } else {
+        top = Math.max(8, vh - mRect.height - 8);
+      }
     }
 
     menu.style.left = Math.round(left) + 'px';
     menu.style.top = Math.round(top) + 'px';
+    menu.style.visibility = 'visible';
   };
 
   document.addEventListener('keydown', function(e) {
@@ -3141,14 +3226,17 @@ foreach ($voicePresets as $pk => $pv) {
     }
   });
   document.addEventListener('click', function(e) {
-    if (!e.target.closest || !e.target.closest('.ngw-vpn-menu-wrap')) {
+    if (!e.target.closest || (!e.target.closest('.ngw-vpn-menu-wrap') && !e.target.closest('.ngw-vpn-dropdown'))) {
       ngwVpnCloseAllMenus();
     }
     if (e.target && e.target.classList && e.target.classList.contains('ngw-vpn-modal-backdrop')) {
       e.target.classList.remove('open');
     }
   });
-  window.addEventListener('scroll', function() { ngwVpnCloseAllMenus(); }, true);
+  window.addEventListener('scroll', function(e) {
+    if (e.target && e.target.closest && e.target.closest('.ngw-vpn-dropdown')) return;
+    ngwVpnCloseAllMenus();
+  }, true);
   window.addEventListener('resize', function() { ngwVpnCloseAllMenus(); });
 
   // Router list search

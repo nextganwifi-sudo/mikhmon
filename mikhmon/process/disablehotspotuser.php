@@ -46,12 +46,12 @@ if (function_exists('ngwRecordActivity')) {
 		'profile' => $uDisProf,
 	));
 }
-if ($_SESSION['ubp'] != "") {
-	echo "<script>window.location='./?hotspot=users&profile=" . $_SESSION['ubp'] . "&session=" . $session . "'</script>";
-} elseif ($_SESSION['ubc'] != "") {
-	echo "<script>window.location='./?hotspot=users&comment=" . $_SESSION['ubc'] . "&session=" . $session . "'</script>";
+if (!empty($_SESSION['ubp'])) {
+	echo "<script>window.location='./?hotspot=users&profile=" . rawurlencode((string)$_SESSION['ubp']) . "&session=" . rawurlencode(isset($session) ? (string)$session : '') . "'</script>";
+} elseif (!empty($_SESSION['ubc'])) {
+	echo "<script>window.location='./?hotspot=users&comment=" . rawurlencode((string)$_SESSION['ubc']) . "&session=" . rawurlencode(isset($session) ? (string)$session : '') . "'</script>";
 } else {
-	echo "<script>window.location='./?hotspot=users&profile=all&session=" . $session . "'</script>";
+	echo "<script>window.location='./?hotspot=users&profile=all&session=" . rawurlencode(isset($session) ? (string)$session : '') . "'</script>";
 }
 
 

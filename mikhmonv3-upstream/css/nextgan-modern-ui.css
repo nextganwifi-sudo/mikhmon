@@ -504,11 +504,20 @@ body[data-ngw-ui="modern"] #navbar.navbar #ngw-local-datetime {
   opacity: 0.9 !important;
 }
 
+body[data-ngw-ui="modern"] #navbar.navbar .navbar-left > a#openNav,
+body[data-ngw-ui="modern"] #navbar.navbar .navbar-left > a#closeNav {
+  flex-shrink: 0 !important;
+  position: relative;
+  z-index: 2;
+}
+
 body[data-ngw-ui="modern"] #navbar.navbar .navbar-right {
   float: none !important;
   height: 58px !important;
   padding: 0 !important;
   gap: 8px !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
 }
 
 body[data-ngw-ui="modern"] #navbar.navbar .navbar-right > select.connect {
@@ -541,6 +550,7 @@ body[data-ngw-ui="modern"] #navbar.navbar .ngw-navbar-mainmenu:hover {
 }
 
 /* Impersonation Return Button in Navbar */
+body[data-ngw-ui="modern"] #navbar.navbar a.ngw-navbar-return-admin,
 body[data-ngw-ui="modern"] #navbar.navbar a[href*="return-to-admin"] {
   height: 34px !important;
   padding: 0 12px !important;
@@ -629,7 +639,7 @@ body[data-ngw-ui="modern"] #sidenav.sidenav {
   transition: width 0.22s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
-@media screen and (min-width: 751px) {
+@media screen and (min-width: 800px) {
   body[data-ngw-ui="modern"] #sidenav.sidenav:not([style*="width: 0"]):not([style*="width:0"]) {
     width: 230px !important;
   }
@@ -1639,8 +1649,11 @@ body[data-ngw-ui="modern"] .ngw-uwarn-btn {
   border-radius: 8px !important;
 }
 
-/* VPN Hub Token Sync */
-body[data-ngw-ui="modern"] .ngw-vpn-wrap {
+/* VPN Hub Token Sync (Includes body-portaled floating menus, modals & toasts) */
+body[data-ngw-ui="modern"] .ngw-vpn-wrap,
+body[data-ngw-ui="modern"] .ngw-vpn-dropdown[data-ngw-vpn-floating="1"],
+body[data-ngw-ui="modern"] .ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"],
+body[data-ngw-ui="modern"] .ngw-vpn-toast[data-ngw-vpn-floating="1"] {
   --vpn-surface: var(--ngw-card-bg) !important;
   --vpn-surface-alt: var(--ngw-surface-2) !important;
   --vpn-border: var(--ngw-border) !important;
@@ -1652,6 +1665,24 @@ body[data-ngw-ui="modern"] .ngw-vpn-wrap {
 }
 body[data-ngw-ui="modern"] .ngw-vpn-seg {
   border-radius: 9px !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-dropdown[data-ngw-vpn-floating="1"] {
+  background: var(--ngw-dropdown-bg) !important;
+  border: 1px solid var(--ngw-dropdown-border) !important;
+  box-shadow: var(--ngw-dropdown-shadow) !important;
+  color: var(--ngw-text) !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-modal.card {
+  background: var(--ngw-card-bg) !important;
+  border: 1px solid var(--ngw-border-strong) !important;
+  box-shadow: var(--ngw-dropdown-shadow) !important;
+  margin: 0 !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-dropdown[data-ngw-vpn-floating="1"],
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-modal.card {
+  border: 2px solid var(--ngw-border-strong) !important;
+  border-radius: 12px !important;
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.35) !important;
 }
 
 /* Voucher Editor & Transfer Pages */
@@ -2036,7 +2067,64 @@ body[data-ngw-ui="modern"][data-ngw-variant="compact"] .box-group-icon .ngw-rtr-
   height: 34px;
 }
 
-@media screen and (max-width: 750px) {
+@media screen and (max-width: 980px) {
+  body[data-ngw-ui="modern"] #navbar.navbar #ngw-local-datetime,
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left > span[title="Server CPU & RAM"],
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left > a#cpage,
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right > a[title^="Idle Timeout"] {
+    display: none !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar a#brand.ngw-brand-logo,
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar a#brand.ngw-brand-logo {
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0 8px !important;
+    border-right: none !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar a#brand.ngw-brand-logo .ngw-brand-text {
+    display: none !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left {
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    justify-content: flex-end !important;
+    overflow: hidden !important;
+    gap: 6px !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right > select.connect {
+    max-width: 112px !important;
+    min-width: 0 !important;
+    height: 32px !important;
+    padding: 0 8px !important;
+    font-size: 11.5px !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .ngw-navbar-mainmenu,
+  body[data-ngw-ui="modern"] #navbar.navbar a.ngw-navbar-return-admin,
+  body[data-ngw-ui="modern"] #navbar.navbar a[href*="return-to-admin"] {
+    height: 32px !important;
+    padding: 0 9px !important;
+    font-size: 11.5px !important;
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .ngw-profile-trigger {
+    height: 32px !important;
+    max-width: 185px;
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .ngw-profile-trigger-name {
+    max-width: 68px !important;
+    font-size: 11.5px !important;
+  }
+}
+
+@media screen and (max-width: 799px) {
   html,
   body[data-ngw-ui="modern"] {
     overflow-x: hidden !important;
@@ -2045,11 +2133,20 @@ body[data-ngw-ui="modern"][data-ngw-variant="compact"] .box-group-icon .ngw-rtr-
   body[data-ngw-ui="modern"] #navbar.navbar {
     height: 46px !important;
     padding: 0 6px 0 2px !important;
+    gap: 4px !important;
   }
-  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left,
-  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right {
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left {
     height: 46px !important;
     gap: 2px !important;
+    flex: 0 0 auto !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right {
+    height: 46px !important;
+    gap: 4px !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    justify-content: flex-end !important;
+    overflow: hidden !important;
   }
   body[data-ngw-ui="modern"] #navbar.navbar a#openNav,
   body[data-ngw-ui="modern"] #navbar.navbar a#closeNav {
@@ -2059,11 +2156,20 @@ body[data-ngw-ui="modern"][data-ngw-variant="compact"] .box-group-icon .ngw-rtr-
     width: 34px !important;
     line-height: 26px !important;
     margin-left: 4px !important;
+    flex-shrink: 0 !important;
   }
-  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right select {
-    max-width: 76px !important;
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right select,
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right > select.connect {
+    max-width: 96px !important;
     height: 30px !important;
     padding: 2px 5px !important;
+    font-size: 11px !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .ngw-navbar-mainmenu,
+  body[data-ngw-ui="modern"] #navbar.navbar a.ngw-navbar-return-admin,
+  body[data-ngw-ui="modern"] #navbar.navbar a[href*="return-to-admin"] {
+    height: 30px !important;
+    padding: 0 8px !important;
     font-size: 11px !important;
   }
   body[data-ngw-ui="modern"] #navbar.navbar a#brand.ngw-brand-logo {
@@ -2083,7 +2189,9 @@ body[data-ngw-ui="modern"][data-ngw-variant="compact"] .box-group-icon .ngw-rtr-
     height: 30px !important;
   }
   body[data-ngw-ui="modern"] #navbar.navbar #ngw-local-datetime,
-  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left > span[title="Server CPU & RAM"] {
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left > span[title="Server CPU & RAM"],
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left > a#cpage,
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right > a[title^="Idle Timeout"] {
     display: none !important;
   }
   /* Mobile drawer closed by default until #openNav sets inline width: 210px */
@@ -2226,6 +2334,19 @@ body[data-ngw-ui="modern"][data-ngw-variant="compact"] .box-group-icon .ngw-rtr-
   body[data-ngw-ui="modern"] #navbar.navbar .ngw-brand-text,
   body[data-ngw-ui="modern"] #navbar.navbar .ngw-profile-trigger-name,
   body[data-ngw-ui="modern"] #navbar.navbar .navbar-right > a[title^="Idle Timeout"] {
+    display: none !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .ngw-navbar-mainmenu,
+  body[data-ngw-ui="modern"] #navbar.navbar a.ngw-navbar-return-admin,
+  body[data-ngw-ui="modern"] #navbar.navbar a[href*="return-to-admin"] {
+    width: 30px !important;
+    min-width: 30px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .ngw-navbar-mainmenu span,
+  body[data-ngw-ui="modern"] #navbar.navbar a.ngw-navbar-return-admin span,
+  body[data-ngw-ui="modern"] #navbar.navbar a[href*="return-to-admin"] span {
     display: none !important;
   }
   body[data-ngw-ui="modern"] .ngw-auth-brand {
@@ -2560,7 +2681,7 @@ body[data-ngw-ui="modern"][data-ngw-variant="compact"] #sidenav.sidenav {
   padding: 12px 10px 18px !important;
 }
 
-@media screen and (min-width: 751px) {
+@media screen and (min-width: 800px) {
   body[data-ngw-ui="modern"][data-ngw-variant="compact"] #sidenav.sidenav:not([style*="width: 0"]):not([style*="width:0"]) {
     width: 226px !important;
   }
@@ -2744,7 +2865,7 @@ body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-nova-body {
   padding: 22px 24px 26px;
 }
 
-@media screen and (max-width: 750px) {
+@media screen and (max-width: 799px) {
   body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar {
     top: 5px !important;
     left: 5px !important;
@@ -3360,5 +3481,219 @@ body[data-ngw-ui="modern"][data-ngw-variant="compact"] #ngwActiveTrafficModal .n
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+/* ---------- 20. Auto-Compact Adaptive Window Scaling (Modern Studio & Nova Command) ---------- */
+html,
+body[data-ngw-ui="modern"] {
+  overflow-x: clip !important;
+}
+
+body[data-ngw-ui="modern"] .main-container {
+  max-width: 1620px;
+  margin: 0 auto;
+}
+
+/* Standard 13"-15" Laptops (1161px - 1440px) */
+@media screen and (max-width: 1440px) and (min-width: 800px) {
+  body[data-ngw-ui="modern"] #navbar.navbar {
+    height: 54px !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left,
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right {
+    height: 54px !important;
+  }
+  body[data-ngw-ui="modern"] #sidenav.sidenav {
+    top: 64px !important;
+    height: calc(100vh - 76px) !important;
+    padding: 8px 7px 14px !important;
+  }
+  body[data-ngw-ui="modern"] #sidenav.sidenav:not([style*="width: 0"]):not([style*="width:0"]) {
+    width: 210px !important;
+  }
+  body[data-ngw-ui="modern"] #main:not([style*="margin-left: 0"]):not([style*="margin-left:0"]) {
+    margin-left: 232px !important;
+  }
+  body[data-ngw-ui="modern"] #main {
+    margin-top: 58px !important;
+    padding: 6px 14px 22px 8px !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar {
+    top: 8px !important;
+    left: 10px !important;
+    right: 10px !important;
+    width: calc(100% - 20px) !important;
+    height: 50px !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar .navbar-left,
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar .navbar-right,
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar a#brand.ngw-brand-logo {
+    height: 48px !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #sidenav.sidenav {
+    top: 66px !important;
+    left: 10px !important;
+    bottom: 10px !important;
+    height: calc(100vh - 76px) !important;
+    padding: 9px 8px 14px !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #sidenav.sidenav:not([style*="width: 0"]):not([style*="width:0"]) {
+    width: 208px !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #main:not([style*="margin-left: 0"]):not([style*="margin-left:0"]) {
+    margin-left: 228px !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #main {
+    margin-top: 64px !important;
+    padding: 4px 12px 20px 6px !important;
+  }
+  body[data-ngw-ui="modern"] .card {
+    margin: 6px 4px 11px !important;
+  }
+  body[data-ngw-ui="modern"] .card-header {
+    padding: 10px 14px !important;
+  }
+  body[data-ngw-ui="modern"] .card-body {
+    padding: 12px 14px !important;
+  }
+  body[data-ngw-ui="modern"] .box {
+    padding: 12px 13px !important;
+    margin: 5px 4px !important;
+  }
+}
+
+/* Compact PC / Split Window / Landscape Tablet (800px - 1160px) */
+@media screen and (max-width: 1160px) and (min-width: 800px) {
+  body[data-ngw-ui="modern"] #navbar.navbar {
+    height: 50px !important;
+    padding: 0 8px 0 0 !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left,
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right {
+    height: 50px !important;
+    gap: 5px !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar #ngw-local-datetime,
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-left > span[title="Server CPU & RAM"] {
+    display: none !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar a#brand.ngw-brand-logo,
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar a#brand.ngw-brand-logo {
+    min-width: 156px !important;
+    padding: 0 9px !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar a#cpage {
+    max-width: 136px !important;
+    font-size: 11.5px !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right > select.connect {
+    max-width: 126px !important;
+    height: 31px !important;
+    font-size: 11.5px !important;
+  }
+  body[data-ngw-ui="modern"] #sidenav.sidenav {
+    top: 58px !important;
+    left: 8px !important;
+    bottom: 8px !important;
+    height: calc(100vh - 66px) !important;
+  }
+  body[data-ngw-ui="modern"] #sidenav.sidenav:not([style*="width: 0"]):not([style*="width:0"]),
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #sidenav.sidenav:not([style*="width: 0"]):not([style*="width:0"]) {
+    width: 190px !important;
+  }
+  body[data-ngw-ui="modern"] #main:not([style*="margin-left: 0"]):not([style*="margin-left:0"]),
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #main:not([style*="margin-left: 0"]):not([style*="margin-left:0"]) {
+    margin-left: 206px !important;
+  }
+  body[data-ngw-ui="modern"] #sidenav a.menu,
+  body[data-ngw-ui="modern"] #sidenav .dropdown-btn {
+    padding: 5px 8px !important;
+    gap: 8px !important;
+    font-size: 12px !important;
+  }
+  body[data-ngw-ui="modern"] #sidenav a.menu i.fa,
+  body[data-ngw-ui="modern"] #sidenav .dropdown-btn i.fa:first-child {
+    width: 23px !important;
+    height: 23px !important;
+    font-size: 11px !important;
+  }
+  body[data-ngw-ui="modern"] #main {
+    margin-top: 54px !important;
+    padding: 4px 10px 18px 4px !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar {
+    top: 6px !important;
+    left: 8px !important;
+    right: 8px !important;
+    width: calc(100% - 16px) !important;
+    height: 46px !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar .navbar-left,
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar .navbar-right,
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #navbar.navbar a#brand.ngw-brand-logo {
+    height: 44px !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #sidenav.sidenav {
+    top: 60px !important;
+    left: 8px !important;
+    height: calc(100vh - 68px) !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] #main {
+    margin-top: 58px !important;
+  }
+  body[data-ngw-ui="modern"] .box-group {
+    gap: 10px !important;
+  }
+  body[data-ngw-ui="modern"] .box-group-icon {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    font-size: 17px !important;
+  }
+  body[data-ngw-ui="modern"][data-ngw-variant="compact"] .box-group-icon {
+    width: 52px !important;
+    min-width: 52px !important;
+    height: auto !important;
+  }
+  body[data-ngw-ui="modern"] .table th,
+  body[data-ngw-ui="modern"] .table td {
+    padding: 7px 8px !important;
+    font-size: 12px !important;
+  }
+}
+
+/* Short-Height Desktop / 768p Laptop Vertical Compaction */
+@media screen and (max-height: 760px) and (min-width: 800px) {
+  body[data-ngw-ui="modern"] #sidenav a.menu,
+  body[data-ngw-ui="modern"] #sidenav .dropdown-btn {
+    padding: 5px 9px !important;
+    margin: 1px 0 !important;
+  }
+  body[data-ngw-ui="modern"] #sidenav .card-header,
+  body[data-ngw-ui="modern"] #sidenav .menu.card-header {
+    padding: 7px 10px !important;
+    margin-bottom: 6px !important;
+  }
+  body[data-ngw-ui="modern"] .card {
+    margin: 5px 4px 9px !important;
+  }
+  body[data-ngw-ui="modern"] .card-header {
+    padding: 9px 13px !important;
+  }
+  body[data-ngw-ui="modern"] .card-body {
+    padding: 10px 13px !important;
+  }
+}
+
+/* Narrow Smartphone Refinement */
+@media screen and (max-width: 480px) {
+  body[data-ngw-ui="modern"] #navbar.navbar .navbar-right > select.connect {
+    max-width: 72px !important;
+    font-size: 10.5px !important;
+  }
+  body[data-ngw-ui="modern"] #navbar.navbar .ngw-profile-trigger {
+    padding: 0 5px !important;
+  }
+}
+
 
 

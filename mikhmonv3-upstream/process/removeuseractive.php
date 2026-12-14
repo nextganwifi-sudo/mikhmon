@@ -40,16 +40,21 @@ $routerNowTs = $tzSync['now_ts'];
 $getuser = $API->comm("/ip/hotspot/active/print", array(
     "?.id" => "$removeuseractive",
 ));
-$user = $getuser[0]['user'];
+$user = (is_array($getuser) && isset($getuser[0]['user'])) ? (string)$getuser[0]['user'] : '';
 // get cookie id
-$getcookie = $API->comm("/ip/hotspot/cookie/print", array(
-    "?user" => "$user",
-));
-$ck = $getcookie[0]['.id'];
+$ck = '';
+if ($user !== '') {
+    $getcookie = $API->comm("/ip/hotspot/cookie/print", array(
+        "?user" => "$user",
+    ));
+    $ck = (is_array($getcookie) && isset($getcookie[0]['.id'])) ? (string)$getcookie[0]['.id'] : '';
+}
 // remove cookie
-$API->comm("/ip/hotspot/cookie/remove", array(
-    ".id" => "$ck",
-));
+if ($ck !== '') {
+    $API->comm("/ip/hotspot/cookie/remove", array(
+        ".id" => "$ck",
+    ));
+}
 // remove user active
 $API->comm("/ip/hotspot/active/remove", array(
     ".id" => "$removeuseractive",
@@ -64,5 +69,5 @@ if (function_exists('ngwRecordActivity')) {
     ));
 }
 // redirect to user active
-echo "<script>window.location='./?hotspot=active&session=" . $session . "'</script>";
+echo "<script>window.location='./?hotspot=active&session=" . rawurlencode(isset($session) ? (string)$session : '') . "'</script>";
 ?>

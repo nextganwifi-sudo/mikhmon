@@ -454,7 +454,7 @@ $ngwUiConfig = array(
 </div>
  <div class="navbar-right">
   <?php if (!empty($_SESSION['mikhmon_impersonator_admin'])) { ?>
-  <a href="./admin.php?id=return-to-admin&csrf=<?= urlencode(ngwCsrfToken('ngw_admin_csrf')); ?>" style="background:#1f6feb; color:#fff; border-radius:3px; padding:4px 8px; margin-right:6px; font-weight:bold; font-size:12px;" title="Return to Admin Panel"><i class="fa fa-user-secret mr-1"></i> <?= htmlspecialchars(isset($_back_to_admin_btn) ? $_back_to_admin_btn : 'Admin Panel'); ?></a>
+  <a href="./admin.php?id=return-to-admin&csrf=<?= urlencode(ngwCsrfToken('ngw_admin_csrf')); ?>" class="ngw-navbar-return-admin" title="Return to Admin Panel"><i class="fa fa-user-secret" aria-hidden="true"></i> <span><?= htmlspecialchars(isset($_back_to_admin_btn) ? $_back_to_admin_btn : 'Admin Panel'); ?></span></a>
   <?php } ?>
   <a href="javascript:void(0)" class="ngw-profile-trigger" aria-haspopup="true" aria-expanded="false" title="<?= htmlspecialchars($ngwProfileInfo['display_name'], ENT_QUOTES, 'UTF-8'); ?>">
     <span class="ngw-profile-trigger-avatar">
@@ -657,7 +657,7 @@ $(document).ready(function(){
   </a>
   <?php } ?>
   <?php if (!empty($_SESSION['mikhmon_impersonator_admin'])) { ?>
-  <a href="./admin.php?id=return-to-admin&csrf=<?= urlencode(ngwCsrfToken('ngw_admin_csrf')); ?>" style="background:#1f6feb; color:#fff; border-radius:3px; padding:4px 8px; margin-right:6px; font-weight:bold; font-size:12px;" title="Return to Admin Panel"><i class="fa fa-user-secret mr-1"></i> <?= htmlspecialchars(isset($_back_to_admin_btn) ? $_back_to_admin_btn : 'Admin Panel'); ?></a>
+  <a href="./admin.php?id=return-to-admin&csrf=<?= urlencode(ngwCsrfToken('ngw_admin_csrf')); ?>" class="ngw-navbar-return-admin" title="Return to Admin Panel"><i class="fa fa-user-secret" aria-hidden="true"></i> <span><?= htmlspecialchars(isset($_back_to_admin_btn) ? $_back_to_admin_btn : 'Admin Panel'); ?></span></a>
   <?php } ?>
   <a href="javascript:void(0)" class="ngw-profile-trigger" aria-haspopup="true" aria-expanded="false" title="<?= htmlspecialchars($ngwProfileInfo['display_name'], ENT_QUOTES, 'UTF-8'); ?>">
     <span class="ngw-profile-trigger-avatar">
@@ -973,21 +973,34 @@ $(document).ready(function(){
 <style>
 #navbar.navbar {
   height: 50px !important;
-  overflow: visible !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 6px;
+  padding: 0 8px 0 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
 }
 #navbar.navbar .navbar-left {
-  float: left !important;
+  float: none !important;
   display: inline-flex !important;
   align-items: center !important;
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
   height: 50px !important;
+  overflow: hidden !important;
 }
 #navbar.navbar .navbar-left > a#openNav,
 #navbar.navbar .navbar-left > a#closeNav {
   float: none !important;
+  flex-shrink: 0 !important;
   height: 50px !important;
   line-height: 22px !important;
   padding: 14px 12px !important;
   box-sizing: border-box !important;
+  position: relative;
+  z-index: 2;
 }
 #navbar.navbar .navbar-left > a#cpage,
 #navbar.navbar .navbar-left > span.navbar-left {
@@ -997,6 +1010,13 @@ $(document).ready(function(){
   height: 50px !important;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
+}
+#navbar.navbar .navbar-left > a#cpage {
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 #navbar.navbar a#brand.ngw-brand-logo {
   float: none !important;
@@ -1089,20 +1109,37 @@ body[data-ngw-ui="modern"]:not([data-ngw-theme="dark"]) #navbar.navbar a#brand.n
 body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-brand-logo span.ngw-brand-sub {
   color: #059669 !important;
 }
-@media screen and (max-width: 800px) {
-  #navbar.navbar a#brand.ngw-brand-logo {
+@media screen and (max-width: 1180px) {
+  #navbar.navbar .navbar-left > #ngw-local-datetime {
     display: none !important;
   }
 }
+@media screen and (max-width: 980px) {
+  #navbar.navbar .navbar-left > span[title="Server CPU & RAM"] {
+    display: none !important;
+  }
+}
+@media screen and (max-width: 820px) {
+  #navbar.navbar a#brand.ngw-brand-logo,
+  #navbar.navbar .navbar-left > a#cpage {
+    display: none !important;
+  }
+  #navbar.navbar .navbar-left {
+    flex: 0 0 auto !important;
+  }
+}
 #navbar.navbar .navbar-right {
-  float: right !important;
+  float: none !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: flex-end !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
   height: 50px !important;
-  padding: 0 12px 0 6px !important;
+  padding: 0 4px 0 4px !important;
   margin: 0 !important;
   gap: 6px !important;
+  white-space: nowrap !important;
 }
 #navbar.navbar .navbar-right > #logout,
 #navbar.navbar .navbar-right > .stheme,
@@ -1196,6 +1233,7 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
 @media screen and (max-width: 750px) {
   #navbar.navbar {
     height: 44px !important;
+    padding: 0 4px 0 0 !important;
   }
   #navbar.navbar .navbar-left,
   #navbar.navbar .navbar-right {
@@ -1207,7 +1245,8 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
     padding: 11px 10px !important;
   }
   #navbar.navbar .navbar-left > a#cpage,
-  #navbar.navbar .navbar-left > span#ngw-local-datetime {
+  #navbar.navbar .navbar-left > span#ngw-local-datetime,
+  #navbar.navbar .navbar-left > span[title="Server CPU & RAM"] {
     display: none !important;
   }
   #navbar.navbar .navbar-left > span.navbar-left {
@@ -1216,7 +1255,7 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
     gap: 6px !important;
   }
   #navbar.navbar .navbar-right {
-    padding: 0 6px 0 2px !important;
+    padding: 0 2px !important;
     gap: 4px !important;
   }
   #navbar.navbar .navbar-right > select.connect {
@@ -1245,12 +1284,10 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
     padding: 1px 4px !important;
   }
 }
-@media screen and (max-width: 480px) {
-  .ngw-profile-trigger-badge {
-    display: none !important;
-  }
+@media screen and (max-width: 520px) {
+  .ngw-profile-trigger-badge,
   .ngw-profile-trigger-name {
-    max-width: 52px !important;
+    display: none !important;
   }
   #navbar.navbar .navbar-right > select.connect {
     max-width: 84px !important;
@@ -1372,7 +1409,7 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
   }
 }
 
-/* Main Menu button inside opened router navbar & sidebar */
+/* Main Menu & Return to Admin buttons inside navbar & sidebar */
 .ngw-navbar-mainmenu {
   float: none !important;
   order: 0;
@@ -1391,6 +1428,7 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
   line-height: 1 !important;
   text-decoration: none !important;
   white-space: nowrap !important;
+  flex-shrink: 0;
   transition: background 0.16s ease, border-color 0.16s ease;
 }
 .ngw-navbar-mainmenu:hover {
@@ -1398,22 +1436,50 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
   border-color: rgba(125, 211, 252, 0.85) !important;
   color: #ffffff !important;
 }
+.ngw-navbar-return-admin {
+  float: none !important;
+  order: 0;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 5px !important;
+  height: 26px !important;
+  padding: 2px 9px !important;
+  margin: 0 !important;
+  border-radius: 5px !important;
+  background: #1f6feb !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.ngw-navbar-return-admin:hover {
+  background: #1a5cd7 !important;
+  color: #ffffff !important;
+}
 .sidenav a.menu.ngw-sidenav-mainmenu {
   border-left: 3px solid #0ea5e9;
   font-weight: 600;
 }
 @media screen and (max-width: 750px) {
-  .ngw-navbar-mainmenu {
+  .ngw-navbar-mainmenu,
+  .ngw-navbar-return-admin {
     height: 24px !important;
     padding: 2px 7px !important;
     font-size: 10px !important;
   }
 }
-@media screen and (max-width: 480px) {
-  .ngw-navbar-mainmenu {
+@media screen and (max-width: 520px) {
+  .ngw-navbar-mainmenu,
+  .ngw-navbar-return-admin {
     padding: 2px 6px !important;
   }
-  .ngw-navbar-mainmenu span {
+  .ngw-navbar-mainmenu span,
+  .ngw-navbar-return-admin span {
     display: none !important;
   }
 }

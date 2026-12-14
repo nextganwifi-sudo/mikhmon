@@ -42,5 +42,5 @@ if (function_exists('ngwRecordActivity')) {
     ));
 }
 // redirect to host
-echo "<script>window.location='./?hotspot=cookies&session=" . $session . "'</script>";
+echo "<script>window.location='./?hotspot=cookies&session=" . rawurlencode(isset($session) ? (string)$session : '') . "'</script>";
 ?>

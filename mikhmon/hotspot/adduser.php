@@ -15,7 +15,6 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-session_start();
 // hide all error
 error_reporting(0);
 if (!isset($_SESSION["mikhmon"])) {
@@ -26,12 +25,17 @@ if (!isset($_SESSION["mikhmon"])) {
   $srvlist = $API->comm("/ip/hotspot/print");
 
   // One-time success message after POST/Redirect/GET.
-  $addUserSuccess = '';
-  if (isset($_SESSION['ngw_adduser_success'])) {
+  $addUserSuccess = isset($ngwAddUserSuccessFlash) ? (string)$ngwAddUserSuccessFlash : '';
+  if ($addUserSuccess === '' && isset($_SESSION['ngw_adduser_success'])) {
     $addUserSuccess = (string)$_SESSION['ngw_adduser_success'];
+    if (session_status() !== PHP_SESSION_ACTIVE) {
+      @session_start();
+    }
     unset($_SESSION['ngw_adduser_success']);
+    session_write_close();
   }
   $addUserError = '';
+  $udatalimit = '';
 
   if (isset($_POST['save']) && isset($_POST['name'])) {
     $server = isset($_POST['server']) ? trim((string)$_POST['server']) : 'all';
@@ -101,7 +105,11 @@ if (!isset($_SESSION["mikhmon"])) {
               'profile' => $profile,
               'target' => $name
             ));
+            if (session_status() !== PHP_SESSION_ACTIVE) {
+              @session_start();
+            }
             $_SESSION['ngw_adduser_success'] = ($langid === 'bn') ? ('ইউজার "' . $name . '" সফলভাবে তৈরি হয়েছে।') : ('User "' . $name . '" added successfully.');
+            session_write_close();
             // The main index template may already have emitted HTML, so use a
             // same-page client redirect rather than a PHP header redirect.
             $addUserReturnUrl = './?hotspot-user=add&session=' . rawurlencode((string)$session);
@@ -139,10 +147,10 @@ if (!isset($_SESSION["mikhmon"])) {
   <?php } ?>
 <form autocomplete="off" method="post" action="">  
   <div>
-  <?php if ($_SESSION['ubp'] != "") {
-    echo "    <a class='btn bg-warning' href='./?hotspot=users&profile=" . $_SESSION['ubp'] . "&session=" . $session . "'> <i class='fa fa-close'></i> ".$_close."</a>";
+  <?php if (!empty($_SESSION['ubp'])) {
+    echo "    <a class='btn bg-warning' href='./?hotspot=users&profile=" . rawurlencode((string)$_SESSION['ubp']) . "&session=" . rawurlencode((string)$session) . "'> <i class='fa fa-close'></i> ".$_close."</a>";
   } else {
-    echo "    <a class='btn bg-warning' href='./?hotspot=users&profile=all&session=" . $session . "'> <i class='fa fa-close'></i> ".$_close."</a>";
+    echo "    <a class='btn bg-warning' href='./?hotspot=users&profile=all&session=" . rawurlencode((string)$session) . "'> <i class='fa fa-close'></i> ".$_close."</a>";
   }
   ?>
     <button type="submit" onclick="loader()" class="btn bg-primary" name="save"><i class="fa fa-save"></i> <?= $_save ?></button>
@@ -156,7 +164,9 @@ if (!isset($_SESSION["mikhmon"])) {
 				<option>all</option>
 				<?php $TotalReg = is_array($srvlist) ? count($srvlist) : 0;
     for ($i = 0; $i < $TotalReg; $i++) {
-      echo "<option>" . $srvlist[$i]['name'] . "</option>";
+      if (isset($srvlist[$i]['name'])) {
+        echo "<option>" . htmlspecialchars((string)$srvlist[$i]['name'], ENT_QUOTES, 'UTF-8') . "</option>";
+      }
     }
     ?>
 			</select>
@@ -184,7 +194,9 @@ if (!isset($_SESSION["mikhmon"])) {
 			<select class="form-control" onchange="GetVP();"  id="uprof" name="profile" required="1">
 				<?php $TotalReg = is_array($getprofile) ? count($getprofile) : 0;
     for ($i = 0; $i < $TotalReg; $i++) {
-      echo "<option>" . $getprofile[$i]['name'] . "</option>";
+      if (isset($getprofile[$i]['name'])) {
+        echo "<option>" . htmlspecialchars((string)$getprofile[$i]['name'], ENT_QUOTES, 'UTF-8') . "</option>";
+      }
     }
     ?>
 			</select>
@@ -244,7 +256,7 @@ if (!isset($_SESSION["mikhmon"])) {
 // get valid $ price
 function GetVP(){
   var prof = document.getElementById('uprof').value;
-  $("#GetValidPrice").load("./process/getvalidprice.php?name="+prof+"&session=<?= $session; ?> #getdata");
+  $("#GetValidPrice").load("./process/getvalidprice.php?name="+encodeURIComponent(prof)+"&session="+encodeURIComponent(<?= json_encode((string)$session); ?>)+" #getdata");
 }  
 </script>
 </div>

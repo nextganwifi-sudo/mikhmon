@@ -48,37 +48,37 @@ if (!isset($_SESSION["mikhmon"])) {
 
   include('../lib/formatbytesbites.php');
 
-  $id = $_GET['id'];
-  $qr = $_GET['qr'];
-  $small = $_GET['small'];
-  $userp = $_GET['user'];
+  $id = isset($_GET['id']) ? (string)$_GET['id'] : '';
+  $qr = isset($_GET['qr']) ? (string)$_GET['qr'] : '';
+  $small = isset($_GET['small']) ? (string)$_GET['small'] : '';
+  $userp = isset($_GET['user']) ? (string)$_GET['user'] : '';
 
   require('../lib/routeros_api.class.php');
   $API = new RouterosAPI();
   $API->debug = false;
   $API->connect($iphost, $userhost, decrypt($passwdhost));
 
-  
+  $getuser = array();
+  $TotalReg = 0;
+  $usermode = '';
+  $user = '';
 
   if ($userp != "") {
-    $usermode = explode('-', $userp)[0];
     $pulluser = explode('-', $userp);
-    $iuser = count($pulluser);
-    $prefix = explode('-', $userp)[$iuser - 2];
-    $user = explode('-', $userp)[$iuser - 1];
-    if ($iuser == 3) {
-      $user = $prefix . "-" . $user;
+    $usermode = $pulluser[0];
+    if (count($pulluser) >= 2 && in_array($pulluser[0], array('vc', 'up'), true)) {
+      $user = substr($userp, strlen($pulluser[0]) + 1);
     } else {
-      $user = $user;
+      $user = $userp;
     }
     $getuser = $API->comm("/ip/hotspot/user/print", array("?name" => "$user"));
-    $TotalReg = count($getuser);
+    $TotalReg = is_array($getuser) ? count($getuser) : 0;
   } elseif ($id != "") {
     $usermode = explode('-', $id)[0];
     $getuser = $API->comm('/ip/hotspot/user/print', array("?comment" => "$id", "?uptime" => "0s"));
-    $TotalReg = count($getuser);
+    $TotalReg = is_array($getuser) ? count($getuser) : 0;
   }
-  $getuprofile = $getuser[0]['profile'];
+  $getuprofile = (is_array($getuser) && isset($getuser[0]['profile'])) ? (string)$getuser[0]['profile'] : '';
   if ($TotalReg > 0 && function_exists('ngwRecordActivity')) {
     ngwRecordActivity('hotspot_voucher_printed', array(
       'router' => (string)$session,
@@ -88,31 +88,29 @@ if (!isset($_SESSION["mikhmon"])) {
     ));
   }
 
+  $getprofile = ($getuprofile !== '') ? $API->comm("/ip/hotspot/user/profile/print", array("?name" => "$getuprofile")) : array();
+  $getsharedu = (is_array($getprofile) && isset($getprofile[0]['shared-users'])) ? (string)$getprofile[0]['shared-users'] : '';
+  $ponlogin = (is_array($getprofile) && isset($getprofile[0]['on-login'])) ? (string)$getprofile[0]['on-login'] : '';
+  $ponParts = explode(",", $ponlogin);
+  $validity = isset($ponParts[3]) ? $ponParts[3] : '';
+  $getprice = isset($ponParts[2]) ? $ponParts[2] : '0';
+  $getsprice = isset($ponParts[4]) ? $ponParts[4] : '0';
 
-  $getprofile = $API->comm("/ip/hotspot/user/profile/print", array("?name" => "$getuprofile"));
-  $getsharedu = $getprofile[0]['shared-users'];
-  $ponlogin = $getprofile[0]['on-login'];
-  $validity = explode(",", $ponlogin)[3];
-  $getprice = explode(",", $ponlogin)[2];
-  $getsprice = explode(",", $ponlogin)[4];
-
- 
-  
-    if($getsprice == "0" && $getprice != "0"){
-      if ($currency == in_array($currency, $cekindo['indo'])) {
-        $price = $currency . " " . number_format((float)$getprice, 0, ",", ".");
-      } else {
-        $price = $currency . " " . number_format((float)$getprice, 2);
-      }
-    }else if($getsprice != "0"){
-      if ($currency == in_array($currency, $cekindo['indo'])) {
-        $price = $currency . " " . number_format((float)$getsprice, 0, ",", ".");
-      } else {
-        $price = $currency . " " . number_format((float)$getsprice, 2);
-      }
-    }else if ($getsprice == "0") {
-      $price = "";
+  if($getsprice == "0" && $getprice != "0"){
+    if (in_array($currency, $cekindo['indo'], true)) {
+      $price = $currency . " " . number_format((float)$getprice, 0, ",", ".");
+    } else {
+      $price = $currency . " " . number_format((float)$getprice, 2);
     }
+  }else if($getsprice != "0" && $getsprice != ""){
+    if (in_array($currency, $cekindo['indo'], true)) {
+      $price = $currency . " " . number_format((float)$getsprice, 0, ",", ".");
+    } else {
+      $price = $currency . " " . number_format((float)$getsprice, 2);
+    }
+  }else{
+    $price = "";
+  }
 
     
   

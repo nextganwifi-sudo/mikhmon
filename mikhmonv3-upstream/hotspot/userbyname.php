@@ -41,20 +41,20 @@ if (!isset($_SESSION["mikhmon"])) {
   $getuser = $API->comm("/ip/hotspot/user/print", array(
     "?.id" => "$hotspotuser",
   ));
-  $userdetails = $getuser[0];
-  $uid = $userdetails['.id'];
-  $userver = $userdetails['server'];
-  $uname = $userdetails['name'];
+  $userdetails = (is_array($getuser) && isset($getuser[0]) && is_array($getuser[0])) ? $getuser[0] : array();
+  $uid = isset($userdetails['.id']) ? (string)$userdetails['.id'] : '';
+  $userver = isset($userdetails['server']) ? (string)$userdetails['server'] : '';
+  $uname = isset($userdetails['name']) ? (string)$userdetails['name'] : '';
   $upass = isset($userdetails['password']) ? $userdetails['password'] : (isset($userdetails['password.']) ? $userdetails['password.'] : '');
-  $umac = $userdetails['mac-address'];
-  $uprofile = $userdetails['profile'];
-  $uuptime = formatDTM($userdetails['uptime']);
-  $ueduser = $userdetails['disabled'];
-  $utimelimit = $userdetails['limit-uptime'];
-  $udatalimit = $userdetails['limit-bytes-total'];
-  $ubytesout = $userdetails['bytes-out'];
-  $ubytesin = $userdetails['bytes-in'];
-  $ucomment = $userdetails['comment'];
+  $umac = isset($userdetails['mac-address']) ? (string)$userdetails['mac-address'] : '';
+  $uprofile = isset($userdetails['profile']) ? (string)$userdetails['profile'] : '';
+  $uuptime = formatDTM(isset($userdetails['uptime']) ? $userdetails['uptime'] : '');
+  $ueduser = isset($userdetails['disabled']) ? (string)$userdetails['disabled'] : 'false';
+  $utimelimit = isset($userdetails['limit-uptime']) ? (string)$userdetails['limit-uptime'] : '';
+  $udatalimit = isset($userdetails['limit-bytes-total']) ? (string)$userdetails['limit-bytes-total'] : '';
+  $ubytesout = isset($userdetails['bytes-out']) ? $userdetails['bytes-out'] : 0;
+  $ubytesin = isset($userdetails['bytes-in']) ? $userdetails['bytes-in'] : 0;
+  $ucomment = isset($userdetails['comment']) ? (string)$userdetails['comment'] : '';
   
 
   if (substr(formatBytes2($udatalimit, 2), -2) == "MB") {
@@ -76,7 +76,8 @@ if (!isset($_SESSION["mikhmon"])) {
 
   if ($uname == "") {
     echo "<b>User not found redirect to user list...</b>";
-    echo "<script>window.location='./?hotspot=users&profile=all&session=" . rawurlencode($session) . "'</script>";
+    echo "<script>window.location='./?hotspot=users&profile=all&session=" . rawurlencode((string)$session) . "'</script>";
+    exit;
   }
 
   include_once('./include/ros_version.php');
@@ -202,14 +203,14 @@ if (!isset($_SESSION["mikhmon"])) {
   }
   
   if($getsprice == "" && $getprice != ""){
-    if ($currency == in_array($currency, $cekindo['indo'])) {
+    if (in_array($currency, $cekindo['indo'], true)) {
       $waprice = $_price." : *" . $currency . " " . number_format((float)$getprice, 0, ",", ".") . "* %0A";
     } else {
       $waprice = $_price . " : *" . $currency . " " . number_format((float)$getprice) . "* %0A";
     }
     $btprice = $getprice;
   }else if($getsprice != ""){
-    if ($currency == in_array($currency, $cekindo['indo'])) {
+    if (in_array($currency, $cekindo['indo'], true)) {
       $waprice = $_price." : *" . $currency . " " . number_format((float)$getsprice, 0, ",", ".") . "* %0A";
     } else {
       $waprice = $_price . " : *" . $currency . " " . number_format((float)$getsprice) . "* %0A";
@@ -258,7 +259,7 @@ Login : *http://" . $dnsname . "* %0A
  
 
 
-if ($currency == in_array($currency, $cekindo['indo'])) {
+if (in_array($currency, $cekindo['indo'], true)) {
   $pricebt = $currency . " " . number_format((float)$btprice, 0, ",", ".");
   if (substr($getvalid, -1) == "d") {
     $validity = substr($getvalid, 0, -1) . "Hari";
@@ -267,7 +268,7 @@ if ($currency == in_array($currency, $cekindo['indo'])) {
   } else if (substr($getvalid, -1) == "m") {
     $validity = substr($getvalid, 0, -1) . "Menit";
   }
-  if (substr($utimelimit, -1) == "d" & strlen($utimelimit) > 3) {
+  if (substr($utimelimit, -1) == "d" && strlen($utimelimit) > 3) {
     $timelimit = ((substr($utimelimit, 0, -1) * 7) + substr($utimelimit, 2, 1)) . "Hari";
   } else if (substr($utimelimit, -1) == "d") {
     $timelimit = substr($utimelimit, 0, -1) . "Hari";
@@ -344,7 +345,7 @@ if ($currency == in_array($currency, $cekindo['indo'])) {
         'status' => ($disabled === 'yes' ? 'Disabled' : 'Enabled'),
       ));
     }
-    echo "<script>window.location='./?hotspot-user=" . $uid . "&session=" . $session . "'</script>";
+    echo "<script>window.location='./?hotspot-user=" . rawurlencode((string)$uid) . "&session=" . rawurlencode((string)$session) . "'</script>";
   }
 }
 include('./voucher/printbt.php');
@@ -395,10 +396,10 @@ include('./voucher/printbt.php');
     <button type="button" class="btn bg-danger" onclick='if(confirm(<?= json_encode($delUnameMsg); ?>)){this.disabled=true;this.innerHTML="<i class=\"fa fa-circle-o-notch fa-spin\"></i> "+<?= json_encode($delUnameBusy); ?>;loadpage(<?= json_encode($delUnameUrl); ?>);}' title='Remove <?= htmlspecialchars($uname, ENT_QUOTES); ?>'><i class='fa fa-minus-square'></i> <?= $_remove ?></button>
     <?php } ?>
     <?php if (hasResellerPermission('enable_disable_user') && ($utimelimit == "1s" || $utimelimit == "00:00:01")) {
-      echo '<a class="btn bg-info"  href="./?reset-hotspot-user=' . $uid . '&session=' . $session . '"> <i class="fa fa-retweet"></i> ' . $_reset . '</a>';
+      echo '<a class="btn bg-info"  href="./?reset-hotspot-user=' . rawurlencode((string)$uid) . '&session=' . rawurlencode((string)$session) . '"> <i class="fa fa-retweet"></i> ' . $_reset . '</a>';
     } ?>
     <?php if (hasResellerPermission('reset_voucher')) { ?>
-    <a class="btn bg-secondary" href="./?hotspot=reset-voucher&voucher=<?= urlencode($uname); ?>&session=<?= urlencode($session); ?>"><i class="fa fa-search"></i> <?= htmlspecialchars($_check_voucher); ?></a>
+    <a class="btn bg-secondary" href="./?hotspot=reset-voucher&amp;voucher=<?= htmlspecialchars(rawurlencode((string)$uname), ENT_QUOTES, 'UTF-8'); ?>&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>"><i class="fa fa-search"></i> <?= htmlspecialchars($_check_voucher); ?></a>
     <?php } ?><br>
   </div>
 <table class="table">
@@ -410,7 +411,7 @@ include('./voucher/printbt.php');
     <td class="align-middle"><?= ($langid === 'bn') ? 'সক্রিয় (Enabled)' : 'Enabled'; ?></td>
     <td>
 			<select class="form-control" name="disabled" required="1">
-				<option value="<?= $ueduser; ?>"><?php if ($ueduser == "true") {
+				<option value="<?= htmlspecialchars($ueduser, ENT_QUOTES, 'UTF-8'); ?>"><?php if ($ueduser == "true") {
           echo $_no;
         } else {
           echo $_yes;
@@ -427,25 +428,27 @@ include('./voucher/printbt.php');
 				<option><?php if ($userver == "") {
   echo "all";
 } else {
-  echo $userver;
+  echo htmlspecialchars($userver, ENT_QUOTES, 'UTF-8');
 } ?></option>
 				<option>all</option>
 				<?php $TotalReg = is_array($srvlist) ? count($srvlist) : 0;
     for ($i = 0; $i < $TotalReg; $i++) {
-      echo "<option>" . $srvlist[$i]['name'] . "</option>";
+      if (isset($srvlist[$i]['name'])) {
+        echo "<option>" . htmlspecialchars((string)$srvlist[$i]['name'], ENT_QUOTES, 'UTF-8') . "</option>";
+      }
     }
     ?>
 			</select>
 		</td>
 	</tr>
   <tr>
-    <td class="align-middle"><?= $_name ?></td><td><input id="name" class="form-control" type="text" autocomplete="off" name="name" value="<?= $uname; ?>"></td>
+    <td class="align-middle"><?= $_name ?></td><td><input id="name" class="form-control" type="text" autocomplete="off" name="name" value="<?= htmlspecialchars($uname, ENT_QUOTES, 'UTF-8'); ?>"></td>
   </tr>
   <tr>
     <td class="align-middle"><?= $_password ?></td><td>
 	<div class="input-group">
     <div class="input-group-11 col-box-10">
-      <input class="group-item group-item-l" id="passUser" type="password" name="pass" autocomplete="new-password" value="<?= $upass; ?>">
+      <input class="group-item group-item-l" id="passUser" type="password" name="pass" autocomplete="new-password" value="<?= htmlspecialchars($upass, ENT_QUOTES, 'UTF-8'); ?>">
     </div>
           <div class="input-group-1 col-box-2">
 <div class="group-item group-item-r pd-2p5 text-center">
@@ -458,17 +461,19 @@ include('./voucher/printbt.php');
   <tr>
     <td class="align-middle"><?= $_profile ?></td><td>
 			<select class="form-control" name="profile" required="1">
-				<option><?= $uprofile; ?></option>
+				<option><?= htmlspecialchars($uprofile, ENT_QUOTES, 'UTF-8'); ?></option>
 				<?php $TotalReg = is_array($getprofile) ? count($getprofile) : 0;
     for ($i = 0; $i < $TotalReg; $i++) {
-      echo "<option>" . $getprofile[$i]['name'] . "</option>";
+      if (isset($getprofile[$i]['name'])) {
+        echo "<option>" . htmlspecialchars((string)$getprofile[$i]['name'], ENT_QUOTES, 'UTF-8') . "</option>";
+      }
     }
     ?>
 			</select>
 		</td>
 	</tr>
   <tr>
-    <td class="align-middle"><?= ($langid === 'bn') ? 'ম্যাক অ্যাড্রেস' : 'Mac Address'; ?></td><td><input class="form-control" type="text" value="<?= $umac; ?>"></td>
+    <td class="align-middle"><?= ($langid === 'bn') ? 'ম্যাক অ্যাড্রেস' : 'Mac Address'; ?></td><td><input class="form-control" type="text" value="<?= htmlspecialchars($umac, ENT_QUOTES, 'UTF-8'); ?>" readonly></td>
   </tr>
   <tr>
     <td class="align-middle"><?= htmlspecialchars(isset($_device_vendor_model) ? $_device_vendor_model : 'Device / Vendor & Model'); ?></td>
@@ -477,7 +482,7 @@ include('./voucher/printbt.php');
   <tr>
     <td class="align-middle"><?= $_uptime_user ?></td><td><input class="form-control" type="text" value="<?php if ($uuptime == 0) {
       } else {
-        echo $uuptime;
+        echo htmlspecialchars($uuptime, ENT_QUOTES, 'UTF-8');
       } ?>" disabled></td>
   </tr>
   <tr>
@@ -490,17 +495,17 @@ include('./voucher/printbt.php');
     } ?>" disabled></td>
   </tr>
   <tr>
-    <td class="align-middle"><?= $_time_limit ?></td><td><input id="timelimit" class="form-control" type="text" size="4" autocomplete="off" name="timelimit" value="<?php if ($utimelimit == "1s" || $utimelimit == "00:00:01") {echo "";} else {echo $utimelimit;} ?>"></td>
+    <td class="align-middle"><?= $_time_limit ?></td><td><input id="timelimit" class="form-control" type="text" size="4" autocomplete="off" name="timelimit" value="<?php if ($utimelimit == "1s" || $utimelimit == "00:00:01") {echo "";} else {echo htmlspecialchars($utimelimit, ENT_QUOTES, 'UTF-8');} ?>"></td>
   </tr>
   <tr>
     <td class="align-middle"><?= $_data_limit ?></td><td>
       <div class="input-group">
         <div class="input-group-10 col-box-9">
-        <input class="group-item group-item-l" type="number" min="0" max="9999" id="datalimit" name="datalimit" value="<?= $udatalimit; ?>">
+        <input class="group-item group-item-l" type="number" min="0" max="9999" id="datalimit" name="datalimit" value="<?= htmlspecialchars((string)$udatalimit, ENT_QUOTES, 'UTF-8'); ?>">
       </div>
           <div class="input-group-2 col-box-3">
               <select style="padding: 4.2px;" class="group-item group-item-r" id="mbgb" name="mbgb" required="1">
-				        <option value="<?php if ($MG == "MB") {echo "1048576";  } elseif ($MG == "GB") {echo "1073741824";  } ?>"><?= $MG; ?></option>
+				        <option value="<?php if ($MG == "MB") {echo "1048576";  } elseif ($MG == "GB") {echo "1073741824";  } ?>"><?= htmlspecialchars($MG, ENT_QUOTES, 'UTF-8'); ?></option>
 				        <option value="1048576">MB</option>
 				        <option value="1073741824">GB</option>
 			        </select>
@@ -509,35 +514,34 @@ include('./voucher/printbt.php');
     </td>
   </tr>
   <tr>
-    <td class="align-middle"><?= $_tcomment ?></td><td><input class="form-control" type="text" id="comment" autocomplete="off" name="comment" title="No special characters" value="<?= $ucomment; ?>" <?= $commt ?>><input type="hidden" name="h_comment" value="<?= $ucomment ?>"></td>
+    <td class="align-middle"><?= $_tcomment ?></td><td><input class="form-control" type="text" id="comment" autocomplete="off" name="comment" title="No special characters" value="<?= htmlspecialchars((string)$ucomment, ENT_QUOTES, 'UTF-8'); ?>" <?= $commt ?>><input type="hidden" name="h_comment" value="<?= htmlspecialchars((string)$ucomment, ENT_QUOTES, 'UTF-8'); ?>"></td>
+  </tr>
+  <tr <?= isset($display) ? $display : ''; ?>>
+    <td class="align-middle"><?= $_tcomment2 ?></td><td><input class="form-control" type="<?= $comment2t ;?>" id="comment2" autocomplete="off" name="comment2" title="No special characters" value="<?= isset($ucomment2) ? htmlspecialchars((string)$ucomment2, ENT_QUOTES, 'UTF-8') : ''; ?>"></td>
   </tr>
   <tr>
-  <tr <?=$display?>>
-    <td class="align-middle"><?= $_tcomment2 ?></td><td><input class="form-control" type="<?= $comment2t ;?>" id="comment2" autocomplete="off" name="comment2" title="No special characters" value="<?= $ucomment2; ?>"></td>
-  </tr>
-  <tr>
-    <td class="align-middle"><?= $_price ?></td><td><input class="form-control" id="price" type="text" value="<?php if ($getprice == 0) {
+    <td class="align-middle"><?= $_price ?></td><td><input class="form-control" id="price" type="text" value="<?php if ((float)$getprice == 0) {
       } else {
-        if ($currency == in_array($currency, $cekindo['indo'])) {
-          echo $currency . " " . number_format((float)$getprice, 0, ",", ".");
+        if (in_array($currency, $cekindo['indo'], true)) {
+          echo htmlspecialchars($currency . " " . number_format((float)$getprice, 0, ",", "."), ENT_QUOTES, 'UTF-8');
         } else {
-          echo $currency . " " . number_format((float)$getprice);
+          echo htmlspecialchars($currency . " " . number_format((float)$getprice), ENT_QUOTES, 'UTF-8');
         }
       } ?>" disabled></td>
   </tr>
   <tr>
-    <td class="align-middle"><?= $_selling_price ?></td><td><input class="form-control" id="price" type="text" value="<?php if ($getprice == 0) {
+    <td class="align-middle"><?= $_selling_price ?></td><td><input class="form-control" id="sprice" type="text" value="<?php if ((float)$getsprice == 0) {
       } else {
-        if ($currency == in_array($currency, $cekindo['indo'])) {
-          echo $currency . " " . number_format((float)$getsprice, 0, ",", ".");
+        if (in_array($currency, $cekindo['indo'], true)) {
+          echo htmlspecialchars($currency . " " . number_format((float)$getsprice, 0, ",", "."), ENT_QUOTES, 'UTF-8');
         } else {
-          echo $currency . " " . number_format((float)$getsprice);
+          echo htmlspecialchars($currency . " " . number_format((float)$getsprice), ENT_QUOTES, 'UTF-8');
         }
       } ?>" disabled></td>
   </tr>
   <?php if ($getvalid != "") { ?>
   <tr>
-    <td class="align-middle"><?= $_validity ?></td><td><input class="form-control" type="text" id="validity" value="<?= $getvalid; ?>" disabled></td>
+    <td class="align-middle"><?= $_validity ?></td><td><input class="form-control" type="text" id="validity" value="<?= htmlspecialchars($getvalid, ENT_QUOTES, 'UTF-8'); ?>" disabled></td>
   </tr>
   <?php
 } else {

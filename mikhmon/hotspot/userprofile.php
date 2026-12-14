@@ -39,16 +39,24 @@ if (!isset($_SESSION["mikhmon"])) {
 	}
 
 	if ((isset($_GET['migrate-ros7']) && $_GET['migrate-ros7'] == '1') || (isset($_GET['sync_ros7']) && $_GET['sync_ros7'] == '1')) {
-		requireResellerPermission('edit_profile', './?hotspot=user-profiles&session=' . $session);
+		requireResellerPermission('edit_profile', './?hotspot=user-profiles&session=' . rawurlencode((string)$session));
 		syncOutdatedRos7ProfilesAndComments($API, true);
+		if (session_status() !== PHP_SESSION_ACTIVE) {
+			@session_start();
+		}
 		$_SESSION['ngw_ros7_synced'][$session] = time();
-		echo "<script>window.location='./?hotspot=user-profiles&session=" . $session . "'</script>";
+		session_write_close();
+		echo "<script>window.location='./?hotspot=user-profiles&session=" . rawurlencode((string)$session) . "'</script>";
 		exit;
 	}
 
 	if (empty($API->is_virtual) && !empty($API->connected) && $routerOsMajor === 7 && empty($_SESSION['ngw_ros7_synced'][$session])) {
 		syncOutdatedRos7ProfilesAndComments($API, false);
+		if (session_status() !== PHP_SESSION_ACTIVE) {
+			@session_start();
+		}
 		$_SESSION['ngw_ros7_synced'][$session] = time();
+		session_write_close();
 	}
 
 // get user profile
@@ -90,10 +98,10 @@ if (!isset($_SESSION["mikhmon"])) {
       }
     ?>)</span>
     <?php if (hasResellerPermission('add_profile')) { ?>
-    &nbsp; | &nbsp; <a href="./?user-profile=add&session=<?= $session; ?>" title="<?= $_add ?>"><i class="fa fa-user-plus"></i> <?= $_add ?></a>
+    &nbsp; | &nbsp; <a href="./?user-profile=add&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>" title="<?= $_add ?>"><i class="fa fa-user-plus"></i> <?= $_add ?></a>
     <?php } ?>
     <?php if (hasResellerPermission('edit_profile')) { ?>
-    &nbsp; | &nbsp; <a href="./?hotspot=user-profiles&migrate-ros7=1&session=<?= $session; ?>" title="<?= ($langid === 'bn') ? 'ROS6/ROS7 মেয়াদ স্ক্রিপ্ট সিঙ্ক করুন' : 'Sync Universal ROS6/ROS7 Expiry Scripts'; ?>"><i class="fa fa-refresh"></i> <?= ($langid === 'bn') ? 'ROS6/ROS7 মেয়াদ সিঙ্ক' : 'Sync ROS6/ROS7 Expiry'; ?></a>
+    &nbsp; | &nbsp; <a href="./?hotspot=user-profiles&amp;migrate-ros7=1&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>" title="<?= ($langid === 'bn') ? 'ROS6/ROS7 মেয়াদ স্ক্রিপ্ট সিঙ্ক করুন' : 'Sync Universal ROS6/ROS7 Expiry Scripts'; ?>"><i class="fa fa-refresh"></i> <?= ($langid === 'bn') ? 'ROS6/ROS7 মেয়াদ সিঙ্ক' : 'Sync ROS6/ROS7 Expiry'; ?></a>
     <?php } ?>
 	</h3>
 </div>
@@ -151,7 +159,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
     } else {
       $delProfMsg = ($langid === 'bn' ? 'আপনি কি প্রোফাইলটি ডিলিট করতে নিশ্চিত' : 'Are you sure to delete profile') . ' (' . $pname . ')?';
     }
-    $delProfUrl = './?remove-user-profile=' . urlencode($pid) . '&pname=' . urlencode($pname) . '&session=' . urlencode($session);
+    $delProfUrl = './?remove-user-profile=' . rawurlencode((string)$pid) . '&pname=' . rawurlencode((string)$pname) . '&session=' . rawurlencode((string)$session);
     $profUsersUrl = './?hotspot=users&profile=' . rawurlencode($pname) . '&session=' . rawurlencode((string)$session);
     $profEditUrl = './?user-profile=' . rawurlencode((string)$pid) . '&session=' . rawurlencode((string)$session);
   ?>
@@ -210,7 +218,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	if ($price == "" || $price == "0") {
 		echo "";
 	} else {
-		if ($currency == in_array($currency, $cekindo['indo'])) {
+		if (in_array($currency, $cekindo['indo'], true)) {
 			echo number_format((float)$price, 0, ",", ".");
 		} else {
 			echo number_format((float)$price, 2);
@@ -225,7 +233,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	if ($sprice == "" || $sprice == "0") {
 		echo "";
 	} else {
-		if ($currency == in_array($currency, $cekindo['indo'])) {
+		if (in_array($currency, $cekindo['indo'], true)) {
 			echo number_format((float)$sprice, 0, ",", ".");
 		} else {
 			echo number_format((float)$sprice, 2);

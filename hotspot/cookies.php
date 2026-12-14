@@ -15,9 +15,6 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-if (session_status() !== PHP_SESSION_ACTIVE && !isset($_SESSION)) {
-    @session_start();
-}
 // hide all error
 error_reporting(0);
 if (!isset($_SESSION["mikhmon"])) {
@@ -40,8 +37,7 @@ if ($countcookies < 2) {
 	echo $countcookies . ($langid === 'bn' ? " টি আইটেম" : " item");
 } elseif ($countcookies > 1) {
 	echo $countcookies . ($langid === 'bn' ? " টি আইটেম" : " items");
-};
-echo "</th>";
+}
 ?>
 &nbsp;&nbsp; | &nbsp;&nbsp;<i onclick="location.reload();" class="fa fa-refresh pointer" title="Reload data"></i>
     </h3>
@@ -65,24 +61,24 @@ echo "</th>";
 <?php
 for ($i = 0; $i < $TotalReg; $i++) {
 	$cookies = $getcookies[$i];
-	$id = $cookies['.id'];
-	$user = $cookies['user'];
-	$maca = $cookies['mac-address'];
-	$domain = $cookies['domain'];
-	$exp = formatDTM($cookies['expires-in']);
+	$id = isset($cookies['.id']) ? (string)$cookies['.id'] : '';
+	$user = isset($cookies['user']) ? (string)$cookies['user'] : '';
+	$maca = isset($cookies['mac-address']) ? (string)$cookies['mac-address'] : '';
+	$domain = isset($cookies['domain']) ? (string)$cookies['domain'] : '';
+	$exp = formatDTM(isset($cookies['expires-in']) ? $cookies['expires-in'] : '');
 
-	$uriprocess = "'./?remove-cookie=" . $id . "&session=" . $session . "'";
+	$uriprocess = './?remove-cookie=' . rawurlencode($id) . '&session=' . rawurlencode((string)$session);
 
 	echo "<tr>";
 	echo "<td style='text-align:center;'>";
 	if (hasResellerPermission('delete_cookies')) {
-		echo "<span class='pointer'  title='Remove " . $user . "' onclick=loadpage(".$uriprocess.")><i class='fa fa-minus-square text-danger'></i></span>";
+		echo "<span class='pointer' title='Remove " . htmlspecialchars($user, ENT_QUOTES, 'UTF-8') . "' onclick='loadpage(" . htmlspecialchars(json_encode($uriprocess), ENT_QUOTES, 'UTF-8') . ")'><i class='fa fa-minus-square text-danger'></i></span>";
 	}
 	echo "</td>";
-	echo "<td>" . $user . "</td>";
-	echo "<td>" . $maca . "</td>";
-	echo "<td>" . $domain . "</td>";
-	echo "<td>" . $exp . "</a></td>";
+	echo "<td>" . htmlspecialchars($user, ENT_QUOTES, 'UTF-8') . "</td>";
+	echo "<td>" . htmlspecialchars($maca, ENT_QUOTES, 'UTF-8') . "</td>";
+	echo "<td>" . htmlspecialchars($domain, ENT_QUOTES, 'UTF-8') . "</td>";
+	echo "<td>" . htmlspecialchars($exp, ENT_QUOTES, 'UTF-8') . "</td>";
 	echo "</tr>";
 }
 ?>

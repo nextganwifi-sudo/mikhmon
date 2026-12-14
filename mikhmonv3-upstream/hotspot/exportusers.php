@@ -88,22 +88,20 @@ if (!isset($_SESSION["mikhmon"])) {
 <?php
 for ($i = 0; $i < $TotalReg; $i++) {
   $userdetails = $getuser[$i];
-  $uid = $userdetails['.id'];
-  $userver = $userdetails['server'];
-  $uname = $userdetails['name'];
-  $upass = $userdetails['password'];
-  $uprofile = $userdetails['profile'];
-  $uuptime = formatDTM($userdetails['uptime']);
-  $ubyteso = formatBytes($userdetails['bytes-out'], 2);
+  $uid = isset($userdetails['.id']) ? (string)$userdetails['.id'] : '';
+  $userver = isset($userdetails['server']) ? (string)$userdetails['server'] : '';
+  $uname = isset($userdetails['name']) ? (string)$userdetails['name'] : '';
+  $upass = isset($userdetails['password']) ? (string)$userdetails['password'] : '';
+  $uprofile = isset($userdetails['profile']) ? (string)$userdetails['profile'] : '';
+  $uuptime = formatDTM(isset($userdetails['uptime']) ? $userdetails['uptime'] : '');
+  $ubyteso = formatBytes(isset($userdetails['bytes-out']) ? $userdetails['bytes-out'] : 0, 2);
   if ($ubyteso == 0) {
     $ubyteso = "";
-  } else {
-    $ubyteso = $ubyteso;
   }
-  $ucomment = $userdetails['comment'];
-  $udisabled = $userdetails['disabled'];
-  $utimelimit = $userdetails['limit-uptime'];
-  $udatalimit = $userdetails['limit-bytes-total'];
+  $ucomment = isset($userdetails['comment']) ? (string)$userdetails['comment'] : '';
+  $udisabled = isset($userdetails['disabled']) ? (string)$userdetails['disabled'] : '';
+  $utimelimit = isset($userdetails['limit-uptime']) ? (string)$userdetails['limit-uptime'] : '';
+  $udatalimit = isset($userdetails['limit-bytes-total']) ? (string)$userdetails['limit-bytes-total'] : '';
 
   if ($utimelimit == "") {
     $timelimit = "";
@@ -121,13 +119,14 @@ for ($i = 0; $i < $TotalReg; $i++) {
     $comment = 'comment="' . $ucomment . '"';
   }
 
+  $scriptLine = 'add name="' . $uname . '" password="' . $upass . '" profile="' . $uprofile . '" ' . $comment . ' ' . $timelimit . ' ' . $datalimit;
   echo '
   <tr>
-    <td>add name="' . $uname . '" password="' . $upass . '" profile="' . $uprofile . '" ' . $comment . ' ' . $timelimit . ' ' . $datalimit . '</td>
+    <td>' . htmlspecialchars($scriptLine, ENT_QUOTES, 'UTF-8') . '</td>
   </tr>
 	';
 }
-} else if ($_GET['export'] == "csv") { ?>
+} else if (isset($_GET['export']) && $_GET['export'] == "csv") { ?>
   <tr>
     <th>Username</th>
     <th>Password</th>
@@ -139,31 +138,29 @@ for ($i = 0; $i < $TotalReg; $i++) {
   <?php
   for ($i = 0; $i < $TotalReg; $i++) {
     $userdetails = $getuser[$i];
-    $uid = $userdetails['.id'];
-    $userver = $userdetails['server'];
-    $uname = $userdetails['name'];
-    $upass = $userdetails['password'];
-    $uprofile = $userdetails['profile'];
-    $uuptime = formatDTM($userdetails['uptime']);
-    $ubyteso = formatBytes($userdetails['bytes-out'], 2);
+    $uid = isset($userdetails['.id']) ? (string)$userdetails['.id'] : '';
+    $userver = isset($userdetails['server']) ? (string)$userdetails['server'] : '';
+    $uname = isset($userdetails['name']) ? (string)$userdetails['name'] : '';
+    $upass = isset($userdetails['password']) ? (string)$userdetails['password'] : '';
+    $uprofile = isset($userdetails['profile']) ? (string)$userdetails['profile'] : '';
+    $uuptime = formatDTM(isset($userdetails['uptime']) ? $userdetails['uptime'] : '');
+    $ubyteso = formatBytes(isset($userdetails['bytes-out']) ? $userdetails['bytes-out'] : 0, 2);
     if ($ubyteso == 0) {
       $ubyteso = "";
-    } else {
-      $ubyteso = $ubyteso;
     }
-    $ucomment = $userdetails['comment'];
-    $udisabled = $userdetails['disabled'];
-    $utimelimit = $userdetails['limit-uptime'];
-    $udatalimit = $userdetails['limit-bytes-total'];
+    $ucomment = isset($userdetails['comment']) ? (string)$userdetails['comment'] : '';
+    $udisabled = isset($userdetails['disabled']) ? (string)$userdetails['disabled'] : '';
+    $utimelimit = isset($userdetails['limit-uptime']) ? (string)$userdetails['limit-uptime'] : '';
+    $udatalimit = isset($userdetails['limit-bytes-total']) ? (string)$userdetails['limit-bytes-total'] : '';
 
     echo '
   <tr>
-    <td>' . $uname . '</td>
-    <td>' . $upass . '</td>
-    <td>' . $uprofile . '</td>
-    <td>' . $utimelimit . '</td>
-    <td>' . $udatalimit . '</td>
-    <td>' . $ucomment . '</td>
+    <td>' . htmlspecialchars($uname, ENT_QUOTES, 'UTF-8') . '</td>
+    <td>' . htmlspecialchars($upass, ENT_QUOTES, 'UTF-8') . '</td>
+    <td>' . htmlspecialchars($uprofile, ENT_QUOTES, 'UTF-8') . '</td>
+    <td>' . htmlspecialchars($utimelimit, ENT_QUOTES, 'UTF-8') . '</td>
+    <td>' . htmlspecialchars($udatalimit, ENT_QUOTES, 'UTF-8') . '</td>
+    <td>' . htmlspecialchars($ucomment, ENT_QUOTES, 'UTF-8') . '</td>
   </tr>
   ';
   }
@@ -176,22 +173,16 @@ for ($i = 0; $i < $TotalReg; $i++) {
 </div>
 </div>
 <script>
+      var ngwIsCsvExport = <?= (isset($_GET['export']) && $_GET['export'] == 'csv') ? 'true' : 'false'; ?>;
       function downloadCSV(csv, filename) {
         var csvFile;
         var downloadLink;
-        // CSV file
-        csvFile = new Blob([csv], {type: "text/csv"});
-        // Download link
+        csvFile = new Blob([csv], {type: ngwIsCsvExport ? "text/csv;charset=utf-8;" : "text/plain;charset=utf-8;"});
         downloadLink = document.createElement("a");
-        // File name
         downloadLink.download = filename;
-        // Create a link to the file
         downloadLink.href = window.URL.createObjectURL(csvFile);
-        // Hide download link
         downloadLink.style.display = "none";
-        // Add the link to DOM
         document.body.appendChild(downloadLink);
-        // Click download link
         downloadLink.click();
         }
         
@@ -201,11 +192,15 @@ for ($i = 0; $i < $TotalReg; $i++) {
           
          for (var i = 0; i < rows.length; i++) {
             var row = [], cols = rows[i].querySelectorAll("td, th");
-         for (var j = 0; j < cols.length; j++)
-            row.push(cols[j].innerText);
+         for (var j = 0; j < cols.length; j++) {
+            var val = cols[j].innerText || "";
+            if (ngwIsCsvExport && /[",\r\n]/.test(val)) {
+              val = '"' + val.replace(/"/g, '""') + '"';
+            }
+            row.push(val);
+         }
         csv.push(row.join(","));
         }
-        // Download CSV file
         downloadCSV(csv.join("\n"), filename);
         }
 </script>

@@ -32,24 +32,29 @@ if (!isset($_SESSION["mikhmon"])) {
 }
 
 $pid = $removeuserprofile;
-$pname = $_GET['pname'];
+$pname = isset($_GET['pname']) ? (string)$_GET['pname'] : '';
 
-$getmonid = $API->comm("/system/scheduler/print", array(
-    "?name" => "$pname",
-));
-$monid = $getmonid[0]['.id'];
+$monid = '';
+if ($pname !== '') {
+    $getmonid = $API->comm("/system/scheduler/print", array(
+        "?name" => "$pname",
+    ));
+    $monid = (is_array($getmonid) && isset($getmonid[0]['.id'])) ? (string)$getmonid[0]['.id'] : '';
+}
 
 $API->comm("/ip/hotspot/user/profile/remove", array(
     ".id" => "$pid",
 ));
-$API->comm("/system/scheduler/remove", array(
-    ".id" => "$monid",
-));
+if ($monid !== '') {
+    $API->comm("/system/scheduler/remove", array(
+        ".id" => "$monid",
+    ));
+}
 if (function_exists('ngwRecordActivity')) {
     ngwRecordActivity('hotspot_profile_deleted', array(
         'router' => isset($session) ? (string)$session : '',
         'profile' => ($pname !== '' ? (string)$pname : (string)$pid),
     ));
 }
-echo "<script>window.location='./?hotspot=user-profiles&session=" . $session . "'</script>";
+echo "<script>window.location='./?hotspot=user-profiles&session=" . rawurlencode(isset($session) ? (string)$session : '') . "'</script>";
 ?>

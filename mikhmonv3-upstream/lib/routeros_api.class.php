@@ -116,7 +116,15 @@ class RouterosAPI
             $this->is_virtual = true;
             $this->connected = true;
             $this->last_error = '';
-            $sessionKey = isset($_GET['session']) ? $_GET['session'] : (isset($_SESSION['session']) ? $_SESSION['session'] : 'Local');
+            $sessionKey = isset($_GET['session']) && $_GET['session'] !== ''
+                ? $_GET['session']
+                : (isset($_POST['router']) && $_POST['router'] !== ''
+                    ? $_POST['router']
+                    : (isset($_POST['session']) && $_POST['session'] !== ''
+                        ? $_POST['session']
+                        : (isset($GLOBALS['session']) && is_string($GLOBALS['session']) && $GLOBALS['session'] !== ''
+                            ? $GLOBALS['session']
+                            : (isset($_SESSION['session']) && $_SESSION['session'] !== '' ? $_SESSION['session'] : 'Local'))));
             $this->virtual_router = new VirtualRouterOS($sessionKey);
             return true;
         }

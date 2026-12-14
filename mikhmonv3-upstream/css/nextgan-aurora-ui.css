@@ -424,8 +424,11 @@ body[data-ngw-ui="aurora"] #navbar.navbar a#openNav,
 body[data-ngw-ui="aurora"] #navbar.navbar a#closeNav {
   width: 38px !important;
   min-width: 38px !important;
+  flex-shrink: 0 !important;
   padding: 0 !important;
   cursor: pointer !important;
+  position: relative;
+  z-index: 2;
 }
 
 body[data-ngw-ui="aurora"] #navbar.navbar a#closeNav {
@@ -537,6 +540,19 @@ body[data-ngw-ui="aurora"] #navbar.navbar .navbar-right > a[title^="Idle Timeout
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+/* Impersonation Return Button in Aurora Navbar */
+body[data-ngw-ui="aurora"] #navbar.navbar a.ngw-navbar-return-admin,
+body[data-ngw-ui="aurora"] #navbar.navbar a[href*="return-to-admin"] {
+  background: linear-gradient(135deg, #2563eb, #4f46e5) !important;
+  border-color: rgba(147, 197, 253, 0.45) !important;
+  color: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  height: 36px !important;
+  padding: 0 11px !important;
+  flex-shrink: 0 !important;
 }
 
 /* Profile Trigger Glass Pill */
@@ -1749,7 +1765,7 @@ body[data-ngw-ui="aurora"] .ngw-gl-toolbar .ngw-rfilter-item {
   transition: background 0.14s ease;
 }
 body[data-ngw-ui="aurora"] .ngw-gl-toolbar .ngw-rfilter-item:hover {
-  background: var(--gl-btn-bg-hover) !important;
+  background: var(--gl-btn-hover) !important;
 }
 body[data-ngw-ui="aurora"] .ngw-gl-toolbar .ngw-rfilter-item.is-selected {
   background: var(--gl-accent-bg) !important;
@@ -2480,9 +2496,48 @@ body[data-ngw-ui="aurora"] .ngw-ui-option-card.is-selected {
   }
 
   body[data-ngw-ui="aurora"] #navbar.navbar .navbar-left > span[title="Server CPU & RAM"],
+  body[data-ngw-ui="aurora"] #navbar.navbar .navbar-left > a#cpage,
+  body[data-ngw-ui="aurora"] #navbar.navbar .ngw-brand-text,
+  body[data-ngw-ui="aurora"] #navbar.navbar .navbar-right > a[title^="Idle Timeout"],
   body[data-ngw-ui="aurora"] .ngw-gl-cmd-trigger .ngw-gl-cmd-label,
   body[data-ngw-ui="aurora"] .ngw-gl-cmd-trigger .ngw-gl-cmd-kbd {
     display: none !important;
+  }
+
+  body[data-ngw-ui="aurora"] #navbar.navbar a#brand.ngw-brand-logo {
+    width: 38px !important;
+    min-width: 38px !important;
+    height: 38px !important;
+    padding: 0 !important;
+    justify-content: center !important;
+  }
+
+  body[data-ngw-ui="aurora"] #navbar.navbar .navbar-left {
+    flex: 0 0 auto !important;
+    overflow: visible !important;
+    gap: 6px !important;
+  }
+
+  body[data-ngw-ui="aurora"] #navbar.navbar .navbar-right {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    justify-content: flex-end !important;
+    gap: 6px !important;
+  }
+
+  body[data-ngw-ui="aurora"] #navbar.navbar .ngw-navbar-mainmenu,
+  body[data-ngw-ui="aurora"] #navbar.navbar a.ngw-navbar-return-admin,
+  body[data-ngw-ui="aurora"] #navbar.navbar a[href*="return-to-admin"] {
+    height: 34px !important;
+    padding: 0 9px !important;
+    font-size: 11.5px !important;
+  }
+
+  body[data-ngw-ui="aurora"] #navbar.navbar select.connect {
+    max-width: 132px !important;
+    height: 34px !important;
+    padding: 0 8px !important;
+    font-size: 11.5px !important;
   }
 
   body[data-ngw-ui="aurora"] #sidenav.sidenav {
@@ -2547,22 +2602,52 @@ body[data-ngw-ui="aurora"] .ngw-ui-option-card.is-selected {
     height: 46px !important;
     padding: 0 6px !important;
     border-radius: 13px !important;
+    gap: 4px !important;
   }
-  body[data-ngw-ui="aurora"] #navbar.navbar .navbar-left,
+  body[data-ngw-ui="aurora"] #navbar.navbar .navbar-left {
+    gap: 4px !important;
+    flex: 0 0 auto !important;
+  }
   body[data-ngw-ui="aurora"] #navbar.navbar .navbar-right {
     gap: 4px !important;
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    justify-content: flex-end !important;
   }
   body[data-ngw-ui="aurora"] #navbar.navbar a#openNav,
   body[data-ngw-ui="aurora"] #navbar.navbar a#closeNav,
   body[data-ngw-ui="aurora"] .ngw-gl-cmd-trigger {
     width: 34px !important;
+    min-width: 34px !important;
     height: 34px !important;
     padding: 0 !important;
     border-radius: 10px !important;
     justify-content: center !important;
   }
-  body[data-ngw-ui="aurora"] #navbar.navbar .navbar-right select {
-    max-width: 72px !important;
+  body[data-ngw-ui="aurora"] #navbar.navbar .ngw-navbar-mainmenu,
+  body[data-ngw-ui="aurora"] #navbar.navbar a.ngw-navbar-return-admin,
+  body[data-ngw-ui="aurora"] #navbar.navbar a[href*="return-to-admin"] {
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    justify-content: center !important;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar .ngw-navbar-mainmenu span,
+  body[data-ngw-ui="aurora"] #navbar.navbar a.ngw-navbar-return-admin span,
+  body[data-ngw-ui="aurora"] #navbar.navbar a[href*="return-to-admin"] span {
+    display: none !important;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar a.ngw-profile-trigger {
+    height: 34px !important;
+    padding: 0 6px !important;
+    border-radius: 10px !important;
+    gap: 4px !important;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar .navbar-right select,
+  body[data-ngw-ui="aurora"] #navbar.navbar select.connect {
+    max-width: 82px !important;
     height: 32px !important;
     padding: 2px 6px !important;
     font-size: 11px !important;
@@ -2575,9 +2660,9 @@ body[data-ngw-ui="aurora"] .ngw-ui-option-card.is-selected {
   }
   body[data-ngw-ui="aurora"] #navbar.navbar a#brand.ngw-brand-logo {
     display: inline-flex !important;
-    width: 36px !important;
-    min-width: 0 !important;
-    height: 36px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    height: 34px !important;
     padding: 0 !important;
     border-radius: 9px !important;
     background: transparent !important;
@@ -2586,8 +2671,8 @@ body[data-ngw-ui="aurora"] .ngw-ui-option-card.is-selected {
     justify-content: center !important;
   }
   body[data-ngw-ui="aurora"] #navbar.navbar a#brand.ngw-brand-logo span.ngw-brand-emblem {
-    width: 32px !important;
-    height: 32px !important;
+    width: 30px !important;
+    height: 30px !important;
   }
 
   body[data-ngw-ui="aurora"] #main {
@@ -3356,5 +3441,459 @@ body[data-ngw-ui="aurora"] #ngwActiveTrafficModal .ngw-ut-icon-btn:hover {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   18. CRYSTAL GLASS VPN HUB & PORTALED 3-DOT MENUS / MODALS
+   ========================================================================== */
+body[data-ngw-ui="aurora"] .ngw-vpn-wrap,
+body[data-ngw-ui="aurora"] .ngw-vpn-dropdown[data-ngw-vpn-floating="1"],
+body[data-ngw-ui="aurora"] .ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"],
+body[data-ngw-ui="aurora"] .ngw-vpn-toast[data-ngw-vpn-floating="1"] {
+  --vpn-surface: var(--gl-surface);
+  --vpn-surface-alt: var(--gl-surface-soft);
+  --vpn-border: var(--gl-border);
+  --vpn-text: var(--gl-text);
+  --vpn-muted: var(--gl-text-muted);
+  --vpn-accent: var(--gl-accent);
+  --vpn-success: var(--gl-success);
+  --vpn-danger: var(--gl-danger);
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-wrap {
+  padding: 2px 0 8px !important;
+  color: var(--gl-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-tabs {
+  gap: 8px;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-tab {
+  border-radius: 12px !important;
+  background: var(--gl-btn-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text-secondary) !important;
+  backdrop-filter: blur(12px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(155%) !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular-soft) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-tab:hover {
+  background: var(--gl-btn-hover) !important;
+  border-color: var(--gl-border-strong) !important;
+  color: var(--gl-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-tab.is-active {
+  background: linear-gradient(135deg, var(--gl-accent-bg), rgba(56, 189, 248, 0.30)) !important;
+  border-color: var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular), 0 6px 18px -6px rgba(14, 165, 233, 0.38) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-router-card {
+  background: var(--gl-surface) !important;
+  backdrop-filter: blur(var(--gl-blur)) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(var(--gl-blur)) saturate(170%) !important;
+  border: 1px solid var(--gl-border) !important;
+  border-radius: var(--gl-radius-lg) !important;
+  box-shadow: var(--gl-shadow-sm), inset 0 1px 0 var(--gl-specular) !important;
+  color: var(--gl-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-router-card:hover {
+  border-color: var(--gl-accent-border) !important;
+  box-shadow: var(--gl-shadow), inset 0 1px 0 var(--gl-specular) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-router-card .ngw-vpn-router-name,
+body[data-ngw-ui="aurora"] .ngw-vpn-router-card .ngw-vpn-router-meta {
+  color: var(--gl-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-router-card .ngw-vpn-router-meta {
+  color: var(--gl-text-secondary) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-seg {
+  background: var(--gl-surface-soft) !important;
+  border: 1px solid var(--gl-border) !important;
+  border-radius: 11px !important;
+  padding: 3px !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-seg button.ngw-gl-raw {
+  border-radius: 8px !important;
+  color: var(--gl-text-secondary) !important;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-seg button.ngw-gl-raw:hover {
+  background: var(--gl-btn-hover) !important;
+  color: var(--gl-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-seg button.ngw-gl-raw.is-active {
+  background: linear-gradient(135deg, var(--gl-accent-bg), rgba(56, 189, 248, 0.34)) !important;
+  border: 1px solid var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-icon-btn,
+body[data-ngw-ui="aurora"] .ngw-vpn-copy-link {
+  background: var(--gl-btn-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+  border-radius: 9px !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular-soft) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-icon-btn:hover,
+body[data-ngw-ui="aurora"] .ngw-vpn-copy-link:hover {
+  background: var(--gl-accent-bg) !important;
+  border-color: var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-dots-btn {
+  width: 32px !important;
+  height: 32px !important;
+  border-radius: 10px !important;
+  background: var(--gl-btn-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+  box-shadow: inset 0 1px 0 var(--gl-specular-soft) !important;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-dots-btn:hover,
+body[data-ngw-ui="aurora"] .ngw-vpn-dots-btn[aria-expanded="true"] {
+  background: var(--gl-accent-bg) !important;
+  border-color: var(--gl-accent-border) !important;
+  color: var(--gl-accent-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-dropdown[data-ngw-vpn-floating="1"],
+body[data-ngw-ui="aurora"] .ngw-vpn-dropdown {
+  background: var(--gl-surface-strong) !important;
+  backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  border: 1px solid var(--gl-border-strong) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--gl-shadow), inset 0 1px 0 var(--gl-specular) !important;
+  color: var(--gl-text) !important;
+  padding: 6px !important;
+  z-index: 4100 !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-dd-item {
+  border-radius: 9px !important;
+  color: var(--gl-text) !important;
+  font-weight: 600 !important;
+  transition: background 0.12s ease, color 0.12s ease !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-dd-item:hover {
+  background: var(--gl-accent-bg) !important;
+  color: var(--gl-accent-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-dd-item.is-danger {
+  color: var(--gl-danger) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-dd-item.is-danger:hover {
+  background: var(--gl-danger-bg) !important;
+  color: var(--gl-danger-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-dd-sep {
+  background: var(--gl-border) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"] {
+  background: rgba(4, 9, 20, 0.58) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  z-index: 4150 !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-modal.card {
+  background: var(--gl-surface-strong) !important;
+  backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  border: 1px solid var(--gl-border-strong) !important;
+  border-radius: var(--gl-radius-xl) !important;
+  box-shadow: var(--gl-shadow), inset 0 1px 0 var(--gl-specular) !important;
+  color: var(--gl-text) !important;
+  margin-bottom: 0 !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-modal-head {
+  background: var(--gl-surface-soft) !important;
+  border-bottom: 1px solid var(--gl-border) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-modal-close {
+  width: 30px !important;
+  height: 30px !important;
+  border-radius: 9px !important;
+  background: var(--gl-btn-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-modal-close:hover {
+  background: var(--gl-danger-bg) !important;
+  border-color: var(--gl-danger-border) !important;
+  color: var(--gl-danger-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-input,
+body[data-ngw-ui="aurora"] .ngw-vpn-textarea,
+body[data-ngw-ui="aurora"] .ngw-vpn-script-box {
+  background: var(--gl-input-bg) !important;
+  border: 1px solid var(--gl-border) !important;
+  color: var(--gl-text) !important;
+  border-radius: 10px !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-voice-panel,
+body[data-ngw-ui="aurora"] .ngw-vpn-nat-builder,
+body[data-ngw-ui="aurora"] .ngw-vpn-voice-chip {
+  background: var(--gl-surface-soft) !important;
+  border-color: var(--gl-border) !important;
+  color: var(--gl-text) !important;
+}
+
+body[data-ngw-ui="aurora"] .ngw-vpn-toast[data-ngw-vpn-floating="1"] {
+  background: var(--gl-surface-strong) !important;
+  backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  border: 1px solid var(--gl-border-strong) !important;
+  color: var(--gl-text) !important;
+  border-radius: 13px !important;
+  box-shadow: var(--gl-shadow), inset 0 1px 0 var(--gl-specular) !important;
+  z-index: 4250 !important;
+}
+
+/* ==========================================================================
+   19. AUTO-COMPACT ADAPTIVE MONITOR & WINDOW SCALING (All Screen Sizes)
+   ========================================================================== */
+html,
+body[data-ngw-ui="aurora"] {
+  overflow-x: clip !important;
+}
+
+@media (min-width: 1720px) {
+  body[data-ngw-ui="aurora"] #main .main-container {
+    max-width: 1680px;
+  }
+  body[data-ngw-ui="aurora"] .ngw-gl-router-grid,
+  body[data-ngw-ui="aurora"] .ngw-gl-res-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Standard 13"-15" Laptops & Compact Desktops (1221px - 1480px) */
+@media (max-width: 1480px) and (min-width: 981px) {
+  body[data-ngw-ui="aurora"] {
+    --gl-topbar-h: 56px;
+    --gl-rail-w: 224px;
+    --gl-gap: 12px;
+    --gl-radius-xl: 19px;
+    --gl-radius-lg: 15px;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar {
+    top: 10px !important;
+    left: 12px !important;
+    right: 12px !important;
+    padding: 0 10px !important;
+  }
+  body[data-ngw-ui="aurora"] #sidenav.sidenav {
+    top: calc(var(--gl-topbar-h) + 20px) !important;
+    left: 12px !important;
+    bottom: 12px !important;
+    padding: 10px 8px 14px !important;
+    gap: 5px !important;
+  }
+  body[data-ngw-ui="aurora"] #sidenav.sidenav > a.menu,
+  body[data-ngw-ui="aurora"] #sidenav.sidenav > .dropdown-btn {
+    min-height: 39px !important;
+    padding: 6px 10px !important;
+    font-size: 12.5px !important;
+  }
+  body[data-ngw-ui="aurora"]:has(#navbar) #main {
+    top: calc(var(--gl-topbar-h) + 18px) !important;
+    left: calc(var(--gl-rail-w) + 22px) !important;
+    padding: 2px 14px 26px 4px !important;
+  }
+  body[data-ngw-ui="aurora"]:has(#navbar).ngw-gl-rail-collapsed #main {
+    left: 12px !important;
+  }
+  body[data-ngw-ui="aurora"] .card {
+    margin-bottom: 12px !important;
+  }
+  body[data-ngw-ui="aurora"] .card-header {
+    padding: 11px 15px !important;
+  }
+  body[data-ngw-ui="aurora"] .card-body {
+    padding: 13px 15px !important;
+  }
+  body[data-ngw-ui="aurora"] .ngw-gl-hero {
+    padding: 15px 18px !important;
+  }
+}
+
+/* Compact Laptop / Split Desktop Window (981px - 1220px) */
+@media (max-width: 1220px) and (min-width: 981px) {
+  body[data-ngw-ui="aurora"] {
+    --gl-topbar-h: 52px;
+    --gl-rail-w: 202px;
+    --gl-gap: 10px;
+    --gl-radius-xl: 17px;
+    --gl-radius-lg: 13px;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar {
+    top: 8px !important;
+    left: 10px !important;
+    right: 10px !important;
+    padding: 0 8px !important;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar .navbar-left,
+  body[data-ngw-ui="aurora"] #navbar.navbar .navbar-right {
+    gap: 6px !important;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar a#cpage {
+    max-width: 150px !important;
+    font-size: 11.5px !important;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar select.connect {
+    max-width: 148px !important;
+    height: 34px !important;
+    font-size: 12px !important;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar .ngw-navbar-mainmenu,
+  body[data-ngw-ui="aurora"] #navbar.navbar a.ngw-navbar-return-admin,
+  body[data-ngw-ui="aurora"] #navbar.navbar a[href*="return-to-admin"],
+  body[data-ngw-ui="aurora"] .ngw-gl-cmd-trigger {
+    height: 34px !important;
+    padding: 0 10px !important;
+    font-size: 12px !important;
+  }
+  body[data-ngw-ui="aurora"] .ngw-gl-cmd-trigger .ngw-gl-cmd-kbd {
+    display: none !important;
+  }
+  body[data-ngw-ui="aurora"] #sidenav.sidenav {
+    top: calc(var(--gl-topbar-h) + 16px) !important;
+    left: 10px !important;
+    bottom: 10px !important;
+    border-radius: 17px !important;
+    padding: 9px 7px 12px !important;
+  }
+  body[data-ngw-ui="aurora"] #sidenav.sidenav > a.menu,
+  body[data-ngw-ui="aurora"] #sidenav.sidenav > .dropdown-btn {
+    min-height: 36px !important;
+    padding: 5px 8px !important;
+    gap: 8px !important;
+    font-size: 12px !important;
+    border-radius: 10px !important;
+  }
+  body[data-ngw-ui="aurora"] #sidenav.sidenav > a.menu > i:first-child,
+  body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-settings-dropdown-toggle > span > i:first-child,
+  body[data-ngw-ui="aurora"] #sidenav.sidenav > a#ngw-server-dropdown-toggle > span > i:first-child,
+  body[data-ngw-ui="aurora"] #sidenav.sidenav > .dropdown-btn > i:first-child {
+    width: 24px !important;
+    height: 24px !important;
+    min-width: 24px !important;
+    font-size: 11.5px !important;
+  }
+  body[data-ngw-ui="aurora"]:has(#navbar) #main {
+    top: calc(var(--gl-topbar-h) + 14px) !important;
+    left: calc(var(--gl-rail-w) + 18px) !important;
+    padding: 2px 10px 22px 2px !important;
+  }
+  body[data-ngw-ui="aurora"]:has(#navbar).ngw-gl-rail-collapsed #main {
+    left: 10px !important;
+  }
+  body[data-ngw-ui="aurora"] .ngw-gl-studio-grid {
+    grid-template-columns: minmax(0, 1.35fr) minmax(250px, 0.9fr);
+    gap: 12px;
+  }
+  body[data-ngw-ui="aurora"] .ngw-gl-hero {
+    padding: 13px 15px !important;
+    border-radius: 16px !important;
+  }
+  body[data-ngw-ui="aurora"] .ngw-gl-hero-title {
+    font-size: 17px !important;
+  }
+  body[data-ngw-ui="aurora"] .ngw-gl-router-card,
+  body[data-ngw-ui="aurora"] .ngw-gl-res-card {
+    padding: 13px !important;
+    border-radius: 16px !important;
+  }
+  body[data-ngw-ui="aurora"] .table th,
+  body[data-ngw-ui="aurora"] .table td {
+    padding: 7px 9px !important;
+    font-size: 12px !important;
+  }
+}
+
+/* Short-Height Laptop / 768p Vertical Auto-Compaction */
+@media (max-height: 760px) and (min-width: 981px) {
+  body[data-ngw-ui="aurora"] {
+    --gl-topbar-h: 50px;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar {
+    top: 8px !important;
+  }
+  body[data-ngw-ui="aurora"] #sidenav.sidenav {
+    top: calc(var(--gl-topbar-h) + 14px) !important;
+    bottom: 8px !important;
+    gap: 4px !important;
+  }
+  body[data-ngw-ui="aurora"] #sidenav.sidenav > a.menu,
+  body[data-ngw-ui="aurora"] #sidenav.sidenav > .dropdown-btn {
+    min-height: 35px !important;
+    padding: 5px 9px !important;
+  }
+  body[data-ngw-ui="aurora"]:has(#navbar) #main {
+    top: calc(var(--gl-topbar-h) + 12px) !important;
+  }
+  body[data-ngw-ui="aurora"] .card-header {
+    padding: 10px 14px !important;
+  }
+  body[data-ngw-ui="aurora"] .card-body {
+    padding: 11px 14px !important;
+  }
+  body[data-ngw-ui="aurora"] .ngw-gl-hero {
+    padding: 12px 15px !important;
+  }
+}
+
+/* Narrow Smartphone Refinement */
+@media (max-width: 480px) {
+  body[data-ngw-ui="aurora"] #navbar.navbar select.connect {
+    max-width: 70px !important;
+    font-size: 10.5px !important;
+  }
+  body[data-ngw-ui="aurora"] #navbar.navbar a.ngw-profile-trigger {
+    padding: 0 4px !important;
+  }
+  body[data-ngw-ui="aurora"] .ngw-vpn-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  body[data-ngw-ui="aurora"] .ngw-vpn-tab {
+    justify-content: center;
+    padding: 7px 8px !important;
+    font-size: 11.5px !important;
+  }
+}
+
 
 

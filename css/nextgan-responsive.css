@@ -1529,3 +1529,136 @@ body[data-ngw-ui="aurora"] .ngw-gen-status.ngw-gen-status-error {
   color: var(--gl-danger-text);
 }
 
+/* ---------- Auto-Compact Adaptive Window Scaling (All 4 UIs, Monitors, Laptops & Phones) ---------- */
+html,
+body {
+  overflow-x: clip;
+}
+
+.wrapper,
+#main,
+.main-container,
+.row,
+[class*="col-"],
+.card,
+.card-body {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.overflow {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Fluid Modals & Settings Wrappers on Any Screen Size */
+.modal-window > div {
+  width: clamp(310px, 46vw, 560px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.settings {
+  width: min(760px, 100%);
+  max-width: 100%;
+}
+
+/* Classic UI Adaptive Desktop/Laptop Window Compaction */
+@media screen and (min-width: 751px) {
+  body[data-ngw-ui="classic"] .main-container {
+    max-width: 1620px;
+    margin: 0 auto;
+  }
+}
+
+@media screen and (max-width: 1366px) and (min-width: 751px) {
+  body[data-ngw-ui="classic"] .card {
+    margin: 6px 4px 10px;
+  }
+  body[data-ngw-ui="classic"] .card-header {
+    padding: 9px 13px;
+  }
+  body[data-ngw-ui="classic"] .card-body {
+    padding: 10px 12px;
+  }
+  body[data-ngw-ui="classic"] .box {
+    padding: 9px 11px;
+  }
+  body[data-ngw-ui="classic"] .table th,
+  body[data-ngw-ui="classic"] .table td {
+    padding: 6px 8px;
+  }
+}
+
+@media screen and (max-width: 1180px) and (min-width: 751px) {
+  body[data-ngw-ui="classic"] #sidenav.sidenav:not([style*="width: 0"]):not([style*="width:0"]) {
+    width: 192px !important;
+  }
+  body[data-ngw-ui="classic"] #main:not([style*="margin-left: 0"]):not([style*="margin-left:0"]) {
+    margin-left: 196px !important;
+  }
+  body[data-ngw-ui="classic"] .navbar {
+    height: 46px;
+  }
+  body[data-ngw-ui="classic"] #sidenav.sidenav {
+    margin-top: 46px;
+    height: calc(100vh - 46px);
+  }
+  body[data-ngw-ui="classic"] #main {
+    margin-top: 46px;
+  }
+  body[data-ngw-ui="classic"] .navbar-left > span[title="Server CPU & RAM"],
+  body[data-ngw-ui="classic"] #ngw-local-datetime {
+    display: none !important;
+  }
+  body[data-ngw-ui="classic"] .navbar a#cpage {
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* Auto-wrap multi-column grid cards cleanly on split/compact windows (751px-1040px) */
+  .row > .col-3:not([class*="col-box-"]) {
+    width: 50%;
+  }
+  .row > .col-4:not([class*="col-box-"]) {
+    width: 50%;
+  }
+}
+
+@media screen and (max-width: 960px) and (min-width: 751px) {
+  body[data-ngw-ui="classic"] #sidenav.sidenav:not([style*="width: 0"]):not([style*="width:0"]) {
+    width: 176px !important;
+  }
+  body[data-ngw-ui="classic"] #main:not([style*="margin-left: 0"]):not([style*="margin-left:0"]) {
+    margin-left: 180px !important;
+  }
+}
+
+@media screen and (max-height: 760px) and (min-width: 751px) {
+  body[data-ngw-ui="classic"] .sidenav a {
+    padding: 6px 8px 6px 14px;
+    font-size: 13px;
+  }
+  body[data-ngw-ui="classic"] .card-header {
+    padding: 8px 12px;
+  }
+  body[data-ngw-ui="classic"] .card-body {
+    padding: 9px 11px;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  .navbar .navbar-right {
+    gap: 3px;
+  }
+  .navbar select.connect {
+    max-width: 82px;
+  }
+}
+
+

@@ -15,7 +15,6 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-session_start();
 // hide all error
 error_reporting(0);
 
@@ -25,47 +24,56 @@ if (!isset($_SESSION["mikhmon"])) {
 	header("Location:../admin.php?id=login");
 } else {
 // time zone
-date_default_timezone_set($_SESSION['timezone']);
+if (!empty($_SESSION['timezone'])) {
+	@date_default_timezone_set((string)$_SESSION['timezone']);
+}
 
     require_once __DIR__ . '/../include/voucher_request.php';
     include_once(__DIR__ . '/../include/ros_version.php');
     $isVoucherResultRequest = isLocalVoucherResultRequest($_SERVER['REQUEST_METHOD'], $_GET);
+    $ngwGenSessionDirty = false;
+    $ngwSetGenSession = function($fn) use (&$ngwGenSessionDirty) {
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            @session_start();
+        }
+        $fn();
+        $ngwGenSessionDirty = true;
+    };
     if (!$isVoucherResultRequest && empty($API->is_virtual) && !empty($API->connected) && empty($_SESSION['ngw_ros7_synced'][$session])) {
         if (detectRouterOSMajorVersion($API) === 7) {
             syncOutdatedRos7ProfilesAndComments($API, false);
         }
-        $_SESSION['ngw_ros7_synced'][$session] = time();
+        $ngwSetGenSession(function() use ($session) {
+            $_SESSION['ngw_ros7_synced'][$session] = time();
+        });
     }
     // Keep server/profile choices isolated to the selected router.
     $voucherCacheKey = (string)$session;
-	$genprof = $_GET['genprof'];
+	$genprof = isset($_GET['genprof']) ? (string)$_GET['genprof'] : '';
 	if (!$isVoucherResultRequest && $genprof != "") {
 		$getprofile = $API->comm("/ip/hotspot/user/profile/print", array(
 			"?name" => "$genprof",
 		));
-		$ponlogin = $getprofile[0]['on-login'];
-		$getprice = explode(",", $ponlogin)[2];
+		$ponlogin = (is_array($getprofile) && isset($getprofile[0]['on-login'])) ? (string)$getprofile[0]['on-login'] : '';
+		$ponParts = explode(",", $ponlogin);
+		$getprice = isset($ponParts[2]) ? $ponParts[2] : '0';
 		if ($getprice == "0") {
 			$getprice = "";
-		} else {
-			$getprice = $getprice;
 		}
 
-		$getvalid = explode(",", $ponlogin)[3];
+		$getvalid = isset($ponParts[3]) ? $ponParts[3] : '';
 
-		$getlocku = explode(",", $ponlogin)[6];
+		$getlocku = isset($ponParts[6]) ? $ponParts[6] : '';
 		if ($getlocku == "") {
-			$getprice = "Disable";
-		} else {
-			$getlocku = $getlocku;
+			$getlocku = "Disable";
 		}
 
-		if ($currency == in_array($currency, $cekindo['indo'])) {
+		if (in_array($currency, $cekindo['indo'], true)) {
 			$getprice = $currency . " " . number_format((float)$getprice, 0, ",", ".");
 		} else {
 			$getprice = $currency . " " . number_format((float)$getprice);
 		}
-		$ValidPrice = "<b>Validity : " . $getvalid . " | Price : " . $getprice . " | Lock User : " . $getlocku . "</b>";
+		$ValidPrice = "<b>Validity : " . htmlspecialchars($getvalid, ENT_QUOTES, 'UTF-8') . " | Price : " . htmlspecialchars($getprice, ENT_QUOTES, 'UTF-8') . " | Lock User : " . htmlspecialchars($getlocku, ENT_QUOTES, 'UTF-8') . "</b>";
 	} else {
 	}
 
@@ -76,7 +84,9 @@ date_default_timezone_set($_SESSION['timezone']);
     } elseif (!$isVoucherResultRequest) {
         $srvlist = $API->comm("/ip/hotspot/print");
         if (is_array($srvlist)) {
-            $_SESSION['voucher_generation_cache'][$voucherCacheKey]['servers'] = $srvlist;
+            $ngwSetGenSession(function() use ($voucherCacheKey, $srvlist) {
+                $_SESSION['voucher_generation_cache'][$voucherCacheKey]['servers'] = $srvlist;
+            });
         }
     } else {
         $srvlist = array();
@@ -84,23 +94,28 @@ date_default_timezone_set($_SESSION['timezone']);
 
     // Generation now uses short authenticated JSON requests, never one long POST.
     if (isset($_POST['qty'])) {
+        if ($ngwGenSessionDirty && session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         echo '<div class="alert alert-warning">Reload this page and enable JavaScript to generate vouchers in batches.</div>';
         return;
     }
-    if (empty($_SESSION['voucher_batch_csrf'])) {
-        $_SESSION['voucher_batch_csrf'] = bin2hex(random_bytes(32));
-    }
     $voucherBatchId = bin2hex(random_bytes(16));
-    if (!isset($_SESSION['voucher_issued_jobs']) || !is_array($_SESSION['voucher_issued_jobs'])) {
-        $_SESSION['voucher_issued_jobs'] = array();
-    }
-    $_SESSION['voucher_issued_jobs'][$voucherBatchId] = array(
-        'router' => (string)$session,
-        'issued_at' => time(),
-    );
-    if (count($_SESSION['voucher_issued_jobs']) > 30) {
-        $_SESSION['voucher_issued_jobs'] = array_slice($_SESSION['voucher_issued_jobs'], -30, 30, true);
-    }
+    $ngwSetGenSession(function() use ($voucherBatchId, $session) {
+        if (empty($_SESSION['voucher_batch_csrf'])) {
+            $_SESSION['voucher_batch_csrf'] = bin2hex(random_bytes(32));
+        }
+        if (!isset($_SESSION['voucher_issued_jobs']) || !is_array($_SESSION['voucher_issued_jobs'])) {
+            $_SESSION['voucher_issued_jobs'] = array();
+        }
+        $_SESSION['voucher_issued_jobs'][$voucherBatchId] = array(
+            'router' => (string)$session,
+            'issued_at' => time(),
+        );
+        if (count($_SESSION['voucher_issued_jobs']) > 30) {
+            $_SESSION['voucher_issued_jobs'] = array_slice($_SESSION['voucher_issued_jobs'], -30, 30, true);
+        }
+    });
 
     if ($isVoucherResultRequest) {
         $getprofile = (isset($_SESSION['voucher_generation_cache'][$voucherCacheKey]['profiles']) && is_array($_SESSION['voucher_generation_cache'][$voucherCacheKey]['profiles']))
@@ -109,8 +124,13 @@ date_default_timezone_set($_SESSION['timezone']);
     } else {
         $getprofile = $API->comm("/ip/hotspot/user/profile/print");
         if (is_array($getprofile)) {
-            $_SESSION['voucher_generation_cache'][$voucherCacheKey]['profiles'] = $getprofile;
+            $ngwSetGenSession(function() use ($voucherCacheKey, $getprofile) {
+                $_SESSION['voucher_generation_cache'][$voucherCacheKey]['profiles'] = $getprofile;
+            });
         }
+    }
+    if ($ngwGenSessionDirty && session_status() === PHP_SESSION_ACTIVE) {
+        session_write_close();
     }
     if (isset($_SESSION['voucher_generation_cache'][$voucherCacheKey]['summary'])) {
         $lastVoucherSummary = $_SESSION['voucher_generation_cache'][$voucherCacheKey]['summary'];
@@ -158,7 +178,7 @@ date_default_timezone_set($_SESSION['timezone']);
 	$ulock = $genuser1[6];
 	//$urlprint = "$umode-$ucode-$udate-$ucommt";
 	$urlprint = explode("|", $lastVoucherSummary)[0];
-	if ($currency == in_array($currency, $cekindo['indo'])) {
+	if (in_array($currency, $cekindo['indo'], true)) {
 		$uprice = $currency . " " . number_format((float)$uprice, 0, ",", ".");
 		$suprice = $currency . " " . number_format((float)$suprice, 0, ",", ".");
 	} else {
@@ -166,6 +186,7 @@ date_default_timezone_set($_SESSION['timezone']);
 		$suprice = $currency . " " . number_format((float)$suprice);
 
 	}
+	$udatalimit = '';
 
 }
 ?>
@@ -179,26 +200,17 @@ date_default_timezone_set($_SESSION['timezone']);
 	<div class="card-body">
 <form id="voucher-generate-form" autocomplete="off" method="post" action="./?hotspot-user=generate&amp;session=<?= htmlspecialchars(rawurlencode($session), ENT_QUOTES, 'UTF-8') ?>">
 	<div>
-		<?php if ($_SESSION['ubp'] != "") {
-		echo "    <a class='btn bg-warning' href='./?hotspot=users&profile=" . $_SESSION['ubp'] . "&session=" . $session . "'> <i class='fa fa-close'></i> ".$_close."</a>";
-	} elseif ($_SESSION['vcr'] = "active") {
-		echo "    <a class='btn bg-warning' href='./?hotspot=users-by-profile&session=" . $session . "'> <i class='fa fa-close'></i> ".$_close."</a>";
+		<?php if (!empty($_SESSION['ubp'])) {
+		echo "    <a class='btn bg-warning' href='./?hotspot=users&profile=" . rawurlencode((string)$_SESSION['ubp']) . "&session=" . rawurlencode((string)$session) . "'> <i class='fa fa-close'></i> ".$_close."</a>";
+	} elseif (isset($_SESSION['vcr']) && $_SESSION['vcr'] == "active") {
+		echo "    <a class='btn bg-warning' href='./?hotspot=users-by-profile&session=" . rawurlencode((string)$session) . "'> <i class='fa fa-close'></i> ".$_close."</a>";
 	} else {
-		echo "    <a class='btn bg-warning' href='./?hotspot=users&profile=all&session=" . $session . "'> <i class='fa fa-close'></i> ".$_close."</a>";
+		echo "    <a class='btn bg-warning' href='./?hotspot=users&profile=all&session=" . rawurlencode((string)$session) . "'> <i class='fa fa-close'></i> ".$_close."</a>";
 	}
 
+	$ngwGenProfTarget = !empty($_SESSION['ubp']) ? (string)$_SESSION['ubp'] : 'all';
 	?>
-	<a class="btn bg-pink" title="Open User List by Profile 
-<?php if ($_SESSION['ubp'] == "") {
-	echo "all";
-} else {
-	echo $uprofile;
-} ?>" href="./?hotspot=users&profile=
-<?php if ($_SESSION['ubp'] == "") {
-	echo "all";
-} else {
-	echo $uprofile;
-} ?>&session=<?= $session; ?>"> <i class="fa fa-users"></i> <?= $_user_list ?></a>
+	<a class="btn bg-pink" title="<?= htmlspecialchars('Open User List by Profile ' . $ngwGenProfTarget, ENT_QUOTES, 'UTF-8'); ?>" href="./?hotspot=users&amp;profile=<?= htmlspecialchars(rawurlencode($ngwGenProfTarget), ENT_QUOTES, 'UTF-8'); ?>&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>"> <i class="fa fa-users"></i> <?= $_user_list ?></a>
     <button type="submit" id="voucher-generate-btn" name="save" class="btn bg-primary" title="Generate User"> <i class="fa fa-save"></i> <?= $_generate ?></button>
     <span id="voucher-generating-badge" class="btn bg-info ngw-gen-hidden" role="status" aria-live="polite" hidden style="display:none;"><i class="fa fa-circle-o-notch fa-spin"></i> <span id="voucher-generating-badge-text"><?= ($langid === 'bn') ? 'ভাউচার জেনারেট হচ্ছে...' : 'Generating vouchers...'; ?></span></span>
 </div>
@@ -273,12 +285,14 @@ date_default_timezone_set($_SESSION['timezone']);
     <td class="align-middle"><?= $_profile ?></td><td>
 			<select class="form-control " onchange="GetVP();" id="uprof" name="profile" required="1">
 				<?php if ($genprof != "") {
-				echo "<option>" . $genprof . "</option>";
+				echo "<option>" . htmlspecialchars($genprof, ENT_QUOTES, 'UTF-8') . "</option>";
 			} else {
 			}
 			$TotalReg = is_array($getprofile) ? count($getprofile) : 0;
 			for ($i = 0; $i < $TotalReg; $i++) {
-				echo "<option>" . $getprofile[$i]['name'] . "</option>";
+				if (isset($getprofile[$i]['name'])) {
+					echo "<option>" . htmlspecialchars((string)$getprofile[$i]['name'], ENT_QUOTES, 'UTF-8') . "</option>";
+				}
 			}
 			?>
 			</select>
@@ -369,7 +383,7 @@ date_default_timezone_set($_SESSION['timezone']);
 // get valid $ price
 function GetVP(){
   var prof = document.getElementById('uprof').value;
-  $("#GetValidPrice").load("./process/getvalidprice.php?name="+prof+"&session=<?= $session; ?> #getdata");
+  $("#GetValidPrice").load("./process/getvalidprice.php?name="+encodeURIComponent(prof)+"&session=<?= rawurlencode((string)$session); ?> #getdata");
 } 
 </script>
 </div>

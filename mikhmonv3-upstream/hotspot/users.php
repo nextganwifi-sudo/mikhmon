@@ -389,10 +389,10 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
       <span id="cuser" style="font-size:12px; opacity:0.85; font-weight:normal;">(<?= (int)$counttuser; ?>)</span>
       <span style="font-size: 14px">
          <?php if (hasResellerPermission('add_user')) { ?>
-         &nbsp; | &nbsp; <a href="./?hotspot-user=add&session=<?= $session; ?>" title="Add User"><i class="fa fa-user-plus"></i> <?= $_add ?></a>
+         &nbsp; | &nbsp; <a href="./?hotspot-user=add&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>" title="Add User"><i class="fa fa-user-plus"></i> <?= $_add ?></a>
          <?php } ?>
          <?php if (hasResellerPermission('generate_voucher')) { ?>
-        &nbsp; | &nbsp; <a href="./?hotspot-user=generate&session=<?= $session; ?>" title="Generate User"><i class="fa fa-users"></i> <?= $_generate ?></a>
+        &nbsp; | &nbsp; <a href="./?hotspot-user=generate&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>" title="Generate User"><i class="fa fa-users"></i> <?= $_generate ?></a>
          <?php } ?>
          <?php if (hasResellerPermission('export_users')) { ?>
          &nbsp; | &nbsp; <a href="<?= str_replace("=users", "=export-users", $url); ?>&export=script" title="Download User List as Mikrotik Script"><i class="fa fa-download"></i> Script</a>&nbsp; | &nbsp; <a href="<?= str_replace("=users", "=export-users", $url); ?>&export=csv" title="Download User List as CSV"><i class="fa fa-download"></i> CSV</a>
@@ -445,23 +445,27 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
       <select style="padding:5px;" class="group-item group-item-r" id="comment" name="comment" title="<?= ($langid === 'bn') ? 'ভাউচার / ব্যাচ ফিল্টার' : 'Filter by Voucher'; ?>" onchange="if(this.value===''){location='./?hotspot=users&profile=all&session=<?= rawurlencode($session); ?>';}else{location='./?hotspot=users&comment='+ encodeURIComponent(this.value) +'&session=<?= rawurlencode($session); ?>';} loader();">
       <?php
       echo "<option value=''>Voucher</option>";
-      $TotalReg = count($getuser);
+      $TotalReg = is_array($getuser) ? count($getuser) : 0;
+      $acomment = '';
       for ($i = 0; $i < $TotalReg; $i++) {
-        $ucomment = $getuser[$i]['comment'];
-        $uprofile = $getuser[$i]['profile'];
-        $acomment .= ",".$ucomment."#". $uprofile;
+        $ucomment = isset($getuser[$i]['comment']) ? (string)$getuser[$i]['comment'] : '';
+        $uprofile = isset($getuser[$i]['profile']) ? (string)$getuser[$i]['profile'] : '';
+        if ($ucomment !== '') {
+          $acomment .= ",".$ucomment."#". $uprofile;
+        }
       }
 
-      $ocomment=  explode(",",$acomment);
+      $ocomment = array_filter(explode(",", $acomment), function($v) { return $v !== ''; });
       
       $comments=array_count_values($ocomment) ;
       foreach ($comments as $tcomment=>$value) {
 
         if (preg_match('/^(?:vc|up)-/i', $tcomment)) {
-          $cVal = explode("#", $tcomment)[0];
-          $cProf = explode("#", $tcomment)[1] ?? '';
+          $cParts = explode("#", $tcomment);
+          $cVal = $cParts[0];
+          $cProf = isset($cParts[1]) ? $cParts[1] : '';
           $cSel = ($comm !== '' && $comm === $cVal) ? 'selected' : '';
-          echo "<option value='" . htmlspecialchars($cVal, ENT_QUOTES) . "' " . $cSel . ">" . htmlspecialchars($cVal) . " " . htmlspecialchars($cProf) . " [" . $value . "]</option>";
+          echo "<option value='" . htmlspecialchars($cVal, ENT_QUOTES, 'UTF-8') . "' " . $cSel . ">" . htmlspecialchars($cVal, ENT_QUOTES, 'UTF-8') . " " . htmlspecialchars($cProf, ENT_QUOTES, 'UTF-8') . " [" . (int)$value . "]</option>";
         }
    
       }
@@ -491,11 +495,11 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
   <script>
     function printV(a,b){
     var comm = document.getElementById('comment').value;
-    var url = "./voucher/print.php?id="+encodeURIComponent(comm)+"&"+a+"="+b+"&session=<?= $session; ?>";
+    var url = "./voucher/print.php?id="+encodeURIComponent(comm)+"&"+a+"="+b+"&session="+encodeURIComponent(<?= json_encode((string)$session); ?>);
     if (comm === "" ){
       <?php if ($langid === 'bn') { ?>
       alert('প্রিন্ট করার জন্য প্রথমে একটি ভাউচার ব্যাচ সিলেক্ট করুন!');
-      <?php } elseif ($currency == in_array($currency, $cekindo['indo'])) { ?>
+      <?php } elseif (in_array($currency, $cekindo['indo'], true)) { ?>
       alert('Silakan pilih salah satu Voucher terlebih dulu!');
       <?php
     } else { ?>
@@ -547,25 +551,25 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
 <?php
 for ($i = 0; $i < $TotalReg; $i++) {
   $userdetails = $getuser[$i];
-  $uid = $userdetails['.id'];
-  $userver = $userdetails['server'];
-  $uname = $userdetails['name'];
+  $uid = isset($userdetails['.id']) ? (string)$userdetails['.id'] : '';
+  $userver = isset($userdetails['server']) ? (string)$userdetails['server'] : '';
+  $uname = isset($userdetails['name']) ? (string)$userdetails['name'] : '';
   $upass = isset($userdetails['password']) ? $userdetails['password'] : (isset($userdetails['password.']) ? $userdetails['password.'] : '');
-  $uprofile = $userdetails['profile'];
-  $umacadd = $userdetails['mac-address'];
-  $uuptime = formatDTM($userdetails['uptime']);
-  $ubytesi = formatBytes($userdetails['bytes-in'], 2);
-  $ubyteso = formatBytes($userdetails['bytes-out'], 2);
+  $uprofile = isset($userdetails['profile']) ? (string)$userdetails['profile'] : '';
+  $umacadd = isset($userdetails['mac-address']) ? (string)$userdetails['mac-address'] : '';
+  $uuptime = formatDTM(isset($userdetails['uptime']) ? $userdetails['uptime'] : '');
+  $ubytesi = formatBytes(isset($userdetails['bytes-in']) ? $userdetails['bytes-in'] : 0, 2);
+  $ubyteso = formatBytes(isset($userdetails['bytes-out']) ? $userdetails['bytes-out'] : 0, 2);
 
-  $ucomment = $userdetails['comment'];
-  $udisabled = $userdetails['disabled'];
-  $utimelimit = $userdetails['limit-uptime'];
+  $ucomment = isset($userdetails['comment']) ? (string)$userdetails['comment'] : '';
+  $udisabled = isset($userdetails['disabled']) ? (string)$userdetails['disabled'] : 'false';
+  $utimelimit = isset($userdetails['limit-uptime']) ? (string)$userdetails['limit-uptime'] : '';
   if ($utimelimit == '1s' || $utimelimit == '00:00:01') {
     $utimelimit = ' expired';
   } else {
     $utimelimit = ' ' . $utimelimit;
   }
-  $udatalimit = $userdetails['limit-bytes-total'];
+  $udatalimit = isset($userdetails['limit-bytes-total']) ? (string)$userdetails['limit-bytes-total'] : '';
   if ($udatalimit == '') {
     $udatalimit = '';
   } else {
@@ -588,11 +592,11 @@ for ($i = 0; $i < $TotalReg; $i++) {
   <td style='text-align:center; white-space:nowrap; width:1%;'>
   <?php if ($canDelUser || $canToggleUser || $canEditUser || $canViewDetails) {
     $delUserMsg = ($langid === 'bn') ? 'আপনি কি নিশ্চিত যে এই ইউজার (' . $uname . ') ডিলিট করতে চান?' : 'Are you sure to delete username (' . $uname . ')?';
-    $delSingleUrl = './?remove-hotspot-user=' . urlencode($uid) . '&session=' . urlencode($session);
+    $delSingleUrl = './?remove-hotspot-user=' . rawurlencode($uid) . '&session=' . rawurlencode((string)$session);
     $delSingleStatus = ($langid === 'bn') ? 'ডিলিট হচ্ছে...' : 'Deleting...';
     $toggleSingleUrl = ($udisabled == "true")
-      ? ('./?enable-hotspot-user=' . urlencode($uid) . '&session=' . urlencode($session))
-      : ('./?disable-hotspot-user=' . urlencode($uid) . '&session=' . urlencode($session));
+      ? ('./?enable-hotspot-user=' . rawurlencode($uid) . '&session=' . rawurlencode((string)$session))
+      : ('./?disable-hotspot-user=' . rawurlencode($uid) . '&session=' . rawurlencode((string)$session));
     $editSingleUrl = './?hotspot-user=' . rawurlencode((string)$uid) . '&session=' . rawurlencode((string)$session);
     $dotsClass = 'ngw-dots-btn ngw-gl-raw' . ($udisabled == "true" ? ' is-disabled-user' : '');
   ?>
@@ -618,7 +622,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
   <?php } ?>
   </td>
   <?php
-  echo "<td>" . $userver . "</td>";
+  echo "<td>" . htmlspecialchars($userver, ENT_QUOTES, 'UTF-8') . "</td>";
   
   // Resolve user mode & handle SSL/ROS7 empty password
   if (empty($upass) && (substr($ucomment, 0, 3) == "vc-" || $ucomment == "vc")) {
@@ -636,13 +640,13 @@ for ($i = 0; $i < $TotalReg; $i++) {
   $warnBtnHtml = '';
   if (!empty($uWarn['has_warning'])) {
     $wDelUrl = hasResellerPermission('delete_user')
-      ? ('./?remove-hotspot-user=' . urlencode($uid) . '&session=' . urlencode($session))
+      ? ('./?remove-hotspot-user=' . rawurlencode($uid) . '&session=' . rawurlencode((string)$session))
       : '';
     $wDelMsg = ($langid === 'bn')
       ? ('আপনি কি নিশ্চিত যে এই ইউজার (' . $uname . ') ডিলিট করতে চান?')
       : ('Are you sure to delete username (' . $uname . ')?');
     $wOpenUrl = hasResellerPermission('edit_user')
-      ? ('./?hotspot-user=' . rawurlencode($uid) . '&session=' . rawurlencode($session))
+      ? ('./?hotspot-user=' . rawurlencode($uid) . '&session=' . rawurlencode((string)$session))
       : '';
     $wCommentCleanDisp = normalizeActivatedVoucherComment($ucomment);
     $warnBtnHtml = ' <button type="button" class="ngw-uwarn-btn ngw-gl-raw"'
@@ -664,17 +668,17 @@ for ($i = 0; $i < $TotalReg; $i++) {
   echo "<td>" . htmlspecialchars((string)$uname, ENT_QUOTES, 'UTF-8') . "</td>";
   // Password column
   if ($usermode == "vc") {
-    echo "<td style='font-family:monospace; color:#888;' title='Voucher Code (Password equals Username)'>= " . htmlspecialchars($uname) . "</td>";
+    echo "<td style='font-family:monospace; color:#888;' title='Voucher Code (Password equals Username)'>= " . htmlspecialchars($uname, ENT_QUOTES, 'UTF-8') . "</td>";
   } else {
-    echo "<td style='font-family:monospace; font-weight:bold;'>" . htmlspecialchars($upass !== '' ? $upass : '-') . "</td>";
+    echo "<td style='font-family:monospace; font-weight:bold;'>" . htmlspecialchars($upass !== '' ? $upass : '-', ENT_QUOTES, 'UTF-8') . "</td>";
   }
 
   // Warning column (Only Warning button)
   echo '<td class="text-center" style="white-space:nowrap;">';
   echo $warnBtnHtml;
   echo '</td>';
-  echo "<td>" . $uprofile . "</td>";
-  echo "<td style=' text-align:left'>" . htmlspecialchars($umacadd) . renderRandomizedMacBadge($umacadd) . "</td>";
+  echo "<td>" . htmlspecialchars($uprofile, ENT_QUOTES, 'UTF-8') . "</td>";
+  echo "<td style=' text-align:left'>" . htmlspecialchars($umacadd, ENT_QUOTES, 'UTF-8') . renderRandomizedMacBadge($umacadd) . "</td>";
   echo "<td style=' text-align:right'>" . $uuptime . "</td>";
   echo "<td style=' text-align:right'>" . $ubytesi . "</td>";
   echo "<td style=' text-align:right'>" . $ubyteso . "</td>";
@@ -682,11 +686,11 @@ for ($i = 0; $i < $TotalReg; $i++) {
   echo "<td>";
   if ($uname == "default-trial") {
   } else if (substr($ucommentClean,0,3) == "vc-" || substr($ucommentClean,0,3) == "up-") {
-    echo "<a href=./?hotspot=users&comment=" . rawurlencode($ucommentClean) . "&session=" . $session . " title='Filter by " . htmlspecialchars($ucommentClean, ENT_QUOTES) . "'><i class='fa fa-search'></i> ". htmlspecialchars($ucommentClean)." ". $udatalimit ." ".$utimelimit . "</a>";
+    echo "<a href=\"./?hotspot=users&amp;comment=" . rawurlencode($ucommentClean) . "&amp;session=" . rawurlencode((string)$session) . "\" title='Filter by " . htmlspecialchars($ucommentClean, ENT_QUOTES, 'UTF-8') . "'><i class='fa fa-search'></i> ". htmlspecialchars($ucommentClean, ENT_QUOTES, 'UTF-8')." ". htmlspecialchars($udatalimit, ENT_QUOTES, 'UTF-8') ." ". htmlspecialchars($utimelimit, ENT_QUOTES, 'UTF-8') . "</a>";
   } else if ($utimelimit == ' expired') {
-    echo "<a href=./?hotspot=users&profile=all&exp=1&session=" . rawurlencode($session) . " title='Filter by expired'><i class='fa fa-search'></i> " . htmlspecialchars($ucommentClean)." ". $udatalimit ." ".$utimelimit . "</a>";
+    echo "<a href=\"./?hotspot=users&amp;profile=all&amp;exp=1&amp;session=" . rawurlencode((string)$session) . "\" title='Filter by expired'><i class='fa fa-search'></i> " . htmlspecialchars($ucommentClean, ENT_QUOTES, 'UTF-8')." ". htmlspecialchars($udatalimit, ENT_QUOTES, 'UTF-8') ." ". htmlspecialchars($utimelimit, ENT_QUOTES, 'UTF-8') . "</a>";
   }else{
-    echo htmlspecialchars($ucommentClean).' ';
+    echo htmlspecialchars($ucommentClean, ENT_QUOTES, 'UTF-8').' ';
   }
   echo "</td>";
   echo "</tr>";
