@@ -115,8 +115,10 @@ function getAllMikhmonPermissionCategories() {
             'manage_ipbinding' => 'Add, Enable, Disable & Remove IP Bindings',
             'edit_ipbinding'   => 'Edit IP Bindings, Status Type & Comments',
             'view_cookies'     => 'View Hotspot Cookies',
-            'delete_cookies'   => 'Delete Hotspot Cookies',
-            'view_dhcp'        => 'View DHCP Leases',
+            'delete_cookies'          => 'Delete Hotspot Cookies',
+            'view_dhcp'               => 'View DHCP Leases',
+            'view_ubiquiti_devices'   => 'View Ubiquiti Devices & Radio Link Status',
+            'manage_ubiquiti_devices' => 'Add, Edit, Delete & Configure Ubiquiti Radio Link Devices',
         ),
         'Reports, Logs & Traffic Monitor' => array(
             'view_logs'     => 'View Hotspot Log & User Log',
@@ -265,8 +267,10 @@ function getMikhmonPermissionSectionsMeta() {
                 'manage_ipbinding' => 'IP বাইন্ডিং যোগ, ইনেবল, ডিজেবল ও ডিলিট করা',
                 'edit_ipbinding'   => 'IP বাইন্ডিং, স্ট্যাটাস (Regular/Bypassed/Blocked) ও কমেন্ট এডিট করা',
                 'view_cookies'     => 'হটস্পট কুকিজ দেখা',
-                'delete_cookies'   => 'হটস্পট কুকিজ ডিলিট করা',
-                'view_dhcp'        => 'DHCP লিজ দেখা',
+                'delete_cookies'          => 'হটস্পট কুকিজ ডিলিট করা',
+                'view_dhcp'               => 'DHCP লিজ দেখা',
+                'view_ubiquiti_devices'   => 'Ubiquiti ডিভাইস ও রেডিও লিংক স্ট্যাটাস দেখা',
+                'manage_ubiquiti_devices' => 'Ubiquiti রেডিও লিংক ডিভাইস যোগ, এডিট ও ডিলিট করা',
             ),
         ),
         'Reports, Logs & Traffic Monitor' => array(
@@ -1445,7 +1449,7 @@ function getAdminShortcutPermissionGroups() {
                 'view_hosts', 'manage_hosts', 'bind_host_ip', 'view_ipbinding', 'manage_ipbinding',
                 'edit_ipbinding', 'view_cookies', 'delete_cookies', 'use_assigned_template',
                 'preview_assigned_template', 'edit_own_template', 'save_own_template',
-                'publish_own_template', 'restore_own_template', 'assign_template', 'manage_global_templates',
+                'publish_own_template', 'restore_own_template', 'assign_template',
                 'view_logs', 'view_report', 'export_report', 'delete_report'
             ),
         ),
@@ -1475,7 +1479,7 @@ function getAdminShortcutPermissionGroups() {
             'icon'     => 'fa-users',
             'color'    => '#2ea043',
             'keys'     => array(
-                'view_resellers', 'manage_resellers', 'manage_permission_groups'
+                'view_resellers', 'manage_resellers'
             ),
         ),
         'vpn' => array(
@@ -1557,10 +1561,16 @@ function sanitizeAdminDisabledPermissions($disabledList, $adminRole = 'admin') {
     $allLabels = getFlatMikhmonPermissionLabels();
     $allLabels['manage_vpn'] = 'Manage VPN Hub';
     $allLabels['manage_server'] = 'Manage Server System';
+    $alwaysProtectedAdminKeys = array(
+        'manage_admin_account' => true,
+        'manage_global_security' => true,
+        'manage_global_templates' => true,
+        'manage_permission_groups' => true,
+    );
     $clean = array();
     foreach ($disabledList as $k => $v) {
         $permKey = is_int($k) ? trim((string)$v) : (!empty($v) ? trim((string)$k) : '');
-        if ($permKey === '' || $permKey === 'manage_admin_account') {
+        if ($permKey === '' || isset($alwaysProtectedAdminKeys[$permKey])) {
             continue;
         }
         if (isset($shortcutGroups[$permKey]) || isset($allLabels[$permKey])) {
@@ -2551,10 +2561,83 @@ function getAccessibleResellers($forceReload = false) {
 }
 
 /**
+ * Resolve a router session key against router_meta.json (exact match first, then
+ * trimmed / case-insensitive / '+'-vs-space fallback for legacy unencoded URLs).
+ */
+function resolveRouterMetaEntryKey($sessionName, $meta = null) {
+    $raw = (string)$sessionName;
+    if ($raw === '') {
+        return null;
+    }
+    if (!is_array($meta)) {
+        $meta = loadRouterMeta();
+    }
+    if (isset($meta[$raw]) && is_array($meta[$raw])) {
+        return $raw;
+    }
+    $trimmed = trim($raw);
+    if ($trimmed !== '' && isset($meta[$trimmed]) && is_array($meta[$trimmed])) {
+        return $trimmed;
+    }
+    if ($trimmed === '') {
+        return null;
+    }
+    $plusVariant = str_replace(' ', '+', $trimmed);
+    if ($plusVariant !== $trimmed && isset($meta[$plusVariant]) && is_array($meta[$plusVariant])) {
+        return $plusVariant;
+    }
+    foreach ($meta as $k => $entry) {
+        if (!is_array($entry)) {
+            continue;
+        }
+        $kStr = (string)$k;
+        if (strcasecmp($kStr, $trimmed) === 0 || ($plusVariant !== $trimmed && strcasecmp($kStr, $plusVariant) === 0)) {
+            return $kStr;
+        }
+    }
+    return null;
+}
+
+/**
+ * Resolve canonical router session key against config.php data array (or router_meta.json)
+ * while preserving exact matches first.
+ */
+function resolveCanonicalRouterSessionKey($sessionName, $configData = null) {
+    $raw = (string)$sessionName;
+    if ($raw === '' || $raw === 'mikhmon') {
+        return $raw;
+    }
+    if (is_array($configData)) {
+        if (isset($configData[$raw]) && $raw !== 'mikhmon') {
+            return $raw;
+        }
+        $trimmed = trim($raw);
+        if ($trimmed !== '' && $trimmed !== 'mikhmon' && isset($configData[$trimmed])) {
+            return $trimmed;
+        }
+        $plusVariant = str_replace(' ', '+', $trimmed);
+        if ($plusVariant !== '' && $plusVariant !== 'mikhmon' && isset($configData[$plusVariant])) {
+            return $plusVariant;
+        }
+        foreach ($configData as $k => $v) {
+            $kStr = (string)$k;
+            if ($kStr === '' || $kStr === 'mikhmon') {
+                continue;
+            }
+            if (strcasecmp($kStr, $trimmed) === 0 || ($plusVariant !== $trimmed && strcasecmp($kStr, $plusVariant) === 0)) {
+                return $kStr;
+            }
+        }
+    }
+    $metaKey = resolveRouterMetaEntryKey($raw);
+    return ($metaKey !== null) ? $metaKey : $raw;
+}
+
+/**
  * Verify if current session user can access a router session
  */
 function canAccessRouterSession($sessionName) {
-    if (empty($sessionName)) {
+    if ($sessionName === null || (string)$sessionName === '') {
         return false;
     }
     if (!syncActiveResellerSession()) {
@@ -2569,10 +2652,11 @@ function canAccessRouterSession($sessionName) {
             return false;
         }
         $meta = loadRouterMeta();
-        if (!isset($meta[$sessionName]) || !is_array($meta[$sessionName])) {
+        $resolvedKey = resolveRouterMetaEntryKey($sessionName, $meta);
+        if ($resolvedKey === null || !isset($meta[$resolvedKey]) || !is_array($meta[$resolvedKey])) {
             return false;
         }
-        $entry = $meta[$sessionName];
+        $entry = $meta[$resolvedKey];
         $myId = (string)$adm['id'];
         $myUser = (string)$adm['username'];
         if (!empty($entry['added_by_id']) && (string)$entry['added_by_id'] === $myId) {
@@ -2584,7 +2668,8 @@ function canAccessRouterSession($sessionName) {
         return false;
     }
     $allowed = isset($_SESSION['mikhmon_routers']) && is_array($_SESSION['mikhmon_routers']) ? $_SESSION['mikhmon_routers'] : array();
-    if (!in_array('*', $allowed, true) && !in_array($sessionName, $allowed, true)) {
+    $resolvedSession = resolveCanonicalRouterSessionKey($sessionName);
+    if (!in_array('*', $allowed, true) && !in_array((string)$sessionName, $allowed, true) && !in_array((string)$resolvedSession, $allowed, true)) {
         return false;
     }
     // If this reseller was created by a Sub-Admin, ensure the router is also owned by that parent Sub-Admin
@@ -2596,10 +2681,11 @@ function canAccessRouterSession($sessionName) {
             $parentAdm = findAdminUserByIdOrUsername($creatorId !== '' ? $creatorId : $creatorUser);
             if (is_array($parentAdm) && isset($parentAdm['admin_role']) && $parentAdm['admin_role'] === 'admin') {
                 $meta = loadRouterMeta();
-                if (!isset($meta[$sessionName]) || !is_array($meta[$sessionName])) {
+                $resolvedKey = resolveRouterMetaEntryKey($sessionName, $meta);
+                if ($resolvedKey === null || !isset($meta[$resolvedKey]) || !is_array($meta[$resolvedKey])) {
                     return false;
                 }
-                $entry = $meta[$sessionName];
+                $entry = $meta[$resolvedKey];
                 $pId = (string)$parentAdm['id'];
                 $pUser = (string)$parentAdm['username'];
                 $matchId = (!empty($entry['added_by_id']) && (string)$entry['added_by_id'] === $pId);
@@ -3028,77 +3114,78 @@ function isResetOnlyReseller() {
  */
 function getResellerDefaultFallbackUrl($session = '') {
     $safeSession = trim((string)$session);
+    $encSession = rawurlencode($safeSession);
     if (isResetOnlyReseller()) {
-        return './admin.php?id=reset-voucher' . ($safeSession !== '' && canAccessRouterSession($safeSession) ? '&session=' . urlencode($safeSession) : '');
+        return './admin.php?id=reset-voucher' . ($safeSession !== '' && canAccessRouterSession($safeSession) ? '&session=' . $encSession : '');
     }
     if ($safeSession !== '' && canAccessRouterSession($safeSession)) {
         if (hasResellerPermission('view_dashboard')) {
-            return './?session=' . urlencode($safeSession);
+            return './?session=' . $encSession;
         }
         if (hasResellerPermission('view_pppoe_users')) {
-            return './?pppoe=users&session=' . urlencode($safeSession);
+            return './?pppoe=users&session=' . $encSession;
         }
         if (hasResellerPermission('view_pppoe_active')) {
-            return './?pppoe=active&session=' . urlencode($safeSession);
+            return './?pppoe=active&session=' . $encSession;
         }
         if (hasResellerPermission('view_pppoe_profiles')) {
-            return './?pppoe=profiles&session=' . urlencode($safeSession);
+            return './?pppoe=profiles&session=' . $encSession;
         }
         if (hasResellerPermission('view_pppoe_history')) {
-            return './?pppoe=history&session=' . urlencode($safeSession);
+            return './?pppoe=history&session=' . $encSession;
         }
         if (hasResellerPermission('view_pppoe_logs')) {
-            return './?pppoe=logs&session=' . urlencode($safeSession);
+            return './?pppoe=logs&session=' . $encSession;
         }
         if (hasResellerPermission('view_users')) {
-            return './?hotspot=users&profile=all&session=' . urlencode($safeSession);
+            return './?hotspot=users&profile=all&session=' . $encSession;
         }
         if (hasResellerPermission('generate_voucher')) {
-            return './?hotspot-user=generate&session=' . urlencode($safeSession);
+            return './?hotspot-user=generate&session=' . $encSession;
         }
         if (hasResellerPermission('add_user')) {
-            return './?hotspot-user=add&session=' . urlencode($safeSession);
+            return './?hotspot-user=add&session=' . $encSession;
         }
         if (hasResellerPermission('reset_voucher')) {
-            return './?hotspot=reset-voucher&session=' . urlencode($safeSession);
+            return './?hotspot=reset-voucher&session=' . $encSession;
         }
         if (hasResellerPermission('view_profiles')) {
-            return './?hotspot=user-profiles&session=' . urlencode($safeSession);
+            return './?hotspot=user-profiles&session=' . $encSession;
         }
         if (hasResellerPermission('view_active')) {
-            return './?hotspot=active&session=' . urlencode($safeSession);
+            return './?hotspot=active&session=' . $encSession;
         }
         if (hasResellerPermission('view_hosts')) {
-            return './?hotspot=hosts&session=' . urlencode($safeSession);
+            return './?hotspot=hosts&session=' . $encSession;
         }
         if (hasResellerPermission('view_ipbinding')) {
-            return './?hotspot=ipbinding&session=' . urlencode($safeSession);
+            return './?hotspot=ipbinding&session=' . $encSession;
         }
         if (hasResellerPermission('view_cookies')) {
-            return './?hotspot=cookies&session=' . urlencode($safeSession);
+            return './?hotspot=cookies&session=' . $encSession;
         }
         if (hasResellerPermission('view_report')) {
-            return './?report=selling&idbl=' . strtolower(date("M")) . date("Y") . '&session=' . urlencode($safeSession);
+            return './?report=selling&idbl=' . strtolower(date("M")) . date("Y") . '&session=' . $encSession;
         }
         if (hasResellerPermission('view_logs')) {
-            return './?hotspot=log&session=' . urlencode($safeSession);
+            return './?hotspot=log&session=' . $encSession;
         }
         if (hasResellerPermission('view_traffic')) {
-            return './?interface=traffic-monitor&session=' . urlencode($safeSession);
+            return './?interface=traffic-monitor&session=' . $encSession;
         }
         if (hasResellerPermission('view_dhcp')) {
-            return './?hotspot=dhcp-leases&session=' . urlencode($safeSession);
+            return './?hotspot=dhcp-leases&session=' . $encSession;
         }
         if (hasResellerPermission('view_scheduler')) {
-            return './?system=scheduler&session=' . urlencode($safeSession);
+            return './?system=scheduler&session=' . $encSession;
         }
         if (hasResellerPermission('edit_own_template')) {
-            return './?hotspot=template-editor&template=default&session=' . urlencode($safeSession);
+            return './?hotspot=template-editor&template=default&session=' . $encSession;
         }
         if (hasResellerPermission('save_own_template')) {
-            return './?hotspot=uplogo&session=' . urlencode($safeSession);
+            return './?hotspot=uplogo&session=' . $encSession;
         }
-        return './?hotspot=about&session=' . urlencode($safeSession);
+        return './?hotspot=about&session=' . $encSession;
     }
     return './admin.php?id=sessions';
 }
@@ -3114,7 +3201,13 @@ function requireResellerPermission($permKey, $redirectUrl = './admin.php?id=sess
             $sess = isset($_GET['session']) ? trim((string)$_GET['session']) : '';
             if ($sess !== '' && canAccessRouterSession($sess)) {
                 $fallback = getResellerDefaultFallbackUrl($sess);
-                if (($redirectUrl === './?session=' . $sess || $redirectUrl === './admin.php?id=sessions') && !hasResellerPermission('view_dashboard')) {
+                $isDashboardRedirect = (
+                    $redirectUrl === './?session=' . $sess ||
+                    $redirectUrl === './?session=' . rawurlencode($sess) ||
+                    $redirectUrl === './?session=' . urlencode($sess) ||
+                    $redirectUrl === './admin.php?id=sessions'
+                );
+                if ($isDashboardRedirect && !hasResellerPermission('view_dashboard')) {
                     $redirectUrl = $fallback;
                 }
             }
@@ -3122,7 +3215,7 @@ function requireResellerPermission($permKey, $redirectUrl = './admin.php?id=sess
         if (!headers_sent()) {
             header('Location: ' . $redirectUrl);
         }
-        echo "<script>window.location='" . htmlspecialchars($redirectUrl, ENT_QUOTES) . "'</script>";
+        echo "<script>window.location='" . htmlspecialchars($redirectUrl, ENT_QUOTES, 'UTF-8') . "'</script>";
         exit;
     }
 }

@@ -49,7 +49,7 @@ if (!isset($_SESSION["mikhmon"])) {
 	$apiReady = (!empty($API->connected) || $API->connect($iphost, $userhost, decrypt($passwdhost)));
 
 	if (isset($remdata)) {
-		requireResellerPermission('delete_report', './?report=selling&session=' . $session);
+		requireResellerPermission('delete_report', './?report=selling&session=' . rawurlencode((string)$session));
 		if (strlen($idhr) > "0") {
 			if ($apiReady) {
 				removeMikhmonReportScripts($API, $idhr, '');
@@ -59,7 +59,7 @@ if (!isset($_SESSION["mikhmon"])) {
 				removeMikhmonReportScripts($API, '', $idbl);
 			}
 		}
-		echo "<script>window.location='./?report=selling&session=" . $session . "'</script>";
+		echo "<script>window.location='./?report=selling&session=" . rawurlencode((string)$session) . "'</script>";
 	}
 
 	if ($prefix != "") {
@@ -191,7 +191,7 @@ function number_format(number, decimals, dec_point, thousands_sep) {
 $(document).ready(function(){
   $("#openResume").click(function(){
     notify("<?= ($langid === 'bn') ? 'তথ্য হিসাব করা হচ্ছে...' : 'Calculating data'; ?>");
-    window.location = "./?report=resume-report&idbl=<?= $idbl;?>&session=<?= $session;?>"
+    window.location = "./?report=resume-report&idbl=<?= rawurlencode((string)$idbl);?>&session=<?= rawurlencode((string)$session);?>"
   });
 });
 </script>
@@ -211,9 +211,9 @@ $(document).ready(function(){
 		  <?php if (hasResellerPermission('export_report')) { ?>
 		  <button class="btn bg-primary" onclick="exportTableToCSV('report-nextgan-<?= $filedownload . $fprefix; ?>.csv')" title="Download selling report"><i class="fa fa-download"></i> CSV</button>
 		  <?php } ?>
-			<button class="btn bg-primary" onclick="location.href='./?report=selling&session=<?= $session; ?>';" title="Reload all data"><i class="fa fa-search"></i> <?= $_all ?></button>
+			<button class="btn bg-primary" onclick="location.href='./?report=selling&session=<?= rawurlencode((string)$session); ?>';" title="Reload all data"><i class="fa fa-search"></i> <?= $_all ?></button>
 			<?php if(!empty($idbl)){echo '<button name="resume" id="openResume" class="btn bg-primary"title="Resume Report"><i class="fa fa-area-chart"></i> '.$_resume.'</button>';}else{
-				echo '<a class="btn bg-primary" href="./?report=selling&idbl='.$idbl2.'&session='.$session.'" title="Show '.ucfirst(substr($idbl2,0,3).' '.substr($idbl2,3,5)).'"><i class="fa fa-search"></i> '.ucfirst(substr($idbl2,0,3).' '.substr($idbl2,3,5)).'</a>';}?>
+				echo '<a class="btn bg-primary" href="./?report=selling&idbl='.rawurlencode((string)$idbl2).'&session='.rawurlencode((string)$session).'" title="Show '.ucfirst(substr($idbl2,0,3).' '.substr($idbl2,3,5)).'"><i class="fa fa-search"></i> '.ucfirst(substr($idbl2,0,3).' '.substr($idbl2,3,5)).'</a>';}?>
 		  <button name="print" class="btn bg-primary" onclick="window.open('./report/print.php?<?= explode("?report=selling&",$url)[1] ?>','_blank');" title="Print"><i class="fa fa-print"></i> <?= $_print ?></button>
 		  <?php if (hasResellerPermission('delete_report')) { ?>
 		  <button style="display: <?= $shd; ?>;" name="remdata" class="btn bg-danger" onclick="location.href='#remdata';" title="Delete Data <?= $filedownload; ?>"><i class="fa fa-trash"></i> <?= $_delete_report_btn = $_delete_data.' '. $filedownload; ?></button>
@@ -302,9 +302,9 @@ $(document).ready(function(){
 					var X = document.getElementById('filterTable').value;
 
 					if(D !== ""){
-						window.location='./?report=selling&idhr='+M+'/'+D+'/'+Y+'&prefix='+X+'&session=<?= $session; ?>';
+						window.location='./?report=selling&idhr='+M+'/'+D+'/'+Y+'&prefix='+encodeURIComponent(X)+'&session=<?= rawurlencode((string)$session); ?>';
 					}else if(D === ""){
-						window.location='./?report=selling&idbl='+M+Y+'&prefix='+X+'&session=<?= $session; ?>';
+						window.location='./?report=selling&idbl='+M+Y+'&prefix='+encodeURIComponent(X)+'&session=<?= rawurlencode((string)$session); ?>';
 					}
 					
 				}

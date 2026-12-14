@@ -31,6 +31,10 @@ $token = isset($_POST['csrf']) && is_string($_POST['csrf']) ? $_POST['csrf'] : '
 if (!canAccessRouterSession($router) || !hasResellerPermission('generate_voucher')) {
     voucherBatchReply(array('error'=>'Access denied for this router.', 'retryable'=>false), 403);
 }
+if (function_exists('resolveCanonicalRouterSessionKey')) {
+    require __DIR__ . '/../include/config.php';
+    $router = resolveCanonicalRouterSessionKey($router, isset($data) && is_array($data) ? $data : array());
+}
 if (empty($_SESSION['voucher_batch_csrf']) || !hash_equals($_SESSION['voucher_batch_csrf'], $token) || !preg_match('/^[a-f0-9]{32}$/D', $id)) {
     voucherBatchReply(array('error'=>'Reload the generation page and try again.', 'retryable'=>false), 403);
 }

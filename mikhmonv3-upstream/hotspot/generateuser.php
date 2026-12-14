@@ -100,22 +100,26 @@ if (!empty($_SESSION['timezone'])) {
         echo '<div class="alert alert-warning">Reload this page and enable JavaScript to generate vouchers in batches.</div>';
         return;
     }
-    $voucherBatchId = bin2hex(random_bytes(16));
-    $ngwSetGenSession(function() use ($voucherBatchId, $session) {
-        if (empty($_SESSION['voucher_batch_csrf'])) {
-            $_SESSION['voucher_batch_csrf'] = bin2hex(random_bytes(32));
-        }
-        if (!isset($_SESSION['voucher_issued_jobs']) || !is_array($_SESSION['voucher_issued_jobs'])) {
-            $_SESSION['voucher_issued_jobs'] = array();
-        }
-        $_SESSION['voucher_issued_jobs'][$voucherBatchId] = array(
-            'router' => (string)$session,
-            'issued_at' => time(),
-        );
-        if (count($_SESSION['voucher_issued_jobs']) > 30) {
-            $_SESSION['voucher_issued_jobs'] = array_slice($_SESSION['voucher_issued_jobs'], -30, 30, true);
-        }
-    });
+    if (!empty($ngwPreIssuedVoucherBatchId) && is_string($ngwPreIssuedVoucherBatchId)) {
+        $voucherBatchId = $ngwPreIssuedVoucherBatchId;
+    } else {
+        $voucherBatchId = bin2hex(random_bytes(16));
+        $ngwSetGenSession(function() use ($voucherBatchId, $session) {
+            if (empty($_SESSION['voucher_batch_csrf'])) {
+                $_SESSION['voucher_batch_csrf'] = bin2hex(random_bytes(32));
+            }
+            if (!isset($_SESSION['voucher_issued_jobs']) || !is_array($_SESSION['voucher_issued_jobs'])) {
+                $_SESSION['voucher_issued_jobs'] = array();
+            }
+            $_SESSION['voucher_issued_jobs'][$voucherBatchId] = array(
+                'router' => (string)$session,
+                'issued_at' => time(),
+            );
+            if (count($_SESSION['voucher_issued_jobs']) > 30) {
+                $_SESSION['voucher_issued_jobs'] = array_slice($_SESSION['voucher_issued_jobs'], -30, 30, true);
+            }
+        });
+    }
 
     if ($isVoucherResultRequest) {
         $getprofile = (isset($_SESSION['voucher_generation_cache'][$voucherCacheKey]['profiles']) && is_array($_SESSION['voucher_generation_cache'][$voucherCacheKey]['profiles']))

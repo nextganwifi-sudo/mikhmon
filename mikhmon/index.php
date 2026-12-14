@@ -68,6 +68,12 @@ if (!isset($_SESSION["mikhmon"])) {
     }
     exit;
   }
+
+// load config first so canonical router session key is resolved accurately
+  include('./include/config.php');
+  if (function_exists('resolveCanonicalRouterSessionKey')) {
+    $session = resolveCanonicalRouterSessionKey($session, isset($data) && is_array($data) ? $data : null);
+  }
   $_SESSION["$session"] = $session;
   $setsession = $_SESSION["$session"];
 
@@ -88,8 +94,7 @@ if (!isset($_SESSION["mikhmon"])) {
     include('./lang/'.$langid.'.php');
   }
 
-// load config
-  include('./include/config.php');
+// read router config
   include('./include/readcfg.php');
 
 // theme  
@@ -224,11 +229,26 @@ if (!isset($_SESSION["mikhmon"])) {
   if (empty($_SESSION['voucher_batch_csrf'])) {
     $_SESSION['voucher_batch_csrf'] = bin2hex(random_bytes(32));
   }
+  $ngwPreIssuedVoucherBatchId = '';
+  if ($hotspotuser == "generate" && hasResellerPermission('generate_voucher')) {
+    $ngwPreIssuedVoucherBatchId = bin2hex(random_bytes(16));
+    if (!isset($_SESSION['voucher_issued_jobs']) || !is_array($_SESSION['voucher_issued_jobs'])) {
+      $_SESSION['voucher_issued_jobs'] = array();
+    }
+    $_SESSION['voucher_issued_jobs'][$ngwPreIssuedVoucherBatchId] = array(
+      'router' => (string)$session,
+      'issued_at' => time(),
+    );
+    if (count($_SESSION['voucher_issued_jobs']) > 30) {
+      $_SESSION['voucher_issued_jobs'] = array_slice($_SESSION['voucher_issued_jobs'], -30, 30, true);
+    }
+  }
 
   if (function_exists('ngwCsrfToken')) {
     ngwCsrfToken('ngw_csrf_token');
     ngwCsrfToken('ngw_resellers_csrf');
     ngwCsrfToken('ngw_traffic_csrf');
+    ngwCsrfToken('ngw_ubiquiti_csrf');
   }
 
   // CRITICAL FOR FAST NAVIGATION: Release PHP session file lock before connecting
@@ -242,7 +262,7 @@ if (!isset($_SESSION["mikhmon"])) {
   include_once('./lib/formatbytesbites.php');
   $API = new RouterosAPI();
   $API->debug = false;
-  $localOnlyHotspotPages = array('resellers', 'system-update', 'admin-settings', 'activity', 'active-sessions', 'my-profile', 'template-editor', 'uplogo', 'about', 'logout', 'reset-voucher');
+  $localOnlyHotspotPages = array('resellers', 'system-update', 'admin-settings', 'activity', 'active-sessions', 'my-profile', 'template-editor', 'uplogo', 'about', 'logout', 'reset-voucher', 'radio-link', 'ubiquiti-devices');
   $curHotspotReq = isset($_GET['hotspot']) ? $_GET['hotspot'] : '';
   // Render the completed voucher result from session data only; do not reconnect
   // to a slow router after the voucher creation POST has already succeeded.
@@ -847,7 +867,7 @@ elseif ($report == "export") {
     requireResellerPermission('manage_pppoe_profiles', $defRedirect);
     $API->comm("/ppp/profile/remove", array(".id" => $remove_pppoe_profile));
     ngwRecordActivity('pppoe_profile_deleted', array('router' => $session, 'target' => $remove_pppoe_profile));
-    echo "<script>window.location='./?pppoe=profiles&session=" . $session . "&msg=deleted';</script>";
+    echo "<script>window.location='./?pppoe=profiles&session=" . rawurlencode((string)$session) . "&msg=deleted';</script>";
     exit;
   }
 
@@ -863,7 +883,7 @@ elseif ($report == "export") {
     requireResellerPermission('disconnect_pppoe_active', $defRedirect);
     $API->comm("/ppp/active/remove", array(".id" => $disconnect_pppoe_active));
     ngwRecordActivity('pppoe_active_disconnected', array('router' => $session, 'target' => $disconnect_pppoe_active));
-    echo "<script>window.location='./?pppoe=active&session=" . $session . "&msg=disconnected';</script>";
+    echo "<script>window.location='./?pppoe=active&session=" . rawurlencode((string)$session) . "&msg=disconnected';</script>";
     exit;
   }
 
@@ -904,6 +924,13 @@ elseif ($report == "export") {
     echo "<b class='cl-w'><i class='fa fa-circle-o-notch fa-spin' style='font-size:24px'></i> Processing...</b>";
 
     include_once('./process/pscheduler.php');
+  }
+// ubiquiti device management / radio link monitoring
+  elseif ($hotspot == "radio-link" || $hotspot == "ubiquiti-devices") {
+    if (!hasResellerPermission('view_ubiquiti_devices') && !hasResellerPermission('manage_ubiquiti_devices')) {
+      requireResellerPermission('view_ubiquiti_devices', $defRedirect);
+    }
+    include_once('./ubiquiti/devices.php');
   }
   else {
     echo "<script>window.location='" . htmlspecialchars($defRedirect, ENT_QUOTES, 'UTF-8') . "'</script>";

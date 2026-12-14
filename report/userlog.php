@@ -104,7 +104,7 @@ if (!isset($_SESSION["mikhmon"])) {
 		<div style="padding-bottom: 5px; padding-top: 5px; display: table-row;">	   
 		  <input id="filterTable" type="text" class="form-control" style="float:left; margin-top: 6px; max-width: 150px;" placeholder="<?= ($langid === 'bn') ? 'খুঁজুন..' : 'Search..'; ?>">&nbsp;
 		  <button class="btn bg-primary " onclick="exportTableToCSV('user-log-nextgan-<?= $filedownload; ?>.csv')" title="Download user log"><i class="fa fa-download"></i> CSV</button>
-		  <button class="btn bg-primary " onclick="location.href='./?report=userlog&session=<?= $session; ?>';" title="Reload all data"><i class="fa fa-search"></i> <?= $_all ?></button>
+		  <button class="btn bg-primary " onclick="location.href='./?report=userlog&session=<?= rawurlencode((string)$session); ?>';" title="Reload all data"><i class="fa fa-search"></i> <?= $_all ?></button>
 		</div>
 		<div class="input-group mr-b-10">  
 			<div class="input-group-1 col-box-2">
@@ -185,9 +185,9 @@ if (!isset($_SESSION["mikhmon"])) {
 					var Y = document.getElementById('Y').value;
 
 					if(D !== ""){
-						window.location='./?report=userlog&idhr='+M+'/'+D+'/'+Y+'&session=<?= $session; ?>';
+						window.location='./?report=userlog&idhr='+M+'/'+D+'/'+Y+'&session=<?= rawurlencode((string)$session); ?>';
 					}else if(D === ""){
-						window.location='./?report=userlog&idbl='+M+Y+'&session=<?= $session; ?>';
+						window.location='./?report=userlog&idbl='+M+Y+'&session=<?= rawurlencode((string)$session); ?>';
 					}
 				}
 			</script>

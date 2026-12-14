@@ -141,6 +141,9 @@ function collectProtectedDataFiles($rootDir) {
         'voucher/template.php',
         'voucher/template-small.php',
         'voucher/template-thermal.php',
+        'data/ubiquiti_monitor.sqlite',
+        'data/ubiquiti_monitor.sqlite-wal',
+        'data/ubiquiti_monitor.sqlite-shm',
     );
     foreach ($fixedRelPaths as $rel) {
         $abs = $rootDir . '/' . $rel;

@@ -44,7 +44,7 @@ if ($removesch != "") {
 		));
 	}
 
-	echo "<script>window.location='./?system=scheduler&session=" . $session . "'</script>";
+	echo "<script>window.location='./?system=scheduler&session=" . rawurlencode((string)$session) . "'</script>";
 }
 // enable scheduler
 elseif ($enablesch != "") {
@@ -60,7 +60,7 @@ elseif ($enablesch != "") {
 		));
 	}
 
-	echo "<script>window.location='./?system=scheduler&session=" . $session . "'</script>";
+	echo "<script>window.location='./?system=scheduler&session=" . rawurlencode((string)$session) . "'</script>";
 }
 
 // disable scheduler
@@ -77,5 +77,5 @@ elseif ($disablesch != "") {
 		));
 	}
 
-	echo "<script>window.location='./?system=scheduler&session=" . $session . "'</script>";
+	echo "<script>window.location='./?system=scheduler&session=" . rawurlencode((string)$session) . "'</script>";
 }

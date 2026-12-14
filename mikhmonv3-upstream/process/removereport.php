@@ -45,4 +45,4 @@ if (!isset($_SESSION["mikhmon"])) {
 		}
 		$_SESSION[$session.'idhr'] = "";
 	}
-	echo "<script>window.location='./?report=selling".$_SESSION['report']."&session=" . $session . "'</script>";
+	echo "<script>window.location='./?report=selling".$_SESSION['report']."&session=" . rawurlencode((string)$session) . "'</script>";

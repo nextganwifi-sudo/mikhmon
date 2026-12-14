@@ -23,6 +23,7 @@ error_reporting(0);
 if (!isset($_SESSION["mikhmon"])) {
   header("Location:../admin.php?id=login");
 } else {
+  $ngwSessionEnc = htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8');
 
 
 // get MikroTik system clock
@@ -255,7 +256,7 @@ if (!isset($_SESSION["mikhmon"])) {
                     <?php if (hasResellerPermission('view_users')) { ?>
                     <div class="col-3 col-box-6">
                       <div class="box bg-green bmh-75">
-                        <a onclick="cancelPage()" href="./?hotspot=users&profile=all&session=<?= $session; ?>">
+                        <a onclick="cancelPage()" href="./?hotspot=users&profile=all&session=<?= $ngwSessionEnc; ?>">
                           <div>
                             <h1><i class="fa fa-users"></i>
                               <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'টোটাল ইউজার' : 'Total User'; ?></span>
@@ -271,7 +272,7 @@ if (!isset($_SESSION["mikhmon"])) {
                     <?php if (hasResellerPermission('view_active')) { ?>
                     <div class="col-3 col-box-6">
                       <div class="box bg-blue bmh-75">
-                        <a onclick="cancelPage()" href="./?hotspot=active&session=<?= $session; ?>">
+                        <a onclick="cancelPage()" href="./?hotspot=active&session=<?= $ngwSessionEnc; ?>">
                           <div>
                             <h1><i class="fa fa-laptop"></i>
                               <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'অ্যাক্টিভ ইউজার' : 'Active User'; ?></span>
@@ -287,7 +288,7 @@ if (!isset($_SESSION["mikhmon"])) {
                     <?php if (hasResellerPermission('add_user')) { ?>
                     <div class="col-3 col-box-6">
                       <div class="box bg-yellow bmh-75">
-                        <a onclick="cancelPage()" href="./?hotspot-user=add&session=<?= $session; ?>">
+                        <a onclick="cancelPage()" href="./?hotspot-user=add&session=<?= $ngwSessionEnc; ?>">
                           <div>
                             <h1><i class="fa fa-user-plus"></i>
                               <span style="font-size: 15px;"><?= $_add ?></span>
@@ -303,7 +304,7 @@ if (!isset($_SESSION["mikhmon"])) {
                     <?php if (hasResellerPermission('generate_voucher')) { ?>
                     <div class="col-3 col-box-6">
                       <div class="box bg-red bmh-75">
-                        <a onclick="cancelPage()" href="./?hotspot-user=generate&session=<?= $session; ?>">
+                        <a onclick="cancelPage()" href="./?hotspot-user=generate&session=<?= $ngwSessionEnc; ?>">
                           <div>
                             <h1><i class="fa fa-user-plus"></i>
                               <span style="font-size: 15px;"><?= $_generate ?></span>
@@ -333,7 +334,7 @@ if (!isset($_SESSION["mikhmon"])) {
                 <div class="row">
                   <div class="col-3 col-box-6">
                     <div class="box bg-green bmh-75">
-                      <a onclick="cancelPage()" href="./?pppoe=users&status=all&session=<?= $session; ?>">
+                      <a onclick="cancelPage()" href="./?pppoe=users&status=all&session=<?= $ngwSessionEnc; ?>">
                         <div>
                           <h1><i class="fa fa-users"></i>
                             <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'টোটাল ইউজার' : 'Total User'; ?></span>
@@ -347,7 +348,7 @@ if (!isset($_SESSION["mikhmon"])) {
                   </div>
                   <div class="col-3 col-box-6">
                     <div class="box bg-blue bmh-75">
-                      <a onclick="cancelPage()" href="./?pppoe=users&status=active&session=<?= $session; ?>">
+                      <a onclick="cancelPage()" href="./?pppoe=users&status=active&session=<?= $ngwSessionEnc; ?>">
                         <div>
                           <h1><i class="fa fa-check-circle"></i>
                             <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'অ্যাক্টিভ ইউজার' : 'Active User'; ?></span>
@@ -361,7 +362,7 @@ if (!isset($_SESSION["mikhmon"])) {
                   </div>
                   <div class="col-3 col-box-6">
                     <div class="box bg-yellow bmh-75">
-                      <a onclick="cancelPage()" href="./?pppoe=active&session=<?= $session; ?>">
+                      <a onclick="cancelPage()" href="./?pppoe=active&session=<?= $ngwSessionEnc; ?>">
                         <div>
                           <h1><i class="fa fa-wifi"></i>
                             <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'অনলাইন ইউজার' : 'Online User'; ?></span>
@@ -375,7 +376,7 @@ if (!isset($_SESSION["mikhmon"])) {
                   </div>
                   <div class="col-3 col-box-6">
                     <div class="box bg-red bmh-75">
-                      <a onclick="cancelPage()" href="./?pppoe=users&status=expired&session=<?= $session; ?>">
+                      <a onclick="cancelPage()" href="./?pppoe=users&status=expired&session=<?= $ngwSessionEnc; ?>">
                         <div>
                           <h1><i class="fa fa-ban"></i>
                             <span style="font-size: 15px;"><?= ($langid === 'bn') ? 'এক্সপায়ার্ড / ডিজেবল' : 'Expired / Disabled'; ?></span>
@@ -720,7 +721,7 @@ if (!isset($_SESSION["mikhmon"])) {
             <div id="r_3" class="row">
             <div class="card">
               <div class="card-header">
-                <h3><a onclick="cancelPage()" href="./?hotspot=log&session=<?= $session; ?>" title="Open Hotspot Log" ><i class="fa fa-align-justify"></i> <?= $_hotspot_log ?></a></h3></div>
+                <h3><a onclick="cancelPage()" href="./?hotspot=log&session=<?= $ngwSessionEnc; ?>" title="Open Hotspot Log" ><i class="fa fa-align-justify"></i> <?= $_hotspot_log ?></a></h3></div>
                   <div class="card-body">
                     <div style="padding: 5px; height: <?= $logh; ?> ;" class="mr-t-10 overflow">
                       <table class="table table-sm table-bordered table-hover" style="font-size: 12px; td.padding:2px;">

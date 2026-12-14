@@ -17,7 +17,7 @@ include_once('./include/ros_version.php');
 include_once('./include/reseller_acl.php');
 include_once('./include/pppoe_helper.php');
 
-requireResellerPermission('manage_pppoe_profiles', './?pppoe=profiles&session=' . $session);
+requireResellerPermission('manage_pppoe_profiles', './?pppoe=profiles&session=' . rawurlencode((string)$session));
 
 $isRouterConnected = (isset($API) && is_object($API) && !empty($API->connected));
 $profileId = isset($_GET['id']) ? trim((string)$_GET['id']) : '';

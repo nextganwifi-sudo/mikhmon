@@ -84,7 +84,7 @@ if ($removeipbinding != "") {
 		));
 	}
 //redirect to ipbinding
-	echo "<script>window.location='./?hotspot=ipbinding&session=" . $session . "'</script>";
+	echo "<script>window.location='./?hotspot=ipbinding&session=" . rawurlencode((string)$session) . "'</script>";
 }
 
 // enable ip binging
@@ -101,7 +101,7 @@ elseif ($enableipbinding != "") {
 		));
 	}
 
-	echo "<script>window.location='./?hotspot=ipbinding&session=" . $session . "'</script>";
+	echo "<script>window.location='./?hotspot=ipbinding&session=" . rawurlencode((string)$session) . "'</script>";
 }
 
 // disable ip binging
@@ -118,5 +118,5 @@ elseif ($disableipbinding != "") {
 		));
 	}
 
-	echo "<script>window.location='./?hotspot=ipbinding&session=" . $session . "'</script>";
+	echo "<script>window.location='./?hotspot=ipbinding&session=" . rawurlencode((string)$session) . "'</script>";
 }

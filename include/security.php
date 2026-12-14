@@ -109,7 +109,8 @@ function ngwRegenerateAuthenticatedSession($oldSessionToken = '') {
         $_SESSION['ngw_logo_csrf'],
         $_SESSION['ngw_settings_csrf'],
         $_SESSION['ngw_editor_csrf'],
-        $_SESSION['ngw_traffic_csrf']
+        $_SESSION['ngw_traffic_csrf'],
+        $_SESSION['ngw_ubiquiti_csrf']
     );
     if (session_status() === PHP_SESSION_ACTIVE) {
         @session_regenerate_id(true);

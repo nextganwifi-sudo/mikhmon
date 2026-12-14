@@ -25,7 +25,7 @@ if (!isset($_SESSION["mikhmon"])) {
 } else {
 
 	include_once('./include/reseller_acl.php');
-	requireResellerPermission('view_scheduler', './?session=' . $session);
+	requireResellerPermission('view_scheduler', './?session=' . rawurlencode((string)$session));
 
 	$getsch = $API->comm("/system/scheduler/print");
 	$TotalReg = is_array($getsch) ? count($getsch) : 0;
@@ -90,11 +90,11 @@ for ($i = 0; $i < $TotalReg; $i++) {
   	<i class='fa fa-minus-square text-danger pointer' onclick='if(confirm(<?= json_encode($delSchedMsg); ?>)){loadpage("./?remove-scheduler=<?= urlencode($id); ?>&session=<?= urlencode($session); ?>")}else{}' title='<?= htmlspecialchars($_remove . ' ' . $name, ENT_QUOTES); ?>'></i>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
   	<?php
 		if ($disabled == "true") {
-			$uriprocess = "'./?enable-scheduler=" . $id . "&session=" . $session . "'";
-			echo "<span class='text-warning pointer' title='" . $_enable . " " . $name . "'  onclick=loadpage(".$uriprocess.")><i class='fa fa-lock '></i></span>";
+			$uriprocess = "'./?enable-scheduler=" . rawurlencode((string)$id) . "&session=" . rawurlencode((string)$session) . "'";
+			echo "<span class='text-warning pointer' title='" . htmlspecialchars($_enable . " " . $name, ENT_QUOTES, 'UTF-8') . "'  onclick=loadpage(".$uriprocess.")><i class='fa fa-lock '></i></span>";
 		} else {
-			$uriprocess = "'./?disable-scheduler=" . $id . "&session=" . $session . "'";
-			echo "<span  class='pointer' title='" . $_disable . " " . $name . "'  onclick=loadpage(".$uriprocess.")><i class='fa fa-unlock '></i></span>";
+			$uriprocess = "'./?disable-scheduler=" . rawurlencode((string)$id) . "&session=" . rawurlencode((string)$session) . "'";
+			echo "<span  class='pointer' title='" . htmlspecialchars($_disable . " " . $name, ENT_QUOTES, 'UTF-8') . "'  onclick=loadpage(".$uriprocess.")><i class='fa fa-unlock '></i></span>";
 		}
 	}
 	echo "</td>";

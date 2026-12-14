@@ -68,10 +68,10 @@ if (!isset($_SESSION["mikhmon"])) {
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($routerActionCsrf, ENT_QUOTES, 'UTF-8'); ?>">
         <div>
           <?php if ($actionError !== '') { ?><div class="alert alert-danger"><?= htmlspecialchars($actionError, ENT_QUOTES, 'UTF-8'); ?></div><?php } ?>
-          <h3><?= $_reboot.' '. $session; ?>?</h3>
+          <h3><?= $_reboot.' '. htmlspecialchars((string)$session, ENT_QUOTES, 'UTF-8'); ?>?</h3>
         </div>
   	  <button class="btn bg-warning" type="submit" title="Yes" name="submit"><?= $_yes ?></button>
-      <a class="btn bg-primary" href="./?hotspot=dashboard&session=<?= $session; ?>" title="No"> <?= $_no ?> </a>
+      <a class="btn bg-primary" href="./?hotspot=dashboard&session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>" title="No"> <?= $_no ?> </a>
       
     </form>
   </div>

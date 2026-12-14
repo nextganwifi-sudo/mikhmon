@@ -270,7 +270,7 @@ if (!function_exists('ngwSaveRouterHardwareInfo')) {
       return false;
     }
 
-    $meta = loadRouterMeta();
+    $meta = loadRouterMeta(true);
     if (!is_array($meta)) {
       $meta = array();
     }

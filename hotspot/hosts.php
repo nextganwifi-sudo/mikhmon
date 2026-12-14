@@ -562,11 +562,12 @@ if (!isset($_SESSION["mikhmon"])) {
 			</span>
 		</h3>
 		<div class="ngw-header-filter-links">
-			<a class="text-info" title="All" href="./?hotspot=hosts&session=<?= $session; ?>"><i class="fa fa-list"></i> <?= $isBn ? 'সব' : 'All'; ?></a>
+			<?php $ngwHostSessEnc = htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>
+			<a class="text-info" title="All" href="./?hotspot=hosts&session=<?= $ngwHostSessEnc; ?>"><i class="fa fa-list"></i> <?= $isBn ? 'সব' : 'All'; ?></a>
 			<span style="opacity:0.4;">|</span>
-			<a class="text-success" title="Authorized" href="./?hotspot=hosta&session=<?= $session; ?>"><b>A</b> <?= $isBn ? 'অথরাইজড' : 'Auth'; ?></a>
+			<a class="text-success" title="Authorized" href="./?hotspot=hosta&session=<?= $ngwHostSessEnc; ?>"><b>A</b> <?= $isBn ? 'অথরাইজড' : 'Auth'; ?></a>
 			<span style="opacity:0.4;">|</span>
-			<a class="text-primary" title="Bypassed" href="./?hotspot=hostp&session=<?= $session; ?>"><b>P</b> <?= $isBn ? 'বাইপাসড' : 'Bypassed'; ?></a>
+			<a class="text-primary" title="Bypassed" href="./?hotspot=hostp&session=<?= $ngwHostSessEnc; ?>"><b>P</b> <?= $isBn ? 'বাইপাসড' : 'Bypassed'; ?></a>
 			<span style="opacity:0.4;">|</span>
 			<span class="pointer text-warning" onclick="location.reload();" title="Reload data" style="padding:2px 6px;"><i class="fa fa-refresh"></i></span>
 		</div>
@@ -609,7 +610,7 @@ for ($i = 0; $i < $TotalReg; $i++) {
 	$server = isset($hosts['server']) ? $hosts['server'] : 'all';
 	$commt = isset($hosts['comment']) ? $hosts['comment'] : '';
 
-	$uriprocess = "'./?remove-host=" . $id . "&session=" . $session . "'";
+	$uriprocess = "'./?remove-host=" . rawurlencode((string)$id) . "&session=" . rawurlencode((string)$session) . "'";
 
 	$jsHostData = htmlspecialchars(json_encode(array(
 		'id'      => $id,

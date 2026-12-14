@@ -75,6 +75,9 @@ if (!isset($_SESSION["mikhmon"])) {
   } elseif ($hotspot == "dhcp-leases") {
     $slease = "active";
     $mpage = $_dhcp_leases;
+  } elseif ($hotspot == "radio-link" || $hotspot == "ubiquiti-devices") {
+    $sradiolink = "active";
+    $mpage = ($langid === 'bn') ? 'রেডিও লিংক' : 'Radio Link';
   } elseif ($minterface == "traffic-monitor") {
     $strafficmonitor = "active";
     $mpage = $_traffic_monitor;  
@@ -608,9 +611,10 @@ $(document).ready(function(){
 <?php 
 } else { ?>
 
+<?php $ngwSessEnc = htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>
 <div id="navbar" class="navbar">
   <div class="navbar-left">
-    <a id="brand" class="ngw-brand-logo" href="./?session=<?= $session; ?>" title="NextGan WiFi Solution">
+    <a id="brand" class="ngw-brand-logo" href="./?session=<?= $ngwSessEnc; ?>" title="NextGan WiFi Solution">
       <span class="ngw-brand-emblem" aria-hidden="true">
         <img class="ngw-brand-emblem-img" src="img/ngw-brand-mark.png?v=20261125h" alt="NextGan" />
       </span>
@@ -670,7 +674,7 @@ $(document).ready(function(){
     <span class="ngw-profile-trigger-name"><?= htmlspecialchars($ngwProfileInfo['display_name'], ENT_QUOTES, 'UTF-8'); ?></span>
     <i class="fa fa-caret-down ngw-profile-trigger-caret"></i>
   </a>
-   <a id="logout" href="./?hotspot=logout&session=<?= $session; ?>" ><i class="fa fa-sign-out mr-1"></i> <?= $_logout ?></a>
+   <a id="logout" href="./?hotspot=logout&session=<?= $ngwSessEnc; ?>" ><i class="fa fa-sign-out mr-1"></i> <?= $_logout ?></a>
 
   <?php $urlSep = (strpos($url, '?') !== false) ? '&' : '?'; ?>
   <select class="stheme ses text-right mr-t-10 pd-5">
@@ -695,7 +699,7 @@ $(document).ready(function(){
     ?>
   </select>
   <select class="connect optfa ses text-right mr-t-10 pd-5">
-    <option id="MikhmonSession" value="<?= $session; ?>"><?= $hotspotname; ?></option>
+    <option id="MikhmonSession" value="<?= htmlspecialchars((string)$session, ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars((string)$hotspotname, ENT_QUOTES, 'UTF-8'); ?></option>
       <?php
       foreach (file('./include/config.php') as $line) {
         $sesParts = explode("'", $line);
@@ -723,13 +727,13 @@ $(document).ready(function(){
 
 <div id="sidenav" class="sidenav">
   <?php if (isResetOnlyReseller()) { ?>
-  <a href="./admin.php?id=reset-voucher&session=<?= urlencode($session); ?>" class="menu <?= $sresetvoucher; ?>"><i class="fa fa-refresh"></i> <?= isset($_reset_voucher) ? $_reset_voucher : 'Reset Voucher'; ?></a>
-  <a href="./?hotspot=logout&session=<?= $session; ?>" class="menu"><i class="fa fa-sign-out"></i> <?= $_logout ?></a>
+  <a href="./admin.php?id=reset-voucher&session=<?= $ngwSessEnc; ?>" class="menu <?= $sresetvoucher; ?>"><i class="fa fa-refresh"></i> <?= isset($_reset_voucher) ? $_reset_voucher : 'Reset Voucher'; ?></a>
+  <a href="./?hotspot=logout&session=<?= $ngwSessEnc; ?>" class="menu"><i class="fa fa-sign-out"></i> <?= $_logout ?></a>
   <a href="javascript:void(0)" id="ngw-pwa-sidebar-install" class="menu ngw-pwa-sidebar-btn"><i class="fa fa-download"></i> <?= $ngwInstallAppLabel ?></a>
   <?php } else { ?>
   <div class="menu text-center align-middle card-header" style="border-radius:0;"><h3><?= $identity; ?></h3></div>
   <?php if (hasResellerPermission('view_dashboard')) { ?>
-  <a href="./?session=<?= $session; ?>" class="menu <?= $shome; ?>"><i class="fa fa-dashboard"></i> <?= $_dashboard ?></a>
+  <a href="./?session=<?= $ngwSessEnc; ?>" class="menu <?= $shome; ?>"><i class="fa fa-dashboard"></i> <?= $_dashboard ?></a>
   <?php } ?>
   <!--hotspot-->
   <?php if (hasResellerPermission('manage_hotspot') && (hasResellerPermission('view_users') || hasResellerPermission('add_user') || hasResellerPermission('generate_voucher') || hasResellerPermission('view_profiles') || hasResellerPermission('add_profile') || hasResellerPermission('view_active') || hasResellerPermission('view_hosts') || hasResellerPermission('view_ipbinding') || hasResellerPermission('view_cookies'))) { ?>
@@ -744,13 +748,13 @@ $(document).ready(function(){
   </div>
   <div class="dropdown-container <?= $umenu; ?>">
     <?php if (hasResellerPermission('view_users')) { ?>
-    <a href="./?hotspot=users&profile=all&session=<?= $session; ?>" class="<?= $susersl; ?>"> &nbsp;&nbsp;&nbsp;<i class="fa fa-list "></i> <?= $_user_list ?> </a>
+    <a href="./?hotspot=users&profile=all&session=<?= $ngwSessEnc; ?>" class="<?= $susersl; ?>"> &nbsp;&nbsp;&nbsp;<i class="fa fa-list "></i> <?= $_user_list ?> </a>
     <?php } ?>
     <?php if (hasResellerPermission('add_user')) { ?>
-    <a href="./?hotspot-user=add&session=<?= $session; ?>" class="<?= $sadduser; ?>"> &nbsp;&nbsp;&nbsp;<i class="fa fa-user-plus "></i> <?= $_add_user ?> </a>
+    <a href="./?hotspot-user=add&session=<?= $ngwSessEnc; ?>" class="<?= $sadduser; ?>"> &nbsp;&nbsp;&nbsp;<i class="fa fa-user-plus "></i> <?= $_add_user ?> </a>
     <?php } ?>
     <?php if (hasResellerPermission('generate_voucher')) { ?>
-    <a href="./?hotspot-user=generate&session=<?= $session; ?>" class="<?= $sgenuser; ?>"> &nbsp;&nbsp;&nbsp;<i class="fa fa-user-plus"></i> <?= $_generate ?> </a>        
+    <a href="./?hotspot-user=generate&session=<?= $ngwSessEnc; ?>" class="<?= $sgenuser; ?>"> &nbsp;&nbsp;&nbsp;<i class="fa fa-user-plus"></i> <?= $_generate ?> </a>        
     <?php } ?>
   </div>
   <?php } ?>
@@ -761,38 +765,38 @@ $(document).ready(function(){
   </div>
   <div class="dropdown-container <?= $upmenu; ?>">
     <?php if (hasResellerPermission('view_profiles')) { ?>
-    <a href="./?hotspot=user-profiles&session=<?= $session; ?>" class=" <?= $suserprofiles; ?>"> &nbsp;&nbsp;&nbsp;<i class="fa fa-list "></i> <?= $_user_profile_list ?> </a>
+    <a href="./?hotspot=user-profiles&session=<?= $ngwSessEnc; ?>" class=" <?= $suserprofiles; ?>"> &nbsp;&nbsp;&nbsp;<i class="fa fa-list "></i> <?= $_user_profile_list ?> </a>
     <?php } ?>
     <?php if (hasResellerPermission('add_profile')) { ?>
-    <a href="./?user-profile=add&session=<?= $session; ?>" class=" <?= $sadduserprof; ?>"> &nbsp;&nbsp;&nbsp;<i class="fa fa-plus-square "></i> <?= $_add_user_profile ?> </a>
+    <a href="./?user-profile=add&session=<?= $ngwSessEnc; ?>" class=" <?= $sadduserprof; ?>"> &nbsp;&nbsp;&nbsp;<i class="fa fa-plus-square "></i> <?= $_add_user_profile ?> </a>
     <?php } ?>
   </div>
   <?php } ?>
   <!--active-->
   <?php if (hasResellerPermission('view_active')) { ?>
-  <a href="./?hotspot=active&session=<?= $session; ?>" class="menu <?= $sactive; ?>"><i class=" fa fa-wifi"></i> <?= $_hotspot_active ?></a>
+  <a href="./?hotspot=active&session=<?= $ngwSessEnc; ?>" class="menu <?= $sactive; ?>"><i class=" fa fa-wifi"></i> <?= $_hotspot_active ?></a>
   <?php } ?>
   <!--hosts-->
   <?php if (hasResellerPermission('view_hosts')) { ?>
-  <a href="./?hotspot=hosts&session=<?= $session; ?>" class="menu <?= $shosts; ?>"><i class=" fa fa-laptop"></i> <?= $_hosts ?></a>
+  <a href="./?hotspot=hosts&session=<?= $ngwSessEnc; ?>" class="menu <?= $shosts; ?>"><i class=" fa fa-laptop"></i> <?= $_hosts ?></a>
   <?php } ?>
   <!--ip bindings-->
   <?php if (hasResellerPermission('view_ipbinding')) { ?>
-  <a href="./?hotspot=ipbinding&session=<?= $session; ?>" class="menu <?= $sipbind; ?>"><i class=" fa fa-address-book"></i> <?= $_ip_bindings ?></a>
+  <a href="./?hotspot=ipbinding&session=<?= $ngwSessEnc; ?>" class="menu <?= $sipbind; ?>"><i class=" fa fa-address-book"></i> <?= $_ip_bindings ?></a>
   <?php } ?>
   <!--cookies-->
   <?php if (hasResellerPermission('view_cookies')) { ?>
-   <a href="./?hotspot=cookies&session=<?= $session; ?>" class="menu <?= $scookies; ?>"><i class=" fa fa-hourglass"></i> <?= $_hotspot_cookies ?></a>
+   <a href="./?hotspot=cookies&session=<?= $ngwSessEnc; ?>" class="menu <?= $scookies; ?>"><i class=" fa fa-hourglass"></i> <?= $_hotspot_cookies ?></a>
   <?php } ?>
   </div>
   <?php } ?>
   <!--vouchers-->
   <?php if (hasResellerPermission('view_users')) { ?>
-  <a href="./?hotspot=users-by-profile&session=<?= $session; ?>" class="menu <?= $susersbp; ?>"> <i class="fa fa-ticket"></i> <?= $_vouchers ?> </a>
+  <a href="./?hotspot=users-by-profile&session=<?= $ngwSessEnc; ?>" class="menu <?= $susersbp; ?>"> <i class="fa fa-ticket"></i> <?= $_vouchers ?> </a>
   <?php } ?>
   <!--reset voucher-->
   <?php if (hasResellerPermission('reset_voucher')) { ?>
-  <a href="./?hotspot=reset-voucher&session=<?= $session; ?>" class="menu <?= $sresetvoucher; ?>"> <i class="fa fa-refresh"></i> <?= isset($_reset_voucher) ? $_reset_voucher : 'Reset Voucher'; ?> </a>
+  <a href="./?hotspot=reset-voucher&session=<?= $ngwSessEnc; ?>" class="menu <?= $sresetvoucher; ?>"> <i class="fa fa-refresh"></i> <?= isset($_reset_voucher) ? $_reset_voucher : 'Reset Voucher'; ?> </a>
   <?php } ?>
 
   <!--pppoe management (router-scoped)-->
@@ -810,19 +814,19 @@ $(document).ready(function(){
   </div>
   <div class="dropdown-container <?= $pppoemenu; ?>">
     <?php if (hasResellerPermission('view_pppoe_users')) { ?>
-    <a href="./?pppoe=users&session=<?= $session; ?>" class="<?= $spppoe_users; ?>"><i class="fa fa-users"></i> <?= isset($_pppoe_users) ? $_pppoe_users : 'Users'; ?></a>
+    <a href="./?pppoe=users&session=<?= $ngwSessEnc; ?>" class="<?= $spppoe_users; ?>"><i class="fa fa-users"></i> <?= isset($_pppoe_users) ? $_pppoe_users : 'Users'; ?></a>
     <?php } ?>
     <?php if (hasResellerPermission('view_pppoe_profiles')) { ?>
-    <a href="./?pppoe=profiles&session=<?= $session; ?>" class="<?= $spppoe_profiles; ?>"><i class="fa fa-cube"></i> <?= isset($_pppoe_profiles) ? $_pppoe_profiles : 'Packages'; ?></a>
+    <a href="./?pppoe=profiles&session=<?= $ngwSessEnc; ?>" class="<?= $spppoe_profiles; ?>"><i class="fa fa-cube"></i> <?= isset($_pppoe_profiles) ? $_pppoe_profiles : 'Packages'; ?></a>
     <?php } ?>
     <?php if (hasResellerPermission('view_pppoe_active')) { ?>
-    <a href="./?pppoe=active&session=<?= $session; ?>" class="<?= $spppoe_active; ?>"><i class="fa fa-bolt"></i> <?= isset($_pppoe_active) ? $_pppoe_active : 'Online Users'; ?></a>
+    <a href="./?pppoe=active&session=<?= $ngwSessEnc; ?>" class="<?= $spppoe_active; ?>"><i class="fa fa-bolt"></i> <?= isset($_pppoe_active) ? $_pppoe_active : 'Online Users'; ?></a>
     <?php } ?>
     <?php if (hasResellerPermission('view_pppoe_history')) { ?>
-    <a href="./?pppoe=history&session=<?= $session; ?>" class="<?= isset($spppoe_history) ? $spppoe_history : ''; ?>"><i class="fa fa-history"></i> <?= isset($_pppoe_history) ? $_pppoe_history : 'History'; ?></a>
+    <a href="./?pppoe=history&session=<?= $ngwSessEnc; ?>" class="<?= isset($spppoe_history) ? $spppoe_history : ''; ?>"><i class="fa fa-history"></i> <?= isset($_pppoe_history) ? $_pppoe_history : 'History'; ?></a>
     <?php } ?>
     <?php if (hasResellerPermission('view_pppoe_logs')) { ?>
-    <a href="./?pppoe=logs&session=<?= $session; ?>" class="<?= isset($spppoe_logs) ? $spppoe_logs : ''; ?>"><i class="fa fa-terminal"></i> <?= isset($_pppoe_logs) ? $_pppoe_logs : 'Logs'; ?></a>
+    <a href="./?pppoe=logs&session=<?= $ngwSessEnc; ?>" class="<?= isset($spppoe_logs) ? $spppoe_logs : ''; ?>"><i class="fa fa-terminal"></i> <?= isset($_pppoe_logs) ? $_pppoe_logs : 'Logs'; ?></a>
     <?php } ?>
   </div>
   <?php } ?>
@@ -832,8 +836,8 @@ $(document).ready(function(){
     <i class="fa fa-caret-down"></i>
   </div>
   <div class="dropdown-container <?= $lmenu; ?>">
-    <a href="./?hotspot=log&session=<?= $session; ?>" class="<?= $slog; ?>"> <i class="fa fa-wifi "></i> <?= $_hotspot_log ?> </a>
-    <a href="./?report=userlog&idbl=<?= strtolower(date("M")) . date("Y"); ?>&session=<?= $session; ?>" class=" <?= $sulog; ?>"> <i class="fa fa-users "></i> <?= $_user_log ?> </a>
+    <a href="./?hotspot=log&session=<?= $ngwSessEnc; ?>" class="<?= $slog; ?>"> <i class="fa fa-wifi "></i> <?= $_hotspot_log ?> </a>
+    <a href="./?report=userlog&idbl=<?= strtolower(date("M")) . date("Y"); ?>&session=<?= $ngwSessEnc; ?>" class=" <?= $sulog; ?>"> <i class="fa fa-users "></i> <?= $_user_log ?> </a>
   </div>
   <?php } ?>
   <!--system-->
@@ -844,28 +848,32 @@ $(document).ready(function(){
   </div>
   <div class="dropdown-container <?= $schmenu; ?>">
     <?php if ($canAccessUserTransfer) { ?>
-    <a href="./hotspot/usertransfer.php?session=<?= rawurlencode($session); ?>"><i class="fa fa-exchange"></i> <?= ($langid === 'bn') ? 'ইউজার ট্রান্সফার' : 'User Transfer'; ?></a>
+    <a href="./hotspot/usertransfer.php?session=<?= $ngwSessEnc; ?>"><i class="fa fa-exchange"></i> <?= ($langid === 'bn') ? 'ইউজার ট্রান্সফার' : 'User Transfer'; ?></a>
     <?php } ?>
     <?php if (hasResellerPermission('view_scheduler')) { ?>
-    <a href="./?system=scheduler&session=<?= $session; ?>" class="<?= $ssch; ?>"> <i class="fa fa-clock-o "></i> <?= $_system_scheduler ?> </a>
+    <a href="./?system=scheduler&session=<?= $ngwSessEnc; ?>" class="<?= $ssch; ?>"> <i class="fa fa-clock-o "></i> <?= $_system_scheduler ?> </a>
     <?php } ?>
     <?php if (hasResellerPermission('reboot_shutdown')) { ?>
-    <a href="./admin.php?id=reboot&session=<?= $session; ?>" class=""> <i class="fa fa-power-off "></i> <?= $_system_reboot ?> </a>            
-    <a href="./admin.php?id=shutdown&session=<?= $session; ?>" class=""> <i class="fa fa-power-off "></i> <?= $_system_off ?> </a> 
+    <a href="./admin.php?id=reboot&session=<?= $ngwSessEnc; ?>" class=""> <i class="fa fa-power-off "></i> <?= $_system_reboot ?> </a>            
+    <a href="./admin.php?id=shutdown&session=<?= $ngwSessEnc; ?>" class=""> <i class="fa fa-power-off "></i> <?= $_system_off ?> </a> 
     <?php } ?>
   </div>
   <?php } ?>
   <!--dhcp leases-->
   <?php if (hasResellerPermission('view_dhcp')) { ?>
-  <a href="./?hotspot=dhcp-leases&session=<?= $session; ?>" class="menu <?= $slease; ?>"><i class=" fa fa-sitemap"></i> <?= $_dhcp_leases ?></a>
+  <a href="./?hotspot=dhcp-leases&session=<?= $ngwSessEnc; ?>" class="menu <?= $slease; ?>"><i class=" fa fa-sitemap"></i> <?= $_dhcp_leases ?></a>
+  <?php } ?>
+  <!--ubiquiti devices / radio link-->
+  <?php if (hasResellerPermission('view_ubiquiti_devices') || hasResellerPermission('manage_ubiquiti_devices')) { ?>
+  <a href="./?hotspot=radio-link&session=<?= $ngwSessEnc; ?>" class="menu <?= isset($sradiolink) ? $sradiolink : ''; ?>"><i class="fa fa-rss"></i> <?= ($langid === 'bn') ? 'রেডিও লিংক' : 'Radio Link'; ?></a>
   <?php } ?>
   <!--traffic monitor-->
   <?php if (hasResellerPermission('view_traffic')) { ?>
-  <a href="./?interface=traffic-monitor&session=<?= $session; ?>" class="menu <?= $strafficmonitor; ?>"><i class=" fa fa-area-chart"></i> <?= $_traffic_monitor ?></a>
+  <a href="./?interface=traffic-monitor&session=<?= $ngwSessEnc; ?>" class="menu <?= $strafficmonitor; ?>"><i class=" fa fa-area-chart"></i> <?= $_traffic_monitor ?></a>
   <?php } ?>
   <!--report-->
   <?php if (hasResellerPermission('view_report')) { ?>
-  <a href="./?report=selling&idbl=<?= strtolower(date("M")) . date("Y"); ?>&session=<?= $session; ?>" class="menu <?= $sselling; ?>"><i class="nav-icon fa fa-money"></i> <?= $_report ?></a>
+  <a href="./?report=selling&idbl=<?= strtolower(date("M")) . date("Y"); ?>&session=<?= $ngwSessEnc; ?>" class="menu <?= $sselling; ?>"><i class="nav-icon fa fa-money"></i> <?= $_report ?></a>
   <?php } ?>
   <!--server (super admin or explicitly permitted admin only)-->
   <?php if (function_exists('hasServerModuleAccess') && hasServerModuleAccess()) { ?>
@@ -873,16 +881,16 @@ $(document).ready(function(){
     <i class="fa fa-caret-down"></i>
   </div>
   <div class="dropdown-container">
-    <a href="./admin.php?id=server-config&session=<?= urlencode($session); ?>"><i class="fa fa-cogs"></i> <?= ($langid === 'bn') ? 'কনফিগ' : 'Config'; ?></a>
+    <a href="./admin.php?id=server-config&session=<?= $ngwSessEnc; ?>"><i class="fa fa-cogs"></i> <?= ($langid === 'bn') ? 'কনফিগ' : 'Config'; ?></a>
     <a href="./admin.php?id=server-backup"><i class="fa fa-database"></i> <?= ($langid === 'bn') ? 'ব্যাকআপ' : 'Backup'; ?></a>
   </div>
   <?php } ?>
   <!--back to main menu (router list)-->
   <a href="./admin.php?id=sessions" class="menu ngw-sidenav-mainmenu" title="<?= htmlspecialchars($ngwMainMenuTitle, ENT_QUOTES, 'UTF-8'); ?>"><i class="fa fa-th-large"></i> <?= htmlspecialchars($ngwMainMenuLabel, ENT_QUOTES, 'UTF-8'); ?></a>
   <!--about-->
-  <a href="./?hotspot=about&session=<?= $session; ?>" class="menu <?= $sabout; ?>"><i class="fa fa-info-circle"></i> <?= $_about ?></a>
+  <a href="./?hotspot=about&session=<?= $ngwSessEnc; ?>" class="menu <?= $sabout; ?>"><i class="fa fa-info-circle"></i> <?= $_about ?></a>
   <!--logout-->
-  <a href="./?hotspot=logout&session=<?= $session; ?>" class="menu"><i class="fa fa-sign-out"></i> <?= $_logout ?></a>
+  <a href="./?hotspot=logout&session=<?= $ngwSessEnc; ?>" class="menu"><i class="fa fa-sign-out"></i> <?= $_logout ?></a>
   <!--install pwa-->
   <a href="javascript:void(0)" id="ngw-pwa-sidebar-install" class="menu ngw-pwa-sidebar-btn"><i class="fa fa-download"></i> <?= $ngwInstallAppLabel ?></a>
   <?php } ?>

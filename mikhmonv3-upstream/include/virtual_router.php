@@ -227,6 +227,51 @@ class VirtualRouterOS {
             ));
         }
 
+        // 4b. RouterOS API /ping (Used by Ubiquiti / Radio Link monitoring)
+        if ($normCmd === '/ping') {
+            $addr = isset($params['address']) ? trim((string)$params['address']) : '';
+            $cnt = isset($params['count']) ? max(1, min(10, (int)$params['count'])) : 2;
+            if ($addr === '' || filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+                return array(array('status' => 'invalid value for argument address', 'sent' => '0', 'received' => '0', 'packet-loss' => '100'));
+            }
+            $offlineIps = (isset($this->data['offline_ips']) && is_array($this->data['offline_ips'])) ? $this->data['offline_ips'] : array();
+            $octets = explode('.', $addr);
+            $lastOctet = isset($octets[3]) ? (int)$octets[3] : 0;
+            $isOffline = in_array($addr, $offlineIps, true) || ($lastOctet >= 250 && $lastOctet <= 254);
+
+            $rows = array();
+            if ($isOffline) {
+                for ($i = 0; $i < $cnt; $i++) {
+                    $rows[] = array(
+                        'seq' => (string)$i,
+                        'host' => $addr,
+                        'status' => 'timeout',
+                        'sent' => (string)($i + 1),
+                        'received' => '0',
+                        'packet-loss' => '100',
+                    );
+                }
+                return $rows;
+            }
+            $baseMs = max(1, ($lastOctet % 9) + 2);
+            for ($i = 0; $i < $cnt; $i++) {
+                $ms = $baseMs + ($i % 2);
+                $us = (($lastOctet * 37 + $i * 113) % 900) + 50;
+                $rows[] = array(
+                    'seq' => (string)$i,
+                    'host' => $addr,
+                    'size' => '56',
+                    'ttl' => '64',
+                    'time' => $ms . 'ms' . $us . 'us',
+                    'sent' => (string)($i + 1),
+                    'received' => (string)($i + 1),
+                    'packet-loss' => '0',
+                    'avg-rtt' => $baseMs . 'ms',
+                );
+            }
+            return $rows;
+        }
+
         // 5. Traffic Monitor
         if (strpos($normCmd, '/interface/monitor-traffic') !== false) {
             $rawIface = isset($params['interface']) ? (string)$params['interface'] : 'ether1-WAN';

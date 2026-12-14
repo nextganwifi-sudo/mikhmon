@@ -35,4 +35,4 @@ $API->comm("/ppp/active/remove", array(
     ".id" => "$removepactive",
 ));
 
-echo "<script>window.location='./?ppp=active&session=" . $session . "'</script>";
+echo "<script>window.location='./?ppp=active&session=" . rawurlencode((string)$session) . "'</script>";
