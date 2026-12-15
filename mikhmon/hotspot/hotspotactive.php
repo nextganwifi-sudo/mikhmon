@@ -89,22 +89,49 @@ if ($serveractive != "") {
 $userCommentMap = array();
 $userPassMap = array();
 if ($TotalReg > 0 && !empty($API->connected)) {
-	$hsUsersForActive = $API->comm("/ip/hotspot/user/print", array(
-		".proplist" => "name,password,comment",
-	));
-	if (is_array($hsUsersForActive)) {
-		foreach ($hsUsersForActive as $hsu) {
-			if (!is_array($hsu) || empty($hsu['name'])) continue;
-			$hsuName = (string)$hsu['name'];
-			$hsuComm = isset($hsu['comment']) ? trim((string)$hsu['comment']) : '';
-			if ($hsuComm !== '') {
-				$userCommentMap[$hsuName] = $hsuComm;
+	$cacheKey = sha1((string)$session . '|' . (string)$iphost);
+	$cacheFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ngw_hs_active_meta_' . $cacheKey . '.json';
+	$cacheHit = false;
+	if (is_file($cacheFile) && (time() - (int)@filemtime($cacheFile)) < 60) {
+		$rawCache = @file_get_contents($cacheFile);
+		$decCache = is_string($rawCache) ? @json_decode($rawCache, true) : null;
+		if (is_array($decCache) && isset($decCache['c'], $decCache['p']) && is_array($decCache['c']) && is_array($decCache['p'])) {
+			$userCommentMap = $decCache['c'];
+			$userPassMap = $decCache['p'];
+			$cacheHit = true;
+			foreach ($gethotspotactive as $actRow) {
+				if (is_array($actRow) && !empty($actRow['user']) && !array_key_exists((string)$actRow['user'], $userPassMap)) {
+					$cacheHit = false;
+					break;
+				}
 			}
-			$hsuPass = isset($hsu['password']) ? (string)$hsu['password'] : (isset($hsu['password.']) ? (string)$hsu['password.'] : '');
-			if ($hsuPass === '' && (substr($hsuComm, 0, 3) === 'vc-' || $hsuComm === 'vc')) {
-				$hsuPass = $hsuName;
+		}
+	}
+	if (!$cacheHit) {
+		$userCommentMap = array();
+		$userPassMap = array();
+		$hsUsersForActive = $API->comm("/ip/hotspot/user/print", array(
+			".proplist" => "name,password,comment",
+		));
+		if (is_array($hsUsersForActive)) {
+			foreach ($hsUsersForActive as $hsu) {
+				if (!is_array($hsu) || empty($hsu['name'])) continue;
+				$hsuName = (string)$hsu['name'];
+				$hsuComm = isset($hsu['comment']) ? trim((string)$hsu['comment']) : '';
+				if ($hsuComm !== '') {
+					$userCommentMap[$hsuName] = $hsuComm;
+				}
+				$hsuPass = isset($hsu['password']) ? (string)$hsu['password'] : (isset($hsu['password.']) ? (string)$hsu['password.'] : '');
+				if ($hsuPass === '' && (substr($hsuComm, 0, 3) === 'vc-' || $hsuComm === 'vc')) {
+					$hsuPass = $hsuName;
+				}
+				$userPassMap[$hsuName] = $hsuPass;
 			}
-			$userPassMap[$hsuName] = $hsuPass;
+			$encodedMeta = @json_encode(array('c' => $userCommentMap, 'p' => $userPassMap));
+			if (is_string($encodedMeta)) {
+				@file_put_contents($cacheFile, $encodedMeta, LOCK_EX);
+				@chmod($cacheFile, 0600);
+			}
 		}
 	}
 }

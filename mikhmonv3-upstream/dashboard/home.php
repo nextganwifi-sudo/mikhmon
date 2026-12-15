@@ -105,7 +105,12 @@ if (!isset($_SESSION["mikhmon"])) {
   $hunit = ($langid === 'bn') ? "টি" : "item";
 
   if ($canViewHotspotDash && !empty($API->connected)) {
-    $allhotspotusers = $API->comm("/ip/hotspot/user/print");
+    include_once('./include/voucher_history.php');
+    $needsHistSync = function_exists('ngwVoucherHistoryNeedsSync') ? ngwVoucherHistoryNeedsSync($session, 60) : true;
+    $userPrintParams = $needsHistSync
+      ? array()
+      : array('.proplist' => 'name,uptime,bytes-in,bytes-out,comment,mac-address');
+    $allhotspotusers = $API->comm("/ip/hotspot/user/print", $userPrintParams);
     $rawUserCount = is_array($allhotspotusers) ? count($allhotspotusers) : 0;
     $hasDefaultTrial = ($rawUserCount > 0 && isset($allhotspotusers[0]['name']) && $allhotspotusers[0]['name'] === 'default-trial');
     $countallusers = $hasDefaultTrial ? ($rawUserCount - 1) : $rawUserCount;
@@ -117,10 +122,12 @@ if (!isset($_SESSION["mikhmon"])) {
     $countusedusers = countUsedHotspotVouchers($allhotspotusers);
 
     // get & counting hotspot active
-    $counthotspotactiveList = $API->comm("/ip/hotspot/active/print");
+    $activePrintParams = $needsHistSync
+      ? array()
+      : array('.proplist' => 'user');
+    $counthotspotactiveList = $API->comm("/ip/hotspot/active/print", $activePrintParams);
     $counthotspotactive = is_array($counthotspotactiveList) ? count($counthotspotactiveList) : 0;
-    include_once('./include/voucher_history.php');
-    if (is_array($allhotspotusers)) {
+    if ($needsHistSync && is_array($allhotspotusers)) {
       ngwSyncVoucherHistorySnapshot($API, $session, $allhotspotusers, is_array($counthotspotactiveList) ? $counthotspotactiveList : null, time(), 60);
     }
     if ($counthotspotactive < 2) {
@@ -617,17 +624,25 @@ if (!isset($_SESSION["mikhmon"])) {
 
               window.ngwStopDashTraffic = function() {
                 trafficDead = true;
-                if (trafficTimer) { clearInterval(trafficTimer); trafficTimer = null; }
+                if (trafficTimer) { clearTimeout(trafficTimer); trafficTimer = null; }
                 if (trafficXhr && trafficXhr.readyState !== 4) {
                   try { trafficXhr.abort(); } catch (e) {}
                 }
               };
               window.addEventListener('beforeunload', window.ngwStopDashTraffic);
 
+              function scheduleDashTraffic(delayMs) {
+                if (trafficTimer) { clearTimeout(trafficTimer); trafficTimer = null; }
+                if (trafficDead || trafficPaused || document.hidden || !curIface) return;
+                trafficTimer = setTimeout(function() { requestDashTraffic(false); }, delayMs);
+              }
+
               function requestDashTraffic(force) {
                 if (trafficDead || !curIface || trafficInFlight) return;
                 if (!force && (trafficPaused || document.hidden)) return;
+                if (trafficTimer) { clearTimeout(trafficTimer); trafficTimer = null; }
                 trafficInFlight = true;
+                var hadErr = false;
                 var doReq = function() {
                   return $.ajax({
                     url: './traffic/traffic.php?session=' + encodeURIComponent(sessiondata) + '&iface=' + encodeURIComponent(curIface),
@@ -641,6 +656,9 @@ if (!isset($_SESSION["mikhmon"])) {
                       var rxPps = parseInt(midata[1] && midata[1].pps ? midata[1].pps : 0, 10) || 0;
                       renderTraffic(rx, tx, rxPps, txPps);
                     },
+                    error: function() {
+                      hadErr = true;
+                    },
                     statusCode: {
                       401: function() { window.ngwStopDashTraffic(); },
                       403: function() { window.ngwStopDashTraffic(); }
@@ -648,11 +666,21 @@ if (!isset($_SESSION["mikhmon"])) {
                     complete: function() {
                       trafficInFlight = false;
                       trafficXhr = null;
+                      scheduleDashTraffic(hadErr ? 6000 : 3000);
                     }
                   });
                 };
                 trafficXhr = (typeof window.ngwPaceIgnore === 'function') ? window.ngwPaceIgnore(doReq) : doReq();
               }
+
+              document.addEventListener('visibilitychange', function() {
+                if (trafficDead) return;
+                if (document.hidden) {
+                  if (trafficTimer) { clearTimeout(trafficTimer); trafficTimer = null; }
+                } else if (!trafficPaused && curIface && !trafficInFlight) {
+                  requestDashTraffic(false);
+                }
+              });
 
               if (ifaceEl) {
                 ifaceEl.addEventListener('change', function(){
@@ -669,7 +697,11 @@ if (!isset($_SESSION["mikhmon"])) {
                   toggleBtn.className = 'ngw-tm-ctl-btn ' + (trafficPaused ? 'is-paused' : 'is-live');
                   toggleIcon.className = 'fa ' + (trafficPaused ? 'fa-play' : 'fa-pause');
                   toggleTxt.textContent = trafficPaused ? (IS_BN ? 'বিরতি' : 'Paused') : (IS_BN ? 'লাইভ' : 'Live');
-                  if (!trafficPaused) requestDashTraffic(true);
+                  if (trafficPaused) {
+                    if (trafficTimer) { clearTimeout(trafficTimer); trafficTimer = null; }
+                  } else {
+                    requestDashTraffic(true);
+                  }
                 });
               }
               if (refreshBtn) {
@@ -685,7 +717,6 @@ if (!isset($_SESSION["mikhmon"])) {
               syncDashDirectionUi();
               if (curIface) {
                 requestDashTraffic(true);
-                trafficTimer = setInterval(function(){ requestDashTraffic(false); }, 1500);
               }
             })();
             </script>

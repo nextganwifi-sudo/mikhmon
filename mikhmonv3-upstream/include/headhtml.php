@@ -77,6 +77,8 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 		<!-- NextGan Crystal Glass OS (4th UI) -->
 		<link rel="stylesheet" href="css/nextgan-aurora-ui.css?v=20261214b">
 		<?php } ?>
+		<!-- Global Page Transition Loader & Double-Click Guard (All 4 UIs) -->
+		<link rel="stylesheet" href="css/ngw-nav-loader.css?v=20261215a">
 		<!-- favicon & app icons -->
 		<link rel="icon" type="image/svg+xml" href="/img/pwa/icon.svg?v=20261130a" />
 		<link rel="icon" type="image/png" sizes="192x192" href="/img/pwa/pwa-192x192.png?v=20261130a" />
@@ -97,7 +99,8 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 					/status\/server_metrics\.php/i,
 					/status\/session_ping\.php/i,
 					/hotspot\/hotspotactive\.php/i,
-					/hotspot\/active_traffic_ajax\.php/i
+					/hotspot\/active_traffic_ajax\.php/i,
+					/ubiquiti\/api\.php/i
 				]
 			}
 		};
@@ -115,6 +118,8 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 		</script>
 		<!-- NextGan WiFi PWA Runtime -->
 		<script defer src="/js/ngw-pwa.js?v=20261130a"></script>
+		<!-- Global Page Transition Loader & Double-Click Guard -->
+		<script defer src="js/ngw-nav-loader.js?v=20261215a"></script>
 
 		
 	</head>

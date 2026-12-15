@@ -390,17 +390,25 @@ $defRole = ($defaultIface !== '' && isset($ifaceRoles[$defaultIface])) ? $ifaceR
 
   window.ngwStopTrafficMonitor = function() {
     tmDead = true;
-    if (tmTimer) { clearInterval(tmTimer); tmTimer = null; }
+    if (tmTimer) { clearTimeout(tmTimer); tmTimer = null; }
     if (tmXhr && tmXhr.readyState !== 4) {
       try { tmXhr.abort(); } catch (e) {}
     }
   };
   window.addEventListener('beforeunload', window.ngwStopTrafficMonitor);
 
+  function scheduleTm(delayMs) {
+    if (tmTimer) { clearTimeout(tmTimer); tmTimer = null; }
+    if (tmDead || tmPaused || document.hidden || !curIface) return;
+    tmTimer = setTimeout(function(){ requestTm(false); }, delayMs);
+  }
+
   function requestTm(force) {
     if (tmDead || !curIface || tmInFlight) return;
     if (!force && (tmPaused || document.hidden)) return;
+    if (tmTimer) { clearTimeout(tmTimer); tmTimer = null; }
     tmInFlight = true;
+    var hadErr = false;
     var doReq = function() {
       return $.ajax({
         url: './traffic/traffic.php?session=' + encodeURIComponent(sessiondata) + '&mode=all&iface=' + encodeURIComponent(curIface),
@@ -422,6 +430,9 @@ $defRole = ($defaultIface !== '' && isset($ifaceRoles[$defaultIface])) ? $ifaceR
             renderHero(latestRates[curIface].rx, latestRates[curIface].tx, 0, 0);
           }
         },
+        error: function() {
+          hadErr = true;
+        },
         statusCode: {
           401: function() { window.ngwStopTrafficMonitor(); },
           403: function() { window.ngwStopTrafficMonitor(); }
@@ -429,11 +440,21 @@ $defRole = ($defaultIface !== '' && isset($ifaceRoles[$defaultIface])) ? $ifaceR
         complete: function() {
           tmInFlight = false;
           tmXhr = null;
+          scheduleTm(hadErr ? 5000 : 2000);
         }
       });
     };
     tmXhr = (typeof window.ngwPaceIgnore === 'function') ? window.ngwPaceIgnore(doReq) : doReq();
   }
+
+  document.addEventListener('visibilitychange', function() {
+    if (tmDead) return;
+    if (document.hidden) {
+      if (tmTimer) { clearTimeout(tmTimer); tmTimer = null; }
+    } else if (!tmPaused && curIface && !tmInFlight) {
+      requestTm(false);
+    }
+  });
 
   function selectInterface(iface, fromCard) {
     if (!iface) return;
@@ -489,7 +510,11 @@ $defRole = ($defaultIface !== '' && isset($ifaceRoles[$defaultIface])) ? $ifaceR
       toggleBtn.className = 'ngw-tm-pg-btn ngw-gl-raw ' + (tmPaused ? 'is-paused' : 'is-live');
       toggleIcon.className = 'fa ' + (tmPaused ? 'fa-play' : 'fa-pause');
       toggleTxt.textContent = tmPaused ? (IS_BN ? 'বিরতি' : 'Paused') : (IS_BN ? 'লাইভ' : 'Live');
-      if (!tmPaused) requestTm(true);
+      if (tmPaused) {
+        if (tmTimer) { clearTimeout(tmTimer); tmTimer = null; }
+      } else {
+        requestTm(true);
+      }
     });
   }
   if (refreshBtn) {
@@ -499,7 +524,6 @@ $defRole = ($defaultIface !== '' && isset($ifaceRoles[$defaultIface])) ? $ifaceR
   syncActiveIfaceUi(curIface);
   if (curIface) {
     requestTm(true);
-    tmTimer = setInterval(function(){ requestTm(false); }, 1500);
   }
 })();
 </script>

@@ -334,4 +334,3 @@ $_total_users = "Total Users";
 $_live_traffic = "Live Traffic";
 $_main_menu_label = "Main Menu";
 $_back_btn_label = "Back";
-$_radio_link = "Radio Link";

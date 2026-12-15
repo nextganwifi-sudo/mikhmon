@@ -108,10 +108,9 @@ function getAllMikhmonPermissionCategories() {
             'manage_global_templates'   => 'Manage Global Voucher Templates (Protected Admin-Only)',
         ),
         'Device Management (Radio Link & AP)' => array(
-            'manage_radio_link'        => 'Device Management Master Access (Enable/Disable Radio Link & AP Section)',
-            'view_ubiquiti_devices'    => 'View Devices, Radio Links, Access Points & Live Telemetry',
-            'manage_ubiquiti_devices'  => 'Add, Edit, Delete & Ping Radio Link / AP Devices',
-            'manage_radio_link_script' => 'Install, Update, Remove & Run Central Radio Link Collector Script',
+            'manage_radio_link'       => 'Device Management Master Access (Enable/Disable Radio Link & AP Section)',
+            'view_ubiquiti_devices'   => 'View Devices, Radio Links, Access Points & Live Telemetry',
+            'manage_ubiquiti_devices' => 'Add, Edit, Delete & Ping Radio Link / AP Devices',
         ),
         'Network, IP Binding & DHCP' => array(
             'view_hosts'       => 'View Hotspot Hosts',
@@ -264,10 +263,9 @@ function getMikhmonPermissionSectionsMeta() {
             'short_en' => 'Radio Link',
             'short_bn' => 'রেডিও লিংক',
             'items_bn' => array(
-                'manage_radio_link'        => 'ডিভাইস ম্যানেজমেন্ট মাস্টার অ্যাক্সেস (পুরো রেডিও লিংক ও AP সেকশন চালু/বন্ধ)',
-                'view_ubiquiti_devices'    => 'ডিভাইস, রেডিও লিংক, অ্যাক্সেস পয়েন্ট ও লাইভ ডিটেইলস দেখা',
-                'manage_ubiquiti_devices'  => 'রেডিও লিংক ও AP ডিভাইস যোগ, এডিট, ডিলিট ও পিং করা',
-                'manage_radio_link_script' => 'MikroTik রাউটারে রেডিও SNMP স্ক্রিপ্ট ইনস্টল ও Sync Now',
+                'manage_radio_link'       => 'ডিভাইস ম্যানেজমেন্ট মাস্টার অ্যাক্সেস (পুরো রেডিও লিংক ও AP সেকশন চালু/বন্ধ)',
+                'view_ubiquiti_devices'   => 'ডিভাইস, রেডিও লিংক, অ্যাক্সেস পয়েন্ট ও লাইভ ডিটেইলস দেখা',
+                'manage_ubiquiti_devices' => 'রেডিও লিংক ও AP ডিভাইস যোগ, এডিট, ডিলিট ও পিং করা',
             ),
         ),
         'Network, IP Binding & DHCP' => array(
@@ -490,7 +488,7 @@ function sanitizeResellerPermissions($permMap) {
                 || !empty($permMap['view_cookies']);
         }
         if (!array_key_exists('manage_radio_link', $permMap)) {
-            $permMap['manage_radio_link'] = !empty($permMap['view_ubiquiti_devices']) || !empty($permMap['manage_ubiquiti_devices']) || !empty($permMap['manage_radio_link_script']);
+            $permMap['manage_radio_link'] = !empty($permMap['view_ubiquiti_devices']) || !empty($permMap['manage_ubiquiti_devices']);
         }
         if (!array_key_exists('view_pppoe_dashboard', $permMap) && !empty($permMap['manage_pppoe']) && !empty($permMap['view_dashboard']) && !empty($permMap['view_pppoe_users'])) {
             $permMap['view_pppoe_dashboard'] = true;
@@ -610,7 +608,6 @@ function ngwGetRadioLinkModulePermissionKeys() {
     return array(
         'view_ubiquiti_devices',
         'manage_ubiquiti_devices',
-        'manage_radio_link_script',
     );
 }
 
@@ -621,7 +618,7 @@ function ngwResolveResellerModuleAccess($reseller) {
     $perms = (is_array($reseller) && isset($reseller['permissions']) && is_array($reseller['permissions']))
         ? $reseller['permissions']
         : array();
-    $inferRl = !empty($perms['manage_radio_link']) || !empty($perms['view_ubiquiti_devices']) || !empty($perms['manage_ubiquiti_devices']) || !empty($perms['manage_radio_link_script']);
+    $inferRl = !empty($perms['manage_radio_link']) || !empty($perms['view_ubiquiti_devices']) || !empty($perms['manage_ubiquiti_devices']);
     if (is_array($reseller) && isset($reseller['module_access']) && is_array($reseller['module_access'])) {
         $hasRl = array_key_exists('radio_link', $reseller['module_access'])
             ? !empty($reseller['module_access']['radio_link'])
@@ -657,7 +654,7 @@ function ngwApplyResellerModuleGates($permMap, $moduleAccess = null, $mode = 'Cu
     $allowPppoe     = !empty($moduleAccess['pppoe']);
     $allowRadioLink = array_key_exists('radio_link', $moduleAccess)
         ? !empty($moduleAccess['radio_link'])
-        : (!empty($permMap['manage_radio_link']) || !empty($permMap['view_ubiquiti_devices']) || !empty($permMap['manage_ubiquiti_devices']) || !empty($permMap['manage_radio_link_script']));
+        : (!empty($permMap['manage_radio_link']) || !empty($permMap['view_ubiquiti_devices']) || !empty($permMap['manage_ubiquiti_devices']));
 
     $defaults = getDefaultPermissionGroupDefinitions();
     $fallbackMode = in_array($mode, array('Read', 'Write', 'Full', 'Reset Voucher'), true) ? $mode : 'Write';
@@ -1417,12 +1414,26 @@ function enforceMikhmonSessionSecurity($isLoginOrLogout = false) {
     if ($isLoginOrLogout || !isset($_SESSION["mikhmon"])) {
         return;
     }
+    $isJsonResponse = false;
+    if (function_exists('headers_list')) {
+        foreach (headers_list() as $hdrLine) {
+            if (stripos($hdrLine, 'Content-Type:') === 0 && stripos($hdrLine, 'application/json') !== false) {
+                $isJsonResponse = true;
+                break;
+            }
+        }
+    }
     if (function_exists('ngwIsCurrentSessionRevoked') && ngwIsCurrentSessionRevoked()) {
         $_SESSION = array();
         @session_unset();
         @session_destroy();
         if (function_exists('ngwClearSessionCookie')) {
             ngwClearSessionCookie();
+        }
+        if ($isJsonResponse) {
+            http_response_code(401);
+            echo json_encode(array('ok' => false, 'error' => 'Session expired. Please log in again.'));
+            exit;
         }
         echo "<script>try{sessionStorage.removeItem('ngw_tab_auth');sessionStorage.removeItem('ngw_last_act');}catch(e){} window.location='./admin.php?id=login&reason=force_logout';</script>";
         exit;
@@ -1444,6 +1455,11 @@ function enforceMikhmonSessionSecurity($isLoginOrLogout = false) {
             @session_destroy();
             if (function_exists('ngwClearSessionCookie')) {
                 ngwClearSessionCookie();
+            }
+            if ($isJsonResponse) {
+                http_response_code(401);
+                echo json_encode(array('ok' => false, 'error' => 'Session expired. Please log in again.'));
+                exit;
             }
             echo "<script>try{sessionStorage.removeItem('ngw_tab_auth');sessionStorage.removeItem('ngw_last_act');}catch(e){} window.location='./admin.php?id=login';</script>";
             exit;
@@ -1553,7 +1569,7 @@ function getAdminShortcutPermissionGroups() {
             'icon'     => 'fa-rss',
             'color'    => '#0ea5e9',
             'keys'     => array(
-                'manage_radio_link', 'view_ubiquiti_devices', 'manage_ubiquiti_devices', 'manage_radio_link_script'
+                'manage_radio_link', 'view_ubiquiti_devices', 'manage_ubiquiti_devices'
             ),
         ),
         'reseller' => array(
@@ -1972,6 +1988,9 @@ function getCurrentAdminRecord() {
                 return $adm;
             }
         }
+    }
+    if (isset($_SESSION['mikhmon_admin_role']) && $_SESSION['mikhmon_admin_role'] === 'admin') {
+        return null;
     }
     return !empty($admins[0]) ? $admins[0] : null;
 }
@@ -2856,6 +2875,12 @@ function hasResellerPermission($permKey) {
                 return false;
             }
         }
+        // Strict Master Radio Link Gate: when manage_radio_link is OFF, ALL Radio Link permissions are denied
+        if ($permKey !== 'manage_radio_link' && in_array($permKey, ngwGetRadioLinkModulePermissionKeys(), true)) {
+            if (empty($admPerms['manage_radio_link'])) {
+                return false;
+            }
+        }
         return !array_key_exists($permKey, $admPerms) || !empty($admPerms[$permKey]);
     }
 
@@ -2878,6 +2903,12 @@ function hasResellerPermission($permKey) {
     // Strict Master Hotspot Gate: when manage_hotspot is OFF, ALL Hotspot permissions are denied
     if ($permKey !== 'manage_hotspot' && in_array($permKey, ngwGetHotspotModulePermissionKeys(), true)) {
         if (empty($perms['manage_hotspot'])) {
+            return false;
+        }
+    }
+    // Strict Master Radio Link Gate: when manage_radio_link is OFF, ALL Radio Link permissions are denied
+    if ($permKey !== 'manage_radio_link' && in_array($permKey, ngwGetRadioLinkModulePermissionKeys(), true)) {
+        if (empty($perms['manage_radio_link'])) {
             return false;
         }
     }
@@ -3193,10 +3224,6 @@ function isResetOnlyReseller() {
         'save_own_template',
         'publish_own_template',
         'restore_own_template',
-        'manage_radio_link',
-        'view_ubiquiti_devices',
-        'manage_ubiquiti_devices',
-        'manage_radio_link_script',
     );
     $perms = isset($_SESSION['mikhmon_permissions']) && is_array($_SESSION['mikhmon_permissions']) ? $_SESSION['mikhmon_permissions'] : array();
     foreach ($otherOperationalKeys as $k) {
@@ -3420,5 +3447,3 @@ function getCurrentUserProfileSummary() {
         'avatar_url' => $avatarUrl,
     );
 }
-?>
-

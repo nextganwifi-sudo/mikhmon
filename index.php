@@ -262,7 +262,7 @@ if (!isset($_SESSION["mikhmon"])) {
   include_once('./lib/formatbytesbites.php');
   $API = new RouterosAPI();
   $API->debug = false;
-  $localOnlyHotspotPages = array('resellers', 'system-update', 'admin-settings', 'activity', 'active-sessions', 'my-profile', 'template-editor', 'uplogo', 'about', 'logout', 'reset-voucher');
+  $localOnlyHotspotPages = array('resellers', 'system-update', 'admin-settings', 'activity', 'active-sessions', 'my-profile', 'template-editor', 'uplogo', 'about', 'logout', 'reset-voucher', 'radio-link', 'ubiquiti-devices');
   $curHotspotReq = isset($_GET['hotspot']) ? $_GET['hotspot'] : '';
   // Render the completed voucher result from session data only; do not reconnect
   // to a slow router after the voucher creation POST has already succeeded.
@@ -926,7 +926,7 @@ elseif ($report == "export") {
     include_once('./process/pscheduler.php');
   }
 // ubiquiti device management / radio link monitoring
-  elseif ($hotspot == "radio-link" || $hotspot == "ubiquiti-devices" || $hotspot == "ubiquiti") {
+  elseif ($hotspot == "radio-link" || $hotspot == "ubiquiti-devices") {
     if (!hasResellerPermission('manage_radio_link') || (!hasResellerPermission('view_ubiquiti_devices') && !hasResellerPermission('manage_ubiquiti_devices'))) {
       requireResellerPermission('manage_radio_link', $defRedirect);
     }
@@ -1019,20 +1019,24 @@ if ($hotspot == "dashboard" || !empty($ngwIsRootSessionUrl) || substr((string)$n
   }
   echo '
     var interval1 = ' . ($safeReloadSec * 1000) . ';
+    var dashTick = 0;
     var dashboard = setInterval(function() {
       if (ngwPollDead || document.hidden) return;
+      dashTick++;
       ngwLoadFragment("r1", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=sysresource", "#r_1");';
   if ($canSeeHotspotBox) {
     echo '
-      ngwLoadFragment("r2", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=hotspot", "#r_2");';
+      setTimeout(function(){ if (!ngwPollDead && !document.hidden) ngwLoadFragment("r2", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=hotspot", "#r_2"); }, 350);';
   }
   if ($canSeePppoeBox) {
     echo '
-      ngwLoadFragment("rpppoe", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=pppoe", "#r_pppoe");';
+      setTimeout(function(){ if (!ngwPollDead && !document.hidden) ngwLoadFragment("rpppoe", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=pppoe", "#r_pppoe"); }, 700);';
   }
   if ($canSeeLogs) {
     echo '
-      ngwLoadFragment("r3", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=logs", "#r_3");';
+      if (dashTick % 2 === 0) {
+        setTimeout(function(){ if (!ngwPollDead && !document.hidden) ngwLoadFragment("r3", "./dashboard/aload.php?session=" + encodeURIComponent(ngwPollSession) + "&load=logs", "#r_3"); }, 1050);
+      }';
   }
   echo '
     }, interval1);

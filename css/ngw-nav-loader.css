@@ -1,0 +1,330 @@
+/* ==========================================================================
+   NextGan WiFi Solution — Global Page Transition Loader & Double-Click Guard
+   Matches ALL 4 UIs (Classic, Modern Studio, Nova Command, Crystal Glass OS)
+   and ALL 5 Themes (Dark, Light, Blue, Green, Pink).
+   Animates ONLY GPU-compositor properties (transform, opacity).
+   ========================================================================== */
+
+.ngw-click-locked {
+  pointer-events: none !important;
+  opacity: 0.72 !important;
+  cursor: wait !important;
+}
+
+#ngw-nav-loader {
+  --nl-backdrop: rgba(7, 12, 24, 0.56);
+  --nl-card-bg: rgba(15, 23, 42, 0.94);
+  --nl-card-border: rgba(148, 163, 184, 0.24);
+  --nl-card-shadow: 0 22px 54px rgba(2, 6, 23, 0.55);
+  --nl-text: #f8fafc;
+  --nl-muted: #94a3b8;
+  --nl-accent: #0ea5e9;
+  --nl-accent-2: #38bdf8;
+  --nl-track: rgba(148, 163, 184, 0.22);
+  --nl-radius: 14px;
+
+  position: fixed;
+  inset: 0;
+  z-index: 2147483200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--nl-backdrop);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.14s ease-out, visibility 0.14s ease-out;
+  box-sizing: border-box;
+  font-family: inherit;
+}
+
+#ngw-nav-loader.is-active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: all;
+}
+
+/* Light theme baseline across all 4 UIs */
+body[data-ngw-theme="light"] #ngw-nav-loader {
+  --nl-backdrop: rgba(241, 245, 249, 0.68);
+  --nl-card-bg: rgba(255, 255, 255, 0.97);
+  --nl-card-border: rgba(15, 23, 42, 0.12);
+  --nl-card-shadow: 0 20px 48px rgba(15, 23, 42, 0.16);
+  --nl-text: #0f172a;
+  --nl-muted: #64748b;
+  --nl-accent: #0284c7;
+  --nl-accent-2: #0ea5e9;
+  --nl-track: rgba(15, 23, 42, 0.12);
+}
+
+/* Classic UI themes (Blue, Green, Pink) */
+body[data-ngw-ui="classic"][data-ngw-theme="blue"] #ngw-nav-loader {
+  --nl-card-bg: #0b2447;
+  --nl-card-border: rgba(96, 165, 250, 0.34);
+  --nl-accent: #38bdf8;
+  --nl-accent-2: #60a5fa;
+}
+body[data-ngw-ui="classic"][data-ngw-theme="green"] #ngw-nav-loader {
+  --nl-card-bg: #0c2c24;
+  --nl-card-border: rgba(52, 211, 153, 0.34);
+  --nl-accent: #10b981;
+  --nl-accent-2: #34d399;
+}
+body[data-ngw-ui="classic"][data-ngw-theme="pink"] #ngw-nav-loader {
+  --nl-card-bg: #2d132c;
+  --nl-card-border: rgba(244, 114, 182, 0.34);
+  --nl-accent: #ec4899;
+  --nl-accent-2: #f472b6;
+}
+
+/* Modern Studio (UI #2) */
+body[data-ngw-ui="modern"] #ngw-nav-loader {
+  --nl-card-bg: var(--ngw-card-bg, #111827);
+  --nl-card-border: var(--ngw-border-strong, rgba(56, 189, 248, 0.32));
+  --nl-card-shadow: var(--ngw-card-shadow, 0 20px 48px rgba(2, 6, 23, 0.45));
+  --nl-text: var(--ngw-text, #f8fafc);
+  --nl-muted: var(--ngw-text-muted, #94a3b8);
+  --nl-accent: var(--ngw-accent, #0ea5e9);
+  --nl-accent-2: var(--ngw-accent-text, #38bdf8);
+  --nl-radius: 14px;
+}
+
+/* Nova Command (UI #3: data-ngw-variant="compact") */
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] #ngw-nav-loader {
+  --nl-card-bg: var(--ngw-card-bg, #121216);
+  --nl-card-border: var(--ngw-nav-border, rgba(245, 158, 11, 0.42));
+  --nl-card-shadow: var(--ngw-dropdown-shadow, 6px 6px 0 rgba(0, 0, 0, 0.6));
+  --nl-text: var(--ngw-text, #fafaf9);
+  --nl-muted: var(--ngw-text-muted, #a1a1aa);
+  --nl-accent: var(--ngw-accent, #f59e0b);
+  --nl-accent-2: var(--ngw-accent-text, #fbbf24);
+  --nl-radius: 10px;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"][data-ngw-theme="light"] #ngw-nav-loader {
+  --nl-backdrop: rgba(245, 241, 232, 0.72);
+  --nl-card-bg: #ffffff;
+  --nl-card-border: #18181b;
+  --nl-card-shadow: 5px 5px 0 rgba(24, 24, 27, 0.2);
+}
+
+/* Crystal Glass OS (UI #4: data-ngw-ui="aurora") */
+body[data-ngw-ui="aurora"] #ngw-nav-loader {
+  --nl-backdrop: rgba(6, 11, 24, 0.46);
+  --nl-card-bg: var(--gl-surface-strong, rgba(13, 21, 38, 0.82));
+  --nl-card-border: var(--gl-border-strong, rgba(255, 255, 255, 0.26));
+  --nl-card-shadow: inset 0 1px 0 var(--gl-specular-soft, rgba(255, 255, 255, 0.22)), var(--gl-shadow, 0 22px 52px rgba(2, 6, 20, 0.6));
+  --nl-text: var(--gl-text, #f1f5f9);
+  --nl-muted: var(--gl-text-muted, #94a3b8);
+  --nl-accent: var(--gl-accent, #38bdf8);
+  --nl-accent-2: var(--gl-accent-strong, #0ea5e9);
+  --nl-radius: 18px;
+}
+body[data-ngw-ui="aurora"][data-ngw-theme="light"] #ngw-nav-loader {
+  --nl-backdrop: rgba(226, 236, 248, 0.56);
+  --nl-card-bg: rgba(255, 255, 255, 0.86);
+  --nl-card-border: rgba(255, 255, 255, 0.92);
+  --nl-card-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 18px 42px rgba(15, 23, 42, 0.16);
+}
+body[data-ngw-ui="aurora"] .ngw-nl-card {
+  backdrop-filter: blur(22px) saturate(165%);
+  -webkit-backdrop-filter: blur(22px) saturate(165%);
+}
+
+/* Top Progress Ribbon */
+.ngw-nl-top-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  overflow: hidden;
+  background: var(--nl-track);
+  pointer-events: none;
+}
+
+.ngw-nl-top-fill {
+  width: 42%;
+  height: 100%;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(90deg, transparent, var(--nl-accent), var(--nl-accent-2), transparent);
+  transform: translateX(-110%);
+  will-change: transform;
+}
+
+#ngw-nav-loader.is-active .ngw-nl-top-fill {
+  animation: ngwNlSweep 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes ngwNlSweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(340%); }
+}
+
+/* Centered Transition Card */
+.ngw-nl-card {
+  width: 100%;
+  max-width: 308px;
+  padding: 22px 22px 20px;
+  border-radius: var(--nl-radius);
+  background: var(--nl-card-bg);
+  border: 1px solid var(--nl-card-border);
+  box-shadow: var(--nl-card-shadow);
+  color: var(--nl-text);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  transform: translateY(6px) scale(0.97);
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  box-sizing: border-box;
+}
+
+#ngw-nav-loader.is-active .ngw-nl-card {
+  transform: translateY(0) scale(1);
+}
+
+/* Crisp Dual-Arc Orbital Spinner */
+.ngw-nl-orbit {
+  position: relative;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+}
+
+.ngw-nl-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid var(--nl-track);
+  border-top-color: var(--nl-accent);
+  border-right-color: var(--nl-accent-2);
+  will-change: transform;
+}
+
+.ngw-nl-ring-inner {
+  position: absolute;
+  inset: 9px;
+  border-radius: 50%;
+  border: 2.5px solid transparent;
+  border-bottom-color: var(--nl-accent);
+  opacity: 0.72;
+  will-change: transform;
+}
+
+.ngw-nl-core {
+  position: absolute;
+  inset: 19px;
+  border-radius: 50%;
+  background: var(--nl-accent);
+  opacity: 0.9;
+}
+
+#ngw-nav-loader.is-active .ngw-nl-ring {
+  animation: ngwNlSpin 0.85s linear infinite;
+}
+
+#ngw-nav-loader.is-active .ngw-nl-ring-inner {
+  animation: ngwNlSpinRev 1.25s linear infinite;
+}
+
+#ngw-nav-loader.is-active .ngw-nl-core {
+  animation: ngwNlPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes ngwNlSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ngwNlSpinRev {
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes ngwNlPulse {
+  0%, 100% { transform: scale(0.75); opacity: 0.55; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+
+.ngw-nl-title {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--nl-text);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ngw-nl-sub {
+  margin: -6px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--nl-muted);
+}
+
+/* Animated Progress Track inside Card */
+.ngw-nl-meter {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--nl-track);
+  overflow: hidden;
+  margin-top: 2px;
+}
+
+.ngw-nl-meter-bar {
+  width: 45%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--nl-accent), var(--nl-accent-2));
+  transform: translateX(-110%);
+  will-change: transform;
+}
+
+#ngw-nav-loader.is-active .ngw-nl-meter-bar {
+  animation: ngwNlSweep 1.3s ease-in-out infinite;
+}
+
+/* Slow-connection Dismiss Fallback Button (only appears after 8s) */
+.ngw-nl-dismiss {
+  display: none;
+  margin-top: 2px;
+  padding: 5px 12px;
+  border-radius: 7px;
+  border: 1px solid var(--nl-card-border);
+  background: transparent;
+  color: var(--nl-muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.ngw-nl-dismiss.is-visible {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.ngw-nl-dismiss:hover {
+  color: var(--nl-text);
+  border-color: var(--nl-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ngw-nav-loader,
+  .ngw-nl-card,
+  .ngw-nl-top-fill,
+  .ngw-nl-ring,
+  .ngw-nl-ring-inner,
+  .ngw-nl-core,
+  .ngw-nl-meter-bar {
+    animation: none !important;
+    transition: none !important;
+  }
+  .ngw-nl-meter-bar {
+    transform: translateX(60%);
+  }
+}

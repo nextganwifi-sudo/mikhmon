@@ -305,9 +305,17 @@ function ptmBarRatio(bits, peak) {
   return Math.max(0.04, Math.min(1, Math.log10(bits + 1000) / Math.log10(ceil + 1000)));
 }
 
+function schedulePtmTraffic(delayMs) {
+  if (ptmTimer) { clearTimeout(ptmTimer); ptmTimer = null; }
+  if (!ptmCurrentIface || document.hidden) return;
+  ptmTimer = setTimeout(fetchPtmTraffic, delayMs);
+}
+
 function fetchPtmTraffic() {
   if (!ptmCurrentIface || document.hidden || ptmInFlight) return;
+  if (ptmTimer) { clearTimeout(ptmTimer); ptmTimer = null; }
   ptmInFlight = true;
+  var hadErr = false;
 
   var doReq = function() {
     return $.ajax({
@@ -346,6 +354,7 @@ function fetchPtmTraffic() {
         }
       },
       error: function() {
+        hadErr = true;
         var badge = document.getElementById('ptmStatusBadge');
         badge.className = 'ptm-state is-wait';
         badge.innerHTML = '<i class="fa fa-spinner fa-spin"></i> ' + (ptmIsBn ? 'সংযোগ হচ্ছে...' : 'Connecting...');
@@ -353,11 +362,23 @@ function fetchPtmTraffic() {
       complete: function() {
         ptmInFlight = false;
         ptmXhr = null;
+        if (ptmCurrentIface) {
+          schedulePtmTraffic(hadErr ? 5000 : 2500);
+        }
       }
     });
   };
   ptmXhr = (typeof window.ngwPaceIgnore === 'function') ? window.ngwPaceIgnore(doReq) : doReq();
 }
+
+document.addEventListener('visibilitychange', function() {
+  if (!ptmCurrentIface) return;
+  if (document.hidden) {
+    if (ptmTimer) { clearTimeout(ptmTimer); ptmTimer = null; }
+  } else if (!ptmInFlight) {
+    fetchPtmTraffic();
+  }
+});
 
 function openPppoeLiveTraffic(uname, iface, ip) {
   ptmCurrentIface = iface;
@@ -387,14 +408,13 @@ function openPppoeLiveTraffic(uname, iface, ip) {
   }
   modal.style.display = 'flex';
 
-  if (ptmTimer) clearInterval(ptmTimer);
+  if (ptmTimer) { clearTimeout(ptmTimer); ptmTimer = null; }
   fetchPtmTraffic();
-  ptmTimer = setInterval(fetchPtmTraffic, 1500);
 }
 
 function closePppoeLiveTraffic() {
   if (ptmTimer) {
-    clearInterval(ptmTimer);
+    clearTimeout(ptmTimer);
     ptmTimer = null;
   }
   if (ptmXhr && ptmXhr.readyState !== 4) {
