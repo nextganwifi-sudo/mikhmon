@@ -108,9 +108,10 @@ function getAllMikhmonPermissionCategories() {
             'manage_global_templates'   => 'Manage Global Voucher Templates (Protected Admin-Only)',
         ),
         'Device Management (Radio Link & AP)' => array(
-            'manage_radio_link'       => 'Device Management Master Access (Enable/Disable Radio Link & AP Section)',
-            'view_ubiquiti_devices'   => 'View Devices, Radio Links, Access Points & Live Telemetry',
-            'manage_ubiquiti_devices' => 'Add, Edit, Delete & Ping Radio Link / AP Devices',
+            'manage_radio_link'        => 'Device Management Master Access (Enable/Disable Radio Link & AP Section)',
+            'view_ubiquiti_devices'    => 'View Devices, Radio Links, Access Points & Live Telemetry',
+            'manage_ubiquiti_devices'  => 'Add, Edit, Delete & Ping Radio Link / AP Devices',
+            'manage_radio_link_script' => 'Install, Update, Remove & Run Central Radio Link Collector Script',
         ),
         'Network, IP Binding & DHCP' => array(
             'view_hosts'       => 'View Hotspot Hosts',
@@ -263,9 +264,10 @@ function getMikhmonPermissionSectionsMeta() {
             'short_en' => 'Radio Link',
             'short_bn' => 'রেডিও লিংক',
             'items_bn' => array(
-                'manage_radio_link'       => 'ডিভাইস ম্যানেজমেন্ট মাস্টার অ্যাক্সেস (পুরো রেডিও লিংক ও AP সেকশন চালু/বন্ধ)',
-                'view_ubiquiti_devices'   => 'ডিভাইস, রেডিও লিংক, অ্যাক্সেস পয়েন্ট ও লাইভ ডিটেইলস দেখা',
-                'manage_ubiquiti_devices' => 'রেডিও লিংক ও AP ডিভাইস যোগ, এডিট, ডিলিট ও পিং করা',
+                'manage_radio_link'        => 'ডিভাইস ম্যানেজমেন্ট মাস্টার অ্যাক্সেস (পুরো রেডিও লিংক ও AP সেকশন চালু/বন্ধ)',
+                'view_ubiquiti_devices'    => 'ডিভাইস, রেডিও লিংক, অ্যাক্সেস পয়েন্ট ও লাইভ ডিটেইলস দেখা',
+                'manage_ubiquiti_devices'  => 'রেডিও লিংক ও AP ডিভাইস যোগ, এডিট, ডিলিট ও পিং করা',
+                'manage_radio_link_script' => 'MikroTik রাউটারে রেডিও SNMP স্ক্রিপ্ট ইনস্টল ও Sync Now',
             ),
         ),
         'Network, IP Binding & DHCP' => array(
@@ -488,7 +490,7 @@ function sanitizeResellerPermissions($permMap) {
                 || !empty($permMap['view_cookies']);
         }
         if (!array_key_exists('manage_radio_link', $permMap)) {
-            $permMap['manage_radio_link'] = !empty($permMap['view_ubiquiti_devices']) || !empty($permMap['manage_ubiquiti_devices']);
+            $permMap['manage_radio_link'] = !empty($permMap['view_ubiquiti_devices']) || !empty($permMap['manage_ubiquiti_devices']) || !empty($permMap['manage_radio_link_script']);
         }
         if (!array_key_exists('view_pppoe_dashboard', $permMap) && !empty($permMap['manage_pppoe']) && !empty($permMap['view_dashboard']) && !empty($permMap['view_pppoe_users'])) {
             $permMap['view_pppoe_dashboard'] = true;
@@ -608,6 +610,7 @@ function ngwGetRadioLinkModulePermissionKeys() {
     return array(
         'view_ubiquiti_devices',
         'manage_ubiquiti_devices',
+        'manage_radio_link_script',
     );
 }
 
@@ -618,7 +621,7 @@ function ngwResolveResellerModuleAccess($reseller) {
     $perms = (is_array($reseller) && isset($reseller['permissions']) && is_array($reseller['permissions']))
         ? $reseller['permissions']
         : array();
-    $inferRl = !empty($perms['manage_radio_link']) || !empty($perms['view_ubiquiti_devices']) || !empty($perms['manage_ubiquiti_devices']);
+    $inferRl = !empty($perms['manage_radio_link']) || !empty($perms['view_ubiquiti_devices']) || !empty($perms['manage_ubiquiti_devices']) || !empty($perms['manage_radio_link_script']);
     if (is_array($reseller) && isset($reseller['module_access']) && is_array($reseller['module_access'])) {
         $hasRl = array_key_exists('radio_link', $reseller['module_access'])
             ? !empty($reseller['module_access']['radio_link'])
@@ -654,7 +657,7 @@ function ngwApplyResellerModuleGates($permMap, $moduleAccess = null, $mode = 'Cu
     $allowPppoe     = !empty($moduleAccess['pppoe']);
     $allowRadioLink = array_key_exists('radio_link', $moduleAccess)
         ? !empty($moduleAccess['radio_link'])
-        : (!empty($permMap['manage_radio_link']) || !empty($permMap['view_ubiquiti_devices']) || !empty($permMap['manage_ubiquiti_devices']));
+        : (!empty($permMap['manage_radio_link']) || !empty($permMap['view_ubiquiti_devices']) || !empty($permMap['manage_ubiquiti_devices']) || !empty($permMap['manage_radio_link_script']));
 
     $defaults = getDefaultPermissionGroupDefinitions();
     $fallbackMode = in_array($mode, array('Read', 'Write', 'Full', 'Reset Voucher'), true) ? $mode : 'Write';
@@ -1569,7 +1572,7 @@ function getAdminShortcutPermissionGroups() {
             'icon'     => 'fa-rss',
             'color'    => '#0ea5e9',
             'keys'     => array(
-                'manage_radio_link', 'view_ubiquiti_devices', 'manage_ubiquiti_devices'
+                'manage_radio_link', 'view_ubiquiti_devices', 'manage_ubiquiti_devices', 'manage_radio_link_script'
             ),
         ),
         'reseller' => array(
@@ -3224,6 +3227,10 @@ function isResetOnlyReseller() {
         'save_own_template',
         'publish_own_template',
         'restore_own_template',
+        'manage_radio_link',
+        'view_ubiquiti_devices',
+        'manage_ubiquiti_devices',
+        'manage_radio_link_script',
     );
     $perms = isset($_SESSION['mikhmon_permissions']) && is_array($_SESSION['mikhmon_permissions']) ? $_SESSION['mikhmon_permissions'] : array();
     foreach ($otherOperationalKeys as $k) {

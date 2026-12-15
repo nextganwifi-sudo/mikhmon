@@ -227,44 +227,47 @@ class VirtualRouterOS {
             ));
         }
 
-        // 4b. RouterOS API /ping (Used by Ubiquiti / Radio Link monitoring)
+        // 4b. RouterOS API /ping (Used by Ubiquiti / Radio Link & AP monitoring)
         if ($normCmd === '/ping') {
             $addr = isset($params['address']) ? trim((string)$params['address']) : '';
-            $cnt = isset($params['count']) ? max(1, min(10, (int)$params['count'])) : 2;
+            $cnt = isset($params['count']) ? max(1, min(10, (int)$params['count'])) : 3;
             if ($addr === '' || filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
                 return array(array('status' => 'invalid value for argument address', 'sent' => '0', 'received' => '0', 'packet-loss' => '100'));
             }
             $offlineIps = (isset($this->data['offline_ips']) && is_array($this->data['offline_ips'])) ? $this->data['offline_ips'] : array();
             $octets = explode('.', $addr);
             $lastOctet = isset($octets[3]) ? (int)$octets[3] : 0;
-            $isOffline = in_array($addr, $offlineIps, true) || ($lastOctet >= 250 && $lastOctet <= 254);
+            $isTimeout = in_array($addr, $offlineIps, true)
+                || strpos($addr, '192.0.2.') === 0
+                || strpos($addr, '10.255.255.') === 0
+                || ($lastOctet >= 250 && $lastOctet <= 254);
 
             $rows = array();
-            if ($isOffline) {
+            if ($isTimeout) {
                 for ($i = 0; $i < $cnt; $i++) {
                     $rows[] = array(
                         'seq' => (string)$i,
                         'host' => $addr,
                         'status' => 'timeout',
-                        'sent' => (string)($i + 1),
+                        'sent' => (string)$cnt,
                         'received' => '0',
                         'packet-loss' => '100',
                     );
                 }
                 return $rows;
             }
-            $baseMs = max(1, ($lastOctet % 9) + 2);
+            $hash = crc32($addr);
+            $baseMs = 2 + ($hash % 12);
             for ($i = 0; $i < $cnt; $i++) {
                 $ms = $baseMs + ($i % 2);
-                $us = (($lastOctet * 37 + $i * 113) % 900) + 50;
                 $rows[] = array(
                     'seq' => (string)$i,
                     'host' => $addr,
                     'size' => '56',
                     'ttl' => '64',
-                    'time' => $ms . 'ms' . $us . 'us',
-                    'sent' => (string)($i + 1),
-                    'received' => (string)($i + 1),
+                    'time' => $ms . 'ms',
+                    'sent' => (string)$cnt,
+                    'received' => (string)$cnt,
                     'packet-loss' => '0',
                     'avg-rtt' => $baseMs . 'ms',
                 );
@@ -275,103 +278,132 @@ class VirtualRouterOS {
         // 4c. RouterOS API /ip/neighbor/print (Ubiquiti & MikroTik L2 Discovery / CDP / LLDP)
         if ($normCmd === '/ip/neighbor/print') {
             return array(
-                array(
-                    'address' => '192.168.10.209',
-                    'mac-address' => '74:83:C2:41:2A:19',
-                    'platform' => 'Ubiquiti',
-                    'board' => 'LiteBeam 5AC Gen2',
-                    'version' => 'WA.ar934x.v8.7.11.46469.220201.1818',
-                    'uptime' => '14d06:22:15',
-                    'identity' => 'Selim-AP-Tower',
-                ),
+                array('.id' => '*N1', 'address' => '192.168.10.205', 'address4' => '192.168.10.205', 'mac-address' => '74:83:C2:10:20:05', 'platform' => 'Ubiquiti', 'board' => 'LiteBeam 5AC Gen2', 'version' => 'WA.ar934x.v8.7.11.46469.220201.1818', 'uptime' => '4d12h15m30s'),
+                array('.id' => '*N2', 'address' => '192.168.10.209', 'address4' => '192.168.10.209', 'mac-address' => 'F0:9F:C2:10:20:09', 'platform' => 'Ubiquiti', 'board' => 'Rocket 5AC Prism', 'version' => 'XC.qca955x.v8.7.12.47110.220512.1422', 'uptime' => '1w2d06h10m00s'),
+                array('.id' => '*N3', 'address' => '192.168.10.210', 'address4' => '192.168.10.210', 'mac-address' => '24:5A:4C:10:20:10', 'platform' => 'Ubiquiti', 'board' => 'PowerBeam 5AC 500', 'version' => 'WA.v8.7.5', 'uptime' => '3d05h20m10s'),
             );
         }
 
         // 4c2. RouterOS API /ip/arp/print (MAC addresses for Ubiquiti, TP-Link, MikroTik, Ruijie APs)
         if ($normCmd === '/ip/arp/print') {
             return array(
-                array('address' => '192.168.10.20', 'mac-address' => '74:83:C2:10:20:01', 'interface' => 'bridge1'),
-                array('address' => '192.168.10.21', 'mac-address' => '68:D7:9A:10:21:02', 'interface' => 'bridge1'),
-                array('address' => '192.168.10.22', 'mac-address' => '50:C7:BF:10:22:03', 'interface' => 'bridge1'),
-                array('address' => '192.168.10.25', 'mac-address' => 'B8:69:F4:10:25:04', 'interface' => 'bridge1'),
-                array('address' => '192.168.10.30', 'mac-address' => 'C0:06:C3:10:30:05', 'interface' => 'bridge1'),
-                array('address' => '192.168.10.209', 'mac-address' => '74:83:C2:41:2A:19', 'interface' => 'bridge1'),
+                array('.id' => '*A1', 'address' => '192.168.10.20', 'mac-address' => '74:83:C2:10:20:01', 'interface' => 'bridge1'),
+                array('.id' => '*A2', 'address' => '192.168.10.21', 'mac-address' => '68:D7:9A:10:21:02', 'interface' => 'bridge1'),
+                array('.id' => '*A3', 'address' => '192.168.10.22', 'mac-address' => '50:C7:BF:10:22:03', 'interface' => 'bridge1'),
+                array('.id' => '*A4', 'address' => '192.168.10.25', 'mac-address' => 'B8:69:F4:10:25:04', 'interface' => 'bridge1'),
+                array('.id' => '*A5', 'address' => '192.168.10.30', 'mac-address' => 'C0:06:C3:10:30:05', 'interface' => 'bridge1'),
+                array('.id' => '*A6', 'address' => '192.168.10.205', 'mac-address' => '74:83:C2:10:20:05', 'interface' => 'bridge1'),
+                array('.id' => '*A7', 'address' => '192.168.10.209', 'mac-address' => 'F0:9F:C2:10:20:09', 'interface' => 'bridge1'),
+                array('.id' => '*A8', 'address' => '192.168.10.210', 'mac-address' => '24:5A:4C:10:20:10', 'interface' => 'bridge1'),
+                array('.id' => '*A9', 'address' => '192.168.10.211', 'mac-address' => '74:83:C2:10:20:11', 'interface' => 'bridge1'),
+                array('.id' => '*AA', 'address' => '192.168.10.212', 'mac-address' => 'B4:FB:E4:10:20:12', 'interface' => 'bridge1'),
             );
         }
 
         // 4d. RouterOS API /tool/snmp-get & /tool/snmp-walk (Ubiquiti airOS & Multi-Vendor SNMP telemetry)
         if ($normCmd === '/tool/snmp-get' || $normCmd === '/tool/snmp-walk') {
             $addr = isset($params['address']) ? trim((string)$params['address']) : '';
-            $oid = isset($params['oid']) ? trim((string)$params['oid']) : '';
+            $comm = isset($params['community']) ? trim((string)$params['community']) : '';
+            $oid = isset($params['oid']) ? ltrim(trim((string)$params['oid']), '.') : '';
             if ($addr === '' || filter_var($addr, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
                 return array();
             }
             $octets = explode('.', $addr);
             $lastOctet = isset($octets[3]) ? (int)$octets[3] : 0;
             $offlineIps = (isset($this->data['offline_ips']) && is_array($this->data['offline_ips'])) ? $this->data['offline_ips'] : array();
-            if (in_array($addr, $offlineIps, true) || ($lastOctet >= 250 && $lastOctet <= 254)) {
+            if (in_array($addr, $offlineIps, true) || strpos($addr, '192.0.2.') === 0 || strpos($addr, '10.255.255.') === 0 || ($lastOctet >= 250 && $lastOctet <= 254)) {
                 return array();
             }
-            $models = array('LiteBeam 5AC Gen2', 'PowerBeam 5AC 500', 'NanoStation 5AC Loco', 'Rocket 5AC Prism Gen2', 'TP-Link EAP225-Outdoor');
-            $firmwares = array('WA.ar934x.v8.7.11.46469.220201.1818', 'XC.qca955x.v8.7.11.46469.220201.1818', 'XW.ar934x.v6.3.11.33389.220512.1100');
-            $model = $models[$lastOctet % count($models)];
-            $fw = $firmwares[$lastOctet % count($firmwares)];
-            $upDays = ($lastOctet % 21) + 3;
-            $upHrs = ($lastOctet * 5) % 24;
-            $upMin = ($lastOctet * 11) % 60;
-            $connDays = max(1, $upDays - 2);
-            $connSec = ($connDays * 86400) + (($upHrs % 12) * 3600) + ($upMin * 60) + 18;
-            $sig = -48 - ($lastOctet % 18);
-            $noise = -94 - ($lastOctet % 5);
-            $freq = 5180 + (($lastOctet % 12) * 20);
-            $txMbps = 240 + (($lastOctet % 6) * 30);
-            $rxMbps = 210 + (($lastOctet % 5) * 30);
-            $ccq = 94 + ($lastOctet % 6);
-            $modeCode = ($lastOctet % 2 === 0) ? '2' : '1'; // 2=AP, 1=Station
+            if ($comm !== '115511' && $comm !== 'public') {
+                return array();
+            }
 
-            if ($normCmd === '/tool/snmp-walk' && strpos($oid, '1.3.6.1.4.1.41112.1.4.7.1.15') === 0) {
+            $partialOnly = (substr($addr, -4) === '.212');
+            $isApMode = (substr($addr, -4) === '.209' || substr($addr, -4) === '.211');
+            $model = $isApMode ? 'Rocket 5AC Prism' : ($partialOnly ? 'NanoStation M5' : 'LiteBeam 5AC Gen2');
+            $fw = $isApMode ? 'XC.qca955x.v8.7.12' : ($partialOnly ? 'XW.ar934x.v6.3.6' : 'WA.ar934x.v8.7.11');
+
+            $oidTable = array(
+                '1.3.6.1.2.1.1.3.0' => array('type' => 'timeticks', 'value' => '41825400'),
+                '1.3.6.1.2.1.1.1.0' => array('type' => 'octet-string', 'value' => 'Linux 3.10.14 Ubiquiti ' . $model . ' ' . $fw),
+                '1.3.6.1.2.1.1.5.0' => array('type' => 'octet-string', 'value' => 'UBNT-' . substr($addr, strrpos($addr, '.') + 1)),
+                '1.2.840.10036.3.1.2.1.3.5' => array('type' => 'octet-string', 'value' => $model),
+                '1.2.840.10036.3.1.2.1.4.5' => array('type' => 'octet-string', 'value' => $fw),
+                '1.3.6.1.4.1.41112.1.4.1.1.2.1' => array('type' => 'integer', 'value' => $isApMode ? '2' : '1'),
+                '1.3.6.1.4.1.41112.1.4.1.1.4.1' => array('type' => 'integer', 'value' => $partialOnly ? '5745' : '5520'),
+                '1.3.6.1.4.1.41112.1.4.1.1.6.1' => array('type' => 'integer', 'value' => '23'),
+                '1.3.6.1.4.1.41112.1.4.1.1.7.1' => array('type' => 'integer', 'value' => '3400'),
+                '1.3.6.1.4.1.41112.1.4.5.1.2.1' => array('type' => 'octet-string', 'value' => 'NGW-BACKHAUL-5G'),
+                '1.3.6.1.4.1.41112.1.4.5.1.5.1' => array('type' => 'integer', 'value' => '-54'),
+                '1.3.6.1.4.1.41112.1.4.5.1.6.1' => array('type' => 'integer', 'value' => '38'),
+                '1.3.6.1.4.1.41112.1.4.5.1.7.1' => array('type' => 'integer', 'value' => '991'),
+                '1.3.6.1.4.1.41112.1.4.5.1.8.1' => array('type' => 'integer', 'value' => '-92'),
+                '1.3.6.1.4.1.41112.1.4.5.1.9.1' => array('type' => 'integer', 'value' => '390000000'),
+                '1.3.6.1.4.1.41112.1.4.5.1.10.1' => array('type' => 'integer', 'value' => '351000000'),
+                '1.3.6.1.4.1.41112.1.4.5.1.11.1' => array('type' => 'octet-string', 'value' => 'WPA2-AES'),
+                '1.3.6.1.4.1.41112.1.4.5.1.14.1' => array('type' => 'integer', 'value' => '40'),
+                '1.3.6.1.4.1.41112.1.4.5.1.15.1' => array('type' => 'integer', 'value' => $isApMode ? '2' : '1'),
+                '1.3.6.1.2.1.2.2.1.5.2' => array('type' => 'gauge', 'value' => '1000000000'),
+                '1.3.6.1.2.1.2.2.1.10.2' => array('type' => 'counter', 'value' => '1485291048'),
+                '1.3.6.1.2.1.2.2.1.16.2' => array('type' => 'counter', 'value' => '3920148201'),
+                '1.3.6.1.2.1.2.2.1.14.2' => array('type' => 'counter', 'value' => '0'),
+                '1.3.6.1.2.1.2.2.1.20.2' => array('type' => 'counter', 'value' => '2'),
+            );
+            if (!$partialOnly) {
+                $oidTable['1.3.6.1.4.1.10002.1.1.1.4.2.1.3.1'] = array('type' => 'integer', 'value' => '18');
+                $oidTable['1.3.6.1.4.1.10002.1.1.1.1.1.0'] = array('type' => 'integer', 'value' => '65536');
+                $oidTable['1.3.6.1.4.1.10002.1.1.1.1.2.0'] = array('type' => 'integer', 'value' => '38010');
+            }
+
+            if ($normCmd === '/tool/snmp-get') {
+                if (isset($oidTable[$oid])) {
+                    return array(array('oid' => $oid, 'type' => $oidTable[$oid]['type'], 'value' => $oidTable[$oid]['value']));
+                }
+                return array();
+            }
+
+            if ($oid === '1.3.6.1.2.1.2.2.1.2') {
                 return array(
-                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.15.1.1', 'type' => 'integer', 'value' => (string)$connSec),
+                    array('oid' => '1.3.6.1.2.1.2.2.1.2.1', 'type' => 'octet-string', 'value' => 'lo'),
+                    array('oid' => '1.3.6.1.2.1.2.2.1.2.2', 'type' => 'octet-string', 'value' => 'eth0'),
                 );
             }
-            if ($oid === '1.3.6.1.2.1.1.3.0') {
-                return array(array('oid' => $oid, 'type' => 'time-ticks', 'value' => sprintf('%dd%02d:%02d:15', $upDays, $upHrs, $upMin)));
-            }
-            if ($oid === '1.3.6.1.2.1.1.1.0') {
-                return array(array('oid' => $oid, 'type' => 'octet-string', 'value' => $model . ' ' . $fw));
-            }
-            if ($oid === '1.2.840.10036.3.1.2.1.3.5') {
-                return array(array('oid' => $oid, 'type' => 'octet-string', 'value' => $model));
-            }
-            if ($oid === '1.2.840.10036.3.1.2.1.4.5') {
-                return array(array('oid' => $oid, 'type' => 'octet-string', 'value' => $fw));
-            }
-            if ($oid === '1.3.6.1.4.1.41112.1.4.1.1.2.1') {
-                return array(array('oid' => $oid, 'type' => 'integer', 'value' => $modeCode));
-            }
-            if ($oid === '1.3.6.1.4.1.41112.1.4.5.1.2.1') {
-                return array(array('oid' => $oid, 'type' => 'octet-string', 'value' => 'NextGan-Backhaul-' . ($lastOctet % 5 + 1)));
-            }
-            if ($oid === '1.3.6.1.4.1.41112.1.4.1.1.4.1') {
-                return array(array('oid' => $oid, 'type' => 'integer', 'value' => (string)$freq));
-            }
-            if ($oid === '1.3.6.1.4.1.41112.1.4.5.1.5.1') {
-                return array(array('oid' => $oid, 'type' => 'integer', 'value' => (string)$sig));
-            }
-            if ($oid === '1.3.6.1.4.1.41112.1.4.5.1.8.1') {
-                return array(array('oid' => $oid, 'type' => 'integer', 'value' => (string)$noise));
-            }
-            if ($oid === '1.3.6.1.4.1.41112.1.4.5.1.9.1') {
-                return array(array('oid' => $oid, 'type' => 'integer', 'value' => (string)($txMbps * 1000000)));
-            }
-            if ($oid === '1.3.6.1.4.1.41112.1.4.5.1.10.1') {
-                return array(array('oid' => $oid, 'type' => 'integer', 'value' => (string)($rxMbps * 1000000)));
-            }
-            if ($oid === '1.3.6.1.4.1.41112.1.4.5.1.7.1') {
-                return array(array('oid' => $oid, 'type' => 'integer', 'value' => (string)$ccq));
-            }
-            if ($oid === '1.3.6.1.4.1.41112.1.4.5.1.15.1') {
-                return array(array('oid' => $oid, 'type' => 'integer', 'value' => ($modeCode === '2' ? '3' : '1')));
+            $staCols = array(
+                '1.3.6.1.4.1.41112.1.4.7.1.15' => array(
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.15.1.1', 'type' => 'timeticks', 'value' => '18420000'),
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.15.1.2', 'type' => 'timeticks', 'value' => '9640000'),
+                ),
+                '1.3.6.1.4.1.41112.1.4.7.1.1' => array(
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.1.1.1', 'type' => 'octet-string', 'value' => '74:83:C2:AA:BB:01'),
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.1.1.2', 'type' => 'octet-string', 'value' => '74:83:C2:AA:BB:02'),
+                ),
+                '1.3.6.1.4.1.41112.1.4.7.1.3' => array(
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.3.1.1', 'type' => 'integer', 'value' => '-54'),
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.3.1.2', 'type' => 'integer', 'value' => '-59'),
+                ),
+                '1.3.6.1.4.1.41112.1.4.7.1.4' => array(
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.4.1.1', 'type' => 'integer', 'value' => '-92'),
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.4.1.2', 'type' => 'integer', 'value' => '-91'),
+                ),
+                '1.3.6.1.4.1.41112.1.4.7.1.5' => array(
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.5.1.1', 'type' => 'integer', 'value' => '3400'),
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.5.1.2', 'type' => 'integer', 'value' => '5100'),
+                ),
+                '1.3.6.1.4.1.41112.1.4.7.1.10' => array(
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.10.1.1', 'type' => 'ipaddress', 'value' => '192.168.10.205'),
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.10.1.2', 'type' => 'ipaddress', 'value' => '192.168.10.210'),
+                ),
+                '1.3.6.1.4.1.41112.1.4.7.1.11' => array(
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.11.1.1', 'type' => 'integer', 'value' => '390000000'),
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.11.1.2', 'type' => 'integer', 'value' => '312000000'),
+                ),
+                '1.3.6.1.4.1.41112.1.4.7.1.12' => array(
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.12.1.1', 'type' => 'integer', 'value' => '351000000'),
+                    array('oid' => '1.3.6.1.4.1.41112.1.4.7.1.12.1.2', 'type' => 'integer', 'value' => '292000000'),
+                ),
+            );
+            if (isset($staCols[$oid])) {
+                return $isApMode ? $staCols[$oid] : array($staCols[$oid][0]);
             }
             return array();
         }
@@ -970,6 +1002,42 @@ class VirtualRouterOS {
             $this->data['scripts'][] = $new;
             $this->saveData();
             return array(array('ret' => $new['.id']));
+        }
+
+        if ($normCmd === '/system/script/set') {
+            $id = isset($params['.id']) ? (string)$params['.id'] : (isset($params['numbers']) ? (string)$params['numbers'] : '');
+            foreach ($this->data['scripts'] as &$sc) {
+                if ((isset($sc['.id']) && $sc['.id'] === $id) || (isset($params['name']) && isset($sc['name']) && $sc['name'] === $params['name'])) {
+                    foreach ($params as $k => $v) {
+                        if ($k !== '.id' && $k !== 'numbers') {
+                            $sc[$k] = $v;
+                        }
+                    }
+                }
+            }
+            $this->saveData();
+            return array();
+        }
+
+        if ($normCmd === '/system/script/remove') {
+            $id = isset($params['.id']) ? (string)$params['.id'] : (isset($params['numbers']) ? (string)$params['numbers'] : '');
+            $this->data['scripts'] = array_values(array_filter($this->data['scripts'], function ($item) use ($id) {
+                return !isset($item['.id']) || $item['.id'] !== $id;
+            }));
+            $this->saveData();
+            return array();
+        }
+
+        if ($normCmd === '/system/script/run') {
+            $id = isset($params['.id']) ? (string)$params['.id'] : (isset($params['numbers']) ? (string)$params['numbers'] : '');
+            foreach ($this->data['scripts'] as &$sc) {
+                if (isset($sc['.id']) && $sc['.id'] === $id) {
+                    $sc['run-count'] = (isset($sc['run-count']) ? (int)$sc['run-count'] : 0) + 1;
+                    $sc['last-started'] = date('M/d/Y H:i:s');
+                }
+            }
+            $this->saveData();
+            return array();
         }
 
         // 12. Logs

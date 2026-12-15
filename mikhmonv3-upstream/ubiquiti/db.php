@@ -1,10 +1,13 @@
 <?php
 /*
- * NextGan WiFi Solution — Ubiquiti Device Management / Radio Link Monitoring
- * Dual-backend storage & monitoring state machine:
- *   - Uses SQLite (PDO pdo_sqlite) when installed in PHP
- *   - Automatically falls back to atomic flock-locked JSON storage (data/ubiquiti_monitor.json)
- *     when pdo_sqlite is not installed on the server (zero extra PHP extensions required).
+ * NextGan WiFi Solution — Advanced Radio Link & Access Point Monitoring Storage
+ * Dual-backend persistence & on-demand telemetry state machine:
+ *   - Primary: SQLite (PDO pdo_sqlite) with automatic schema migration
+ *   - Fallback: Atomic flock-locked JSON storage (data/ubiquiti_monitor.json)
+ *
+ * Security rule: SNMP community strings are NEVER returned by public/enriched
+ * list/detail/script getters unless $includeSecret = true is passed server-side
+ * exclusively for RouterOS API execution.
  */
 
 if (isset($_SERVER['SCRIPT_FILENAME']) && realpath($_SERVER['SCRIPT_FILENAME']) === realpath(__FILE__)) {
@@ -20,6 +23,14 @@ function ngwUbntNormalizeCategory($raw) {
         return 'ap';
     }
     return 'radio_link';
+}
+
+function ngwUbntNormalizeSnmpVersion($raw) {
+    $v = strtolower(trim((string)$raw));
+    if ($v === '2' || $v === '2c' || $v === 'v2' || $v === 'v2c') {
+        return '2c';
+    }
+    return '1';
 }
 
 function ngwUbntDataDir() {
@@ -146,7 +157,9 @@ function ngwUbntEnsureSchema(PDO $pdo) {
             description TEXT NOT NULL DEFAULT '',
             web_scheme TEXT NOT NULL DEFAULT 'http',
             web_port INTEGER NOT NULL DEFAULT 80,
-            snmp_community TEXT NOT NULL DEFAULT 'public',
+            snmp_community TEXT NOT NULL DEFAULT '115511',
+            snmp_version TEXT NOT NULL DEFAULT '1',
+            manual_model TEXT NOT NULL DEFAULT '',
             is_enabled INTEGER NOT NULL DEFAULT 1,
             current_status TEXT NOT NULL DEFAULT 'unknown',
             consecutive_failures INTEGER NOT NULL DEFAULT 0,
@@ -156,6 +169,7 @@ function ngwUbntEnsureSchema(PDO $pdo) {
             last_disconnected_at INTEGER NULL,
             observed_state_since INTEGER NULL,
             last_observed_at INTEGER NULL,
+            last_successful_at INTEGER NULL,
             last_downtime_seconds INTEGER NULL,
             previous_uptime_seconds INTEGER NULL,
             mac_address TEXT NOT NULL DEFAULT '',
@@ -167,22 +181,36 @@ function ngwUbntEnsureSchema(PDO $pdo) {
             radio_mode TEXT NOT NULL DEFAULT '',
             ssid TEXT NOT NULL DEFAULT '',
             frequency_mhz INTEGER NULL,
+            channel_width_mhz INTEGER NULL,
+            security_mode TEXT NOT NULL DEFAULT '',
             signal_dbm INTEGER NULL,
+            rssi_dbm INTEGER NULL,
             noise_floor_dbm INTEGER NULL,
+            tx_power_dbm INTEGER NULL,
+            distance_meters INTEGER NULL,
             tx_rate_mbps REAL NULL,
             rx_rate_mbps REAL NULL,
             ccq_percent INTEGER NULL,
             connected_stations INTEGER NULL,
+            stations_json TEXT NOT NULL DEFAULT '[]',
+            lan_speed_mbps INTEGER NULL,
+            rx_bytes INTEGER NULL,
+            tx_bytes INTEGER NULL,
+            lan_errors INTEGER NULL,
+            cpu_percent INTEGER NULL,
+            memory_percent INTEGER NULL,
             telemetry_source TEXT NOT NULL DEFAULT '',
             telemetry_updated_at INTEGER NULL,
             telemetry_attempt_at INTEGER NULL,
+            collection_error TEXT NOT NULL DEFAULT '',
+            snapshot_json TEXT NOT NULL DEFAULT '{}',
             created_at INTEGER NOT NULL,
             updated_at INTEGER NOT NULL,
             UNIQUE(router_id, ip_address)
         );
     ");
 
-    // Non-destructive column migration for pre-existing SQLite databases
+    // Non-destructive column migration for existing SQLite databases
     $existingCols = array();
     $colStmt = $pdo->query("PRAGMA table_info(ubnt_devices)");
     if ($colStmt) {
@@ -194,7 +222,10 @@ function ngwUbntEnsureSchema(PDO $pdo) {
     }
     $extraCols = array(
         'category' => "TEXT NOT NULL DEFAULT 'radio_link'",
-        'snmp_community' => "TEXT NOT NULL DEFAULT 'public'",
+        'snmp_community' => "TEXT NOT NULL DEFAULT '115511'",
+        'snmp_version' => "TEXT NOT NULL DEFAULT '1'",
+        'manual_model' => "TEXT NOT NULL DEFAULT ''",
+        'last_successful_at' => 'INTEGER NULL',
         'mac_address' => "TEXT NOT NULL DEFAULT ''",
         'vendor' => "TEXT NOT NULL DEFAULT ''",
         'device_model' => "TEXT NOT NULL DEFAULT ''",
@@ -204,15 +235,29 @@ function ngwUbntEnsureSchema(PDO $pdo) {
         'radio_mode' => "TEXT NOT NULL DEFAULT ''",
         'ssid' => "TEXT NOT NULL DEFAULT ''",
         'frequency_mhz' => 'INTEGER NULL',
+        'channel_width_mhz' => 'INTEGER NULL',
+        'security_mode' => "TEXT NOT NULL DEFAULT ''",
         'signal_dbm' => 'INTEGER NULL',
+        'rssi_dbm' => 'INTEGER NULL',
         'noise_floor_dbm' => 'INTEGER NULL',
+        'tx_power_dbm' => 'INTEGER NULL',
+        'distance_meters' => 'INTEGER NULL',
         'tx_rate_mbps' => 'REAL NULL',
         'rx_rate_mbps' => 'REAL NULL',
         'ccq_percent' => 'INTEGER NULL',
         'connected_stations' => 'INTEGER NULL',
+        'stations_json' => "TEXT NOT NULL DEFAULT '[]'",
+        'lan_speed_mbps' => 'INTEGER NULL',
+        'rx_bytes' => 'INTEGER NULL',
+        'tx_bytes' => 'INTEGER NULL',
+        'lan_errors' => 'INTEGER NULL',
+        'cpu_percent' => 'INTEGER NULL',
+        'memory_percent' => 'INTEGER NULL',
         'telemetry_source' => "TEXT NOT NULL DEFAULT ''",
         'telemetry_updated_at' => 'INTEGER NULL',
         'telemetry_attempt_at' => 'INTEGER NULL',
+        'collection_error' => "TEXT NOT NULL DEFAULT ''",
+        'snapshot_json' => "TEXT NOT NULL DEFAULT '{}'",
     );
     foreach ($extraCols as $colName => $colDef) {
         if (!isset($existingCols[$colName])) {
@@ -220,7 +265,7 @@ function ngwUbntEnsureSchema(PDO $pdo) {
         }
     }
 
-    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_ubnt_devices_router ON ubnt_devices(router_id, name);");
+    $pdo->exec("CREATE INDEX IF NOT EXISTS idx_ubnt_devices_router ON ubnt_devices(router_id, category, name);");
 
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS ubnt_connection_events (
@@ -241,8 +286,25 @@ function ngwUbntEnsureSchema(PDO $pdo) {
     $pdo->exec("
         CREATE TABLE IF NOT EXISTS ubnt_router_settings (
             router_id TEXT PRIMARY KEY,
-            poll_interval_seconds INTEGER NOT NULL DEFAULT 10,
-            failure_threshold INTEGER NOT NULL DEFAULT 3,
+            poll_interval_seconds INTEGER NOT NULL DEFAULT 30,
+            failure_threshold INTEGER NOT NULL DEFAULT 1,
+            updated_at INTEGER NOT NULL
+        );
+    ");
+
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS ubnt_script_configs (
+            router_id TEXT PRIMARY KEY,
+            common_snmp_community TEXT NOT NULL DEFAULT '115511',
+            snmp_version TEXT NOT NULL DEFAULT '1',
+            manual_ips_json TEXT NOT NULL DEFAULT '[]',
+            script_name TEXT NOT NULL DEFAULT 'NGW-RadioLink-Collector',
+            installed INTEGER NOT NULL DEFAULT 0,
+            last_generated_at INTEGER NULL,
+            last_installed_at INTEGER NULL,
+            last_synced_at INTEGER NULL,
+            last_status TEXT NOT NULL DEFAULT '',
+            last_message TEXT NOT NULL DEFAULT '',
             updated_at INTEGER NOT NULL
         );
     ");
@@ -259,6 +321,7 @@ function ngwUbntDefaultJsonState() {
         'devices' => array(),
         'events' => array(),
         'router_settings' => array(),
+        'script_configs' => array(),
     );
 }
 
@@ -273,6 +336,7 @@ function ngwUbntNormalizeJsonState($decoded) {
         'devices' => (isset($decoded['devices']) && is_array($decoded['devices'])) ? array_values($decoded['devices']) : array(),
         'events' => (isset($decoded['events']) && is_array($decoded['events'])) ? array_values($decoded['events']) : array(),
         'router_settings' => (isset($decoded['router_settings']) && is_array($decoded['router_settings'])) ? $decoded['router_settings'] : array(),
+        'script_configs' => (isset($decoded['script_configs']) && is_array($decoded['script_configs'])) ? $decoded['script_configs'] : array(),
     );
     foreach ($state['devices'] as &$d) {
         if (isset($d['id']) && (int)$d['id'] >= $state['next_device_id']) {
@@ -280,7 +344,10 @@ function ngwUbntNormalizeJsonState($decoded) {
         }
         if (!isset($d['category'])) $d['category'] = 'radio_link';
         $d['category'] = ngwUbntNormalizeCategory($d['category']);
-        if (!isset($d['snmp_community'])) $d['snmp_community'] = 'public';
+        if (!isset($d['snmp_community'])) $d['snmp_community'] = '115511';
+        if (!isset($d['snmp_version'])) $d['snmp_version'] = '1';
+        if (!isset($d['manual_model'])) $d['manual_model'] = '';
+        if (!array_key_exists('last_successful_at', $d)) $d['last_successful_at'] = null;
         if (!isset($d['mac_address'])) $d['mac_address'] = '';
         if (!isset($d['vendor'])) $d['vendor'] = '';
         if (!isset($d['device_model'])) $d['device_model'] = '';
@@ -290,15 +357,29 @@ function ngwUbntNormalizeJsonState($decoded) {
         if (!isset($d['radio_mode'])) $d['radio_mode'] = '';
         if (!isset($d['ssid'])) $d['ssid'] = '';
         if (!array_key_exists('frequency_mhz', $d)) $d['frequency_mhz'] = null;
+        if (!array_key_exists('channel_width_mhz', $d)) $d['channel_width_mhz'] = null;
+        if (!isset($d['security_mode'])) $d['security_mode'] = '';
         if (!array_key_exists('signal_dbm', $d)) $d['signal_dbm'] = null;
+        if (!array_key_exists('rssi_dbm', $d)) $d['rssi_dbm'] = null;
         if (!array_key_exists('noise_floor_dbm', $d)) $d['noise_floor_dbm'] = null;
+        if (!array_key_exists('tx_power_dbm', $d)) $d['tx_power_dbm'] = null;
+        if (!array_key_exists('distance_meters', $d)) $d['distance_meters'] = null;
         if (!array_key_exists('tx_rate_mbps', $d)) $d['tx_rate_mbps'] = null;
         if (!array_key_exists('rx_rate_mbps', $d)) $d['rx_rate_mbps'] = null;
         if (!array_key_exists('ccq_percent', $d)) $d['ccq_percent'] = null;
         if (!array_key_exists('connected_stations', $d)) $d['connected_stations'] = null;
+        if (!isset($d['stations_json'])) $d['stations_json'] = '[]';
+        if (!array_key_exists('lan_speed_mbps', $d)) $d['lan_speed_mbps'] = null;
+        if (!array_key_exists('rx_bytes', $d)) $d['rx_bytes'] = null;
+        if (!array_key_exists('tx_bytes', $d)) $d['tx_bytes'] = null;
+        if (!array_key_exists('lan_errors', $d)) $d['lan_errors'] = null;
+        if (!array_key_exists('cpu_percent', $d)) $d['cpu_percent'] = null;
+        if (!array_key_exists('memory_percent', $d)) $d['memory_percent'] = null;
         if (!isset($d['telemetry_source'])) $d['telemetry_source'] = '';
         if (!array_key_exists('telemetry_updated_at', $d)) $d['telemetry_updated_at'] = null;
         if (!array_key_exists('telemetry_attempt_at', $d)) $d['telemetry_attempt_at'] = null;
+        if (!isset($d['collection_error'])) $d['collection_error'] = '';
+        if (!isset($d['snapshot_json'])) $d['snapshot_json'] = '{}';
     }
     unset($d);
     foreach ($state['events'] as $ev) {
@@ -312,18 +393,18 @@ function ngwUbntNormalizeJsonState($decoded) {
 function ngwUbntJsonWriteState($jsonPath, array $state) {
     $encoded = json_encode($state, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     if ($encoded === false) {
-        throw new RuntimeException('Failed to encode Ubiquiti storage state.');
+        throw new RuntimeException('Failed to encode monitoring storage state.');
     }
     $tmpPath = $jsonPath . '.tmp.' . getmypid() . '.' . mt_rand(1000, 9999);
     if (@file_put_contents($tmpPath, $encoded, LOCK_EX) === false) {
         @unlink($tmpPath);
-        throw new RuntimeException('Failed to write Ubiquiti storage file.');
+        throw new RuntimeException('Failed to write monitoring storage file.');
     }
     @chmod($tmpPath, 0640);
     if (!@rename($tmpPath, $jsonPath)) {
         if (@file_put_contents($jsonPath, $encoded, LOCK_EX) === false) {
             @unlink($tmpPath);
-            throw new RuntimeException('Failed to update Ubiquiti storage file.');
+            throw new RuntimeException('Failed to update monitoring storage file.');
         }
         @unlink($tmpPath);
     }
@@ -353,11 +434,11 @@ function ngwUbntJsonMutate(array $store, $callback) {
     $jsonPath = isset($store['path']) ? $store['path'] : ngwUbntJsonPath();
     $fp = @fopen($lockPath, 'c+');
     if (!$fp) {
-        throw new RuntimeException('Unable to open Ubiquiti storage lock file.');
+        throw new RuntimeException('Unable to open monitoring storage lock file.');
     }
     if (!@flock($fp, LOCK_EX)) {
         @fclose($fp);
-        throw new RuntimeException('Unable to lock Ubiquiti storage file.');
+        throw new RuntimeException('Unable to lock monitoring storage file.');
     }
     try {
         $raw = is_file($jsonPath) ? @file_get_contents($jsonPath) : '';
@@ -429,7 +510,7 @@ function ngwUbntJsonAppendEvent(array &$state, $routerId, $deviceId, $eventType,
 }
 
 /* =========================================================================
- * Shared formatting, validation, telemetry parsers & enrichment helpers
+ * Formatting, validation, telemetry parsers & sanitization
  * ========================================================================= */
 
 function ngwUbntFormatDuration($seconds) {
@@ -456,12 +537,6 @@ function ngwUbntFormatDuration($seconds) {
     return implode(' ', $parts);
 }
 
-/**
- * Parse RouterOS / SNMP duration strings into integer seconds.
- * Handles:
- *   - RouterOS compact: "2w3d4h5m6s", "12d04:32:10", "3d 14:22:08.50", "04:12:30"
- *   - Numeric seconds or SNMP timeticks (centiseconds when $type === 'timeticks' and numeric)
- */
 function ngwUbntParseDurationToSeconds($raw, $type = '') {
     $s = trim((string)$raw);
     if ($s === '') {
@@ -469,7 +544,6 @@ function ngwUbntParseDurationToSeconds($raw, $type = '') {
     }
     $lowType = strtolower(trim((string)$type));
 
-    // Format: "2w3d 04:12:05.00" or "12d04:32:10" or "04:32:10"
     if (preg_match('/^(?:(\d+)w)?\s*(?:(\d+)d)?\s*(\d{1,2}):(\d{2}):(\d{2})(?:\.\d+)?$/i', $s, $m)) {
         $w = isset($m[1]) && $m[1] !== '' ? (int)$m[1] : 0;
         $d = isset($m[2]) && $m[2] !== '' ? (int)$m[2] : 0;
@@ -479,7 +553,6 @@ function ngwUbntParseDurationToSeconds($raw, $type = '') {
         return ($w * 604800) + ($d * 86400) + ($h * 3600) + ($min * 60) + $sec;
     }
 
-    // Format: "2w3d4h5m6s" (RouterOS uptime style)
     if (preg_match('/^(?:(\d+)w)?(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/i', $s, $m)
         && (($m[1] ?? '') !== '' || ($m[2] ?? '') !== '' || ($m[3] ?? '') !== '' || ($m[4] ?? '') !== '' || ($m[5] ?? '') !== '')) {
         $w = !empty($m[1]) ? (int)$m[1] : 0;
@@ -490,7 +563,6 @@ function ngwUbntParseDurationToSeconds($raw, $type = '') {
         return ($w * 604800) + ($d * 86400) + ($h * 3600) + ($min * 60) + $sec;
     }
 
-    // Pure numeric value
     if (preg_match('/^\d+(?:\.\d+)?$/', $s)) {
         $val = (float)$s;
         if (strpos($lowType, 'timetick') !== false || strpos($lowType, 'time-tick') !== false) {
@@ -502,9 +574,6 @@ function ngwUbntParseDurationToSeconds($raw, $type = '') {
     return null;
 }
 
-/**
- * Clean Ubiquiti airOS firmware strings (e.g. "WA.ar934x.v8.7.11.46469.220201.1818" -> "WA.v8.7.11")
- */
 function ngwUbntCleanFirmwareString($raw) {
     $s = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)$raw));
     if ($s === '') {
@@ -516,8 +585,8 @@ function ngwUbntCleanFirmwareString($raw) {
     if (preg_match('/([A-Z]{2,4}\.v[0-9]+(?:\.[0-9]+)+)/i', $s, $m)) {
         return $m[1];
     }
-    if (strlen($s) > 64) {
-        $s = substr($s, 0, 64);
+    if (strlen($s) > 80) {
+        $s = substr($s, 0, 80);
     }
     return $s;
 }
@@ -533,11 +602,11 @@ function ngwUbntCleanModelString($raw) {
     return $s;
 }
 
-function ngwUbntSanitizeSnmpCommunity($raw) {
+function ngwUbntSanitizeSnmpCommunity($raw, $default = '115511') {
     $s = trim((string)$raw);
     $s = preg_replace('/[^\x21-\x7E]/', '', $s);
     if ($s === '') {
-        return 'public';
+        return $default;
     }
     if (strlen($s) > 64) {
         $s = substr($s, 0, 64);
@@ -545,7 +614,7 @@ function ngwUbntSanitizeSnmpCommunity($raw) {
     return $s;
 }
 
-function ngwUbntValidateDeviceInput($name, $ip, $description, $webScheme = 'http', $webPort = 80, $snmpCommunity = 'public', $category = 'radio_link') {
+function ngwUbntValidateDeviceInput($name, $ip, $description, $webScheme = 'http', $webPort = 80, $snmpCommunity = '115511', $category = 'radio_link', $snmpVersion = '1', $manualModel = '') {
     $cleanName = trim(preg_replace('/\s+/', ' ', (string)$name));
     $cleanIp = trim((string)$ip);
     $cleanDesc = trim((string)$description);
@@ -557,8 +626,10 @@ function ngwUbntValidateDeviceInput($name, $ip, $description, $webScheme = 'http
     if ($portInt <= 0 || $portInt > 65535) {
         $portInt = ($cleanScheme === 'https') ? 443 : 80;
     }
-    $cleanCommunity = ngwUbntSanitizeSnmpCommunity($snmpCommunity);
     $cleanCategory = ngwUbntNormalizeCategory($category);
+    $cleanCommunity = ($cleanCategory === 'ap') ? '' : ngwUbntSanitizeSnmpCommunity($snmpCommunity, '115511');
+    $cleanSnmpVer = ($cleanCategory === 'ap') ? '1' : ngwUbntNormalizeSnmpVersion($snmpVersion);
+    $cleanManualModel = ($cleanCategory === 'ap') ? '' : ngwUbntCleanModelString($manualModel);
 
     if ($cleanName === '') {
         return array('ok' => false, 'error' => 'Device Name is required.');
@@ -567,7 +638,7 @@ function ngwUbntValidateDeviceInput($name, $ip, $description, $webScheme = 'http
         return array('ok' => false, 'error' => 'Device Name must be 80 characters or fewer.');
     }
     if ($cleanIp === '' || filter_var($cleanIp, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
-        return array('ok' => false, 'error' => 'Please enter a valid IPv4 address (e.g. 192.168.1.20).');
+        return array('ok' => false, 'error' => 'Please enter a valid IPv4 address (e.g. 192.168.10.205).');
     }
     if (function_exists('mb_strlen') ? mb_strlen($cleanDesc, 'UTF-8') > 255 : strlen($cleanDesc) > 255) {
         return array('ok' => false, 'error' => 'Description must be 255 characters or fewer.');
@@ -582,6 +653,8 @@ function ngwUbntValidateDeviceInput($name, $ip, $description, $webScheme = 'http
         'web_scheme' => $cleanScheme,
         'web_port' => $portInt,
         'snmp_community' => $cleanCommunity,
+        'snmp_version' => $cleanSnmpVer,
+        'manual_model' => $cleanManualModel,
     );
 }
 
@@ -601,67 +674,98 @@ function ngwUbntGapThresholdSeconds($pollIntervalSeconds) {
     return max((int)round($pollIntervalSeconds * 3.0), 45);
 }
 
+function ngwUbntDecodeJsonArray($raw, $default = array()) {
+    if (is_array($raw)) {
+        return $raw;
+    }
+    if (!is_string($raw) || trim($raw) === '') {
+        return $default;
+    }
+    $dec = @json_decode($raw, true);
+    return is_array($dec) ? $dec : $default;
+}
+
+/**
+ * Enrich a stored DB/JSON row for frontend JSON responses.
+ * CRITICAL SECURITY INVARIANT: NEVER includes `snmp_community` in output!
+ */
 function ngwUbntEnrichDeviceRow(array $row, $pollIntervalSeconds, $failureThreshold, $now = null) {
     if ($now === null) {
         $now = time();
     }
+    $category = ngwUbntNormalizeCategory(isset($row['category']) ? $row['category'] : 'radio_link');
+    $isAp = ($category === 'ap');
     $isEnabled = ((int)$row['is_enabled']) === 1;
     $status = $isEnabled ? (string)$row['current_status'] : 'disabled';
     $lastObserved = (isset($row['last_observed_at']) && $row['last_observed_at'] !== null && $row['last_observed_at'] !== '') ? (int)$row['last_observed_at'] : null;
+    $lastSuccessful = (isset($row['last_successful_at']) && $row['last_successful_at'] !== null && $row['last_successful_at'] !== '') ? (int)$row['last_successful_at'] : null;
     $observedSince = (isset($row['observed_state_since']) && $row['observed_state_since'] !== null && $row['observed_state_since'] !== '') ? (int)$row['observed_state_since'] : null;
-    $gapThreshold = ngwUbntGapThresholdSeconds($pollIntervalSeconds);
-    $isStaleObservation = ($isEnabled && $lastObserved !== null && ($now - $lastObserved) > $gapThreshold);
 
     $verifiedWindowSeconds = null;
     if ($isEnabled && $observedSince !== null && $lastObserved !== null) {
-        $windowEnd = $isStaleObservation ? $lastObserved : $now;
-        $verifiedWindowSeconds = max(0, $windowEnd - $observedSince);
+        $verifiedWindowSeconds = max(0, $now - $observedSince);
     }
 
     $currentUptimeSec = ($status === 'online') ? $verifiedWindowSeconds : null;
     $currentDowntimeSec = ($status === 'offline') ? $verifiedWindowSeconds : null;
 
-    // Live advancing hardware uptime & AP<->Station link time while online and fresh
     $teleUpdatedAt = (isset($row['telemetry_updated_at']) && $row['telemetry_updated_at'] !== null && $row['telemetry_updated_at'] !== '') ? (int)$row['telemetry_updated_at'] : null;
     $rawDeviceUptime = (isset($row['device_uptime_seconds']) && $row['device_uptime_seconds'] !== null && $row['device_uptime_seconds'] !== '') ? (int)$row['device_uptime_seconds'] : null;
     $rawLinkUptime = (isset($row['link_uptime_seconds']) && $row['link_uptime_seconds'] !== null && $row['link_uptime_seconds'] !== '') ? (int)$row['link_uptime_seconds'] : null;
 
-    $liveDeviceUptime = $rawDeviceUptime;
-    $liveLinkUptime = $rawLinkUptime;
-    if ($status === 'online' && !$isStaleObservation && $teleUpdatedAt !== null) {
-        $drift = max(0, min(180, $now - $teleUpdatedAt));
-        if ($liveDeviceUptime !== null) {
-            $liveDeviceUptime += $drift;
-        }
-        if ($liveLinkUptime !== null) {
-            $liveLinkUptime += $drift;
-        }
-    } elseif ($status === 'offline' || !$isEnabled) {
+    // For Access Point (Ping-Only), strictly clear all radio-only telemetry from output
+    if ($isAp) {
+        $stations = array();
+        $macAddr = '';
+        $vendorStr = '';
+        $devModelStr = '';
+        $manualModel = '';
+        $fwVerStr = '';
         $liveDeviceUptime = null;
         $liveLinkUptime = null;
+    } else {
+        $liveDeviceUptime = ($status === 'offline' || !$isEnabled) ? null : $rawDeviceUptime;
+        $liveLinkUptime = ($status === 'offline' || !$isEnabled) ? null : $rawLinkUptime;
+        $macAddr = isset($row['mac_address']) ? ngwUbntNormalizeMac((string)$row['mac_address']) : '';
+        $manualModel = isset($row['manual_model']) ? ngwUbntCleanModelString((string)$row['manual_model']) : '';
+        $devModelStr = isset($row['device_model']) ? ngwUbntCleanModelString((string)$row['device_model']) : '';
+        if ($devModelStr === '' && $manualModel !== '') {
+            $devModelStr = $manualModel;
+        }
+        $fwVerStr = isset($row['firmware_version']) ? (string)$row['firmware_version'] : '';
+        $vendorStr = isset($row['vendor']) ? trim((string)$row['vendor']) : '';
+        if ($vendorStr === '' && $macAddr !== '') {
+            $vendorStr = ngwUbntLookupMacVendor($macAddr);
+        }
+        if ($vendorStr === '' && ($devModelStr !== '' || $fwVerStr !== '')) {
+            $vendorStr = ngwUbntDetectVendorFromText($devModelStr . ' ' . $fwVerStr);
+        }
+        $stations = ngwUbntDecodeJsonArray(isset($row['stations_json']) ? $row['stations_json'] : '[]', array());
     }
 
-    $macAddr = isset($row['mac_address']) ? ngwUbntNormalizeMac((string)$row['mac_address']) : '';
-    $devModelStr = isset($row['device_model']) ? (string)$row['device_model'] : '';
-    $fwVerStr = isset($row['firmware_version']) ? (string)$row['firmware_version'] : '';
-    $vendorStr = isset($row['vendor']) ? trim((string)$row['vendor']) : '';
-    if ($vendorStr === '' && $macAddr !== '') {
-        $vendorStr = ngwUbntLookupMacVendor($macAddr);
-    }
-    if ($vendorStr === '' && ($devModelStr !== '' || $fwVerStr !== '')) {
-        $vendorStr = ngwUbntDetectVendorFromText($devModelStr . ' ' . $fwVerStr);
-    }
+    $hasCommunity = !$isAp && isset($row['snmp_community']) && trim((string)$row['snmp_community']) !== '';
+    $snmpVer = $isAp ? null : ngwUbntNormalizeSnmpVersion(isset($row['snmp_version']) ? $row['snmp_version'] : '1');
+    $intOrNull = function ($key) use ($row, $isAp) {
+        if ($isAp) return null;
+        return (isset($row[$key]) && $row[$key] !== null && $row[$key] !== '' && is_numeric($row[$key])) ? (int)$row[$key] : null;
+    };
+    $floatOrNull = function ($key, $prec = 1) use ($row, $isAp) {
+        if ($isAp) return null;
+        return (isset($row[$key]) && $row[$key] !== null && $row[$key] !== '' && is_numeric($row[$key])) ? round((float)$row[$key], $prec) : null;
+    };
 
     return array(
         'id' => (int)$row['id'],
         'router_id' => (string)$row['router_id'],
         'name' => (string)$row['name'],
         'ip_address' => (string)$row['ip_address'],
-        'category' => ngwUbntNormalizeCategory(isset($row['category']) ? $row['category'] : 'radio_link'),
+        'category' => $category,
         'description' => (string)$row['description'],
         'web_scheme' => (string)$row['web_scheme'],
         'web_port' => (int)$row['web_port'],
-        'snmp_community' => isset($row['snmp_community']) && $row['snmp_community'] !== '' ? (string)$row['snmp_community'] : 'public',
+        'has_snmp_community' => $hasCommunity,
+        'snmp_version' => $snmpVer,
+        'manual_model' => $manualModel,
         'web_url' => ngwUbntBuildWebUrl((string)$row['web_scheme'], (string)$row['ip_address'], (int)$row['web_port']),
         'is_enabled' => $isEnabled,
         'current_status' => $status,
@@ -673,8 +777,8 @@ function ngwUbntEnrichDeviceRow(array $row, $pollIntervalSeconds, $failureThresh
         'last_disconnected_at' => (isset($row['last_disconnected_at']) && $row['last_disconnected_at'] !== null && $row['last_disconnected_at'] !== '') ? (int)$row['last_disconnected_at'] : null,
         'observed_state_since' => $observedSince,
         'last_observed_at' => $lastObserved,
-        'is_stale_observation' => $isStaleObservation,
-        'unmonitored_elapsed_seconds' => $isStaleObservation ? max(0, $now - $lastObserved) : 0,
+        'last_successful_at' => $lastSuccessful,
+        'collection_error' => isset($row['collection_error']) ? (string)$row['collection_error'] : '',
         'current_uptime_seconds' => $currentUptimeSec,
         'current_downtime_seconds' => $currentDowntimeSec,
         'previous_uptime_seconds' => (isset($row['previous_uptime_seconds']) && $row['previous_uptime_seconds'] !== null && $row['previous_uptime_seconds'] !== '') ? (int)$row['previous_uptime_seconds'] : null,
@@ -685,24 +789,36 @@ function ngwUbntEnrichDeviceRow(array $row, $pollIntervalSeconds, $failureThresh
         'firmware_version' => $fwVerStr,
         'device_uptime_seconds' => $liveDeviceUptime,
         'link_uptime_seconds' => $liveLinkUptime,
-        'radio_mode' => isset($row['radio_mode']) ? (string)$row['radio_mode'] : '',
-        'ssid' => isset($row['ssid']) ? (string)$row['ssid'] : '',
-        'frequency_mhz' => (isset($row['frequency_mhz']) && $row['frequency_mhz'] !== null && $row['frequency_mhz'] !== '') ? (int)$row['frequency_mhz'] : null,
-        'signal_dbm' => (isset($row['signal_dbm']) && $row['signal_dbm'] !== null && $row['signal_dbm'] !== '') ? (int)$row['signal_dbm'] : null,
-        'noise_floor_dbm' => (isset($row['noise_floor_dbm']) && $row['noise_floor_dbm'] !== null && $row['noise_floor_dbm'] !== '') ? (int)$row['noise_floor_dbm'] : null,
-        'tx_rate_mbps' => (isset($row['tx_rate_mbps']) && $row['tx_rate_mbps'] !== null && $row['tx_rate_mbps'] !== '') ? round((float)$row['tx_rate_mbps'], 1) : null,
-        'rx_rate_mbps' => (isset($row['rx_rate_mbps']) && $row['rx_rate_mbps'] !== null && $row['rx_rate_mbps'] !== '') ? round((float)$row['rx_rate_mbps'], 1) : null,
-        'ccq_percent' => (isset($row['ccq_percent']) && $row['ccq_percent'] !== null && $row['ccq_percent'] !== '') ? (int)$row['ccq_percent'] : null,
-        'connected_stations' => (isset($row['connected_stations']) && $row['connected_stations'] !== null && $row['connected_stations'] !== '') ? (int)$row['connected_stations'] : null,
-        'telemetry_source' => isset($row['telemetry_source']) ? (string)$row['telemetry_source'] : '',
-        'telemetry_updated_at' => $teleUpdatedAt,
+        'radio_mode' => $isAp ? '' : (isset($row['radio_mode']) ? (string)$row['radio_mode'] : ''),
+        'ssid' => $isAp ? '' : (isset($row['ssid']) ? (string)$row['ssid'] : ''),
+        'frequency_mhz' => $intOrNull('frequency_mhz'),
+        'channel_width_mhz' => $intOrNull('channel_width_mhz'),
+        'security_mode' => $isAp ? '' : (isset($row['security_mode']) ? (string)$row['security_mode'] : ''),
+        'signal_dbm' => $intOrNull('signal_dbm'),
+        'rssi_dbm' => $intOrNull('rssi_dbm'),
+        'noise_floor_dbm' => $intOrNull('noise_floor_dbm'),
+        'tx_power_dbm' => $intOrNull('tx_power_dbm'),
+        'distance_meters' => $intOrNull('distance_meters'),
+        'tx_rate_mbps' => $floatOrNull('tx_rate_mbps', 1),
+        'rx_rate_mbps' => $floatOrNull('rx_rate_mbps', 1),
+        'ccq_percent' => $intOrNull('ccq_percent'),
+        'connected_stations' => $intOrNull('connected_stations'),
+        'stations' => $stations,
+        'lan_speed_mbps' => $intOrNull('lan_speed_mbps'),
+        'rx_bytes' => $intOrNull('rx_bytes'),
+        'tx_bytes' => $intOrNull('tx_bytes'),
+        'lan_errors' => $intOrNull('lan_errors'),
+        'cpu_percent' => $intOrNull('cpu_percent'),
+        'memory_percent' => $intOrNull('memory_percent'),
+        'telemetry_source' => $isAp ? '' : (isset($row['telemetry_source']) ? (string)$row['telemetry_source'] : ''),
+        'telemetry_updated_at' => $isAp ? null : $teleUpdatedAt,
         'created_at' => (int)$row['created_at'],
         'updated_at' => (int)$row['updated_at'],
     );
 }
 
 /* =========================================================================
- * Dual-backend CRUD & Query API (works transparently with SQLite or JSON)
+ * Dual-backend CRUD & Summary API
  * ========================================================================= */
 
 function ngwUbntGetRouterSettings($store, $routerId) {
@@ -719,19 +835,19 @@ function ngwUbntGetRouterSettings($store, $routerId) {
     }
     if (!$row) {
         return array(
-            'poll_interval_seconds' => 10,
-            'failure_threshold' => 3,
+            'poll_interval_seconds' => 30,
+            'failure_threshold' => 1,
         );
     }
     return array(
         'poll_interval_seconds' => max(8, min(300, (int)$row['poll_interval_seconds'])),
-        'failure_threshold' => max(2, min(10, (int)$row['failure_threshold'])),
+        'failure_threshold' => max(1, min(10, (int)$row['failure_threshold'])),
     );
 }
 
-function ngwUbntSaveRouterSettings($store, $routerId, $pollIntervalSeconds, $failureThreshold = 3) {
+function ngwUbntSaveRouterSettings($store, $routerId, $pollIntervalSeconds, $failureThreshold = 1) {
     $interval = max(8, min(300, (int)$pollIntervalSeconds));
-    $threshold = max(2, min(10, (int)$failureThreshold));
+    $threshold = max(1, min(10, (int)$failureThreshold));
     $now = time();
 
     if (ngwUbntIsSqliteStore($store)) {
@@ -798,16 +914,41 @@ function ngwUbntListDevices($store, $routerId, $settings = null) {
         'unknown' => 0,
         'radio_link' => 0,
         'ap' => 0,
+        // 6 Required Summary Cards
+        'radio_total' => 0,
+        'radio_online' => 0,
+        'radio_offline' => 0,
+        'ap_total' => 0,
+        'ap_online' => 0,
+        'ap_offline' => 0,
+        'last_updated_at' => null,
     );
 
     foreach ($rows as $row) {
         $d = ngwUbntEnrichDeviceRow($row, $settings['poll_interval_seconds'], $settings['failure_threshold'], $now);
         $devices[] = $d;
         $summary['total']++;
+        if ($d['last_observed_at'] !== null) {
+            if ($summary['last_updated_at'] === null || $d['last_observed_at'] > $summary['last_updated_at']) {
+                $summary['last_updated_at'] = $d['last_observed_at'];
+            }
+        }
         if ($d['category'] === 'ap') {
             $summary['ap']++;
+            $summary['ap_total']++;
+            if ($d['current_status'] === 'online') {
+                $summary['ap_online']++;
+            } elseif ($d['current_status'] === 'offline') {
+                $summary['ap_offline']++;
+            }
         } else {
             $summary['radio_link']++;
+            $summary['radio_total']++;
+            if ($d['current_status'] === 'online') {
+                $summary['radio_online']++;
+            } elseif ($d['current_status'] === 'offline') {
+                $summary['radio_offline']++;
+            }
         }
         if ($d['current_status'] === 'online') {
             $summary['online']++;
@@ -892,13 +1033,16 @@ function ngwUbntHasDuplicateIp($store, $routerId, $ipAddress, $excludeId = 0) {
 
 function ngwUbntAddDevice($store, $routerId, array $v) {
     $now = time();
-    $comm = isset($v['snmp_community']) ? (string)$v['snmp_community'] : 'public';
     $cat = ngwUbntNormalizeCategory(isset($v['category']) ? $v['category'] : 'radio_link');
+    $comm = ($cat === 'ap') ? '' : (isset($v['snmp_community']) && $v['snmp_community'] !== '' ? (string)$v['snmp_community'] : '115511');
+    $ver = ($cat === 'ap') ? '1' : ngwUbntNormalizeSnmpVersion(isset($v['snmp_version']) ? $v['snmp_version'] : '1');
+    $manualModel = ($cat === 'ap') ? '' : (isset($v['manual_model']) ? (string)$v['manual_model'] : '');
+
     if (ngwUbntIsSqliteStore($store)) {
         $pdo = ngwUbntExtractPdo($store);
         $ins = $pdo->prepare("
-            INSERT INTO ubnt_devices (router_id, name, ip_address, category, description, web_scheme, web_port, snmp_community, is_enabled, current_status, consecutive_failures, created_at, updated_at)
-            VALUES (:router_id, :name, :ip, :category, :desc, :scheme, :port, :snmp_comm, 1, 'unknown', 0, :created_at, :updated_at)
+            INSERT INTO ubnt_devices (router_id, name, ip_address, category, description, web_scheme, web_port, snmp_community, snmp_version, manual_model, is_enabled, current_status, consecutive_failures, created_at, updated_at)
+            VALUES (:router_id, :name, :ip, :category, :desc, :scheme, :port, :snmp_comm, :snmp_ver, :manual_model, 1, 'unknown', 0, :created_at, :updated_at)
         ");
         $ins->execute(array(
             ':router_id' => $routerId,
@@ -909,13 +1053,15 @@ function ngwUbntAddDevice($store, $routerId, array $v) {
             ':scheme' => $v['web_scheme'],
             ':port' => $v['web_port'],
             ':snmp_comm' => $comm,
+            ':snmp_ver' => $ver,
+            ':manual_model' => $manualModel,
             ':created_at' => $now,
             ':updated_at' => $now,
         ));
         return (int)$pdo->lastInsertId();
     }
 
-    return ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $v, $comm, $cat, $now) {
+    return ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $v, $comm, $ver, $manualModel, $cat, $now) {
         foreach ($state['devices'] as $d) {
             if ((string)$d['router_id'] === (string)$routerId && (string)$d['ip_address'] === (string)$v['ip_address']) {
                 return -1;
@@ -933,6 +1079,8 @@ function ngwUbntAddDevice($store, $routerId, array $v) {
             'web_scheme' => (string)$v['web_scheme'],
             'web_port' => (int)$v['web_port'],
             'snmp_community' => $comm,
+            'snmp_version' => $ver,
+            'manual_model' => $manualModel,
             'is_enabled' => 1,
             'current_status' => 'unknown',
             'consecutive_failures' => 0,
@@ -942,6 +1090,7 @@ function ngwUbntAddDevice($store, $routerId, array $v) {
             'last_disconnected_at' => null,
             'observed_state_since' => null,
             'last_observed_at' => null,
+            'last_successful_at' => null,
             'last_downtime_seconds' => null,
             'previous_uptime_seconds' => null,
             'mac_address' => '',
@@ -953,15 +1102,29 @@ function ngwUbntAddDevice($store, $routerId, array $v) {
             'radio_mode' => '',
             'ssid' => '',
             'frequency_mhz' => null,
+            'channel_width_mhz' => null,
+            'security_mode' => '',
             'signal_dbm' => null,
+            'rssi_dbm' => null,
             'noise_floor_dbm' => null,
+            'tx_power_dbm' => null,
+            'distance_meters' => null,
             'tx_rate_mbps' => null,
             'rx_rate_mbps' => null,
             'ccq_percent' => null,
             'connected_stations' => null,
+            'stations_json' => '[]',
+            'lan_speed_mbps' => null,
+            'rx_bytes' => null,
+            'tx_bytes' => null,
+            'lan_errors' => null,
+            'cpu_percent' => null,
+            'memory_percent' => null,
             'telemetry_source' => '',
             'telemetry_updated_at' => null,
             'telemetry_attempt_at' => null,
+            'collection_error' => '',
+            'snapshot_json' => '{}',
             'created_at' => $now,
             'updated_at' => $now,
         );
@@ -973,47 +1136,82 @@ function ngwUbntAddDevice($store, $routerId, array $v) {
 function ngwUbntUpdateDevice($store, $routerId, $deviceId, array $v, $ipChanged) {
     $now = time();
     $idInt = (int)$deviceId;
-    $comm = isset($v['snmp_community']) ? (string)$v['snmp_community'] : 'public';
     $cat = ngwUbntNormalizeCategory(isset($v['category']) ? $v['category'] : 'radio_link');
+    $comm = ($cat === 'ap') ? '' : (isset($v['snmp_community']) && $v['snmp_community'] !== '' ? (string)$v['snmp_community'] : '115511');
+    $ver = ($cat === 'ap') ? '1' : ngwUbntNormalizeSnmpVersion(isset($v['snmp_version']) ? $v['snmp_version'] : '1');
+    $manualModel = ($cat === 'ap') ? '' : (isset($v['manual_model']) ? (string)$v['manual_model'] : '');
+
     if (ngwUbntIsSqliteStore($store)) {
         $pdo = ngwUbntExtractPdo($store);
-        if ($ipChanged) {
+        if ($ipChanged || $cat === 'ap') {
             $upd = $pdo->prepare("
                 UPDATE ubnt_devices
-                SET name = :name, ip_address = :ip, category = :category, description = :desc, web_scheme = :scheme, web_port = :port, snmp_community = :snmp_comm,
-                    current_status = CASE WHEN is_enabled = 1 THEN 'unknown' ELSE 'disabled' END,
-                    consecutive_failures = 0, last_rtt_ms = NULL, last_packet_loss = NULL,
-                    observed_state_since = NULL, last_observed_at = NULL,
-                    mac_address = '', vendor = '', device_model = '', firmware_version = '', device_uptime_seconds = NULL, link_uptime_seconds = NULL,
-                    radio_mode = '', ssid = '', frequency_mhz = NULL, signal_dbm = NULL, noise_floor_dbm = NULL, tx_rate_mbps = NULL, rx_rate_mbps = NULL, ccq_percent = NULL,
-                    connected_stations = NULL, telemetry_source = '',
-                    telemetry_updated_at = NULL, telemetry_attempt_at = NULL, updated_at = :updated_at
+                SET name = :name, ip_address = :ip, category = :category, description = :desc, web_scheme = :scheme, web_port = :port,
+                    snmp_community = :snmp_comm, snmp_version = :snmp_ver, manual_model = :manual_model,
+                    current_status = CASE WHEN is_enabled = 1 THEN CASE WHEN :reset_st = 1 THEN 'unknown' ELSE current_status END ELSE 'disabled' END,
+                    consecutive_failures = CASE WHEN :reset_st2 = 1 THEN 0 ELSE consecutive_failures END,
+                    last_rtt_ms = CASE WHEN :reset_st3 = 1 THEN NULL ELSE last_rtt_ms END,
+                    last_packet_loss = CASE WHEN :reset_st4 = 1 THEN NULL ELSE last_packet_loss END,
+                    observed_state_since = CASE WHEN :reset_st5 = 1 THEN NULL ELSE observed_state_since END,
+                    last_observed_at = CASE WHEN :reset_st6 = 1 THEN NULL ELSE last_observed_at END,
+                    mac_address = '', vendor = '', device_model = '', firmware_version = '',
+                    device_uptime_seconds = NULL, link_uptime_seconds = NULL,
+                    radio_mode = '', ssid = '', frequency_mhz = NULL, channel_width_mhz = NULL, security_mode = '',
+                    signal_dbm = NULL, rssi_dbm = NULL, noise_floor_dbm = NULL, tx_power_dbm = NULL, distance_meters = NULL,
+                    tx_rate_mbps = NULL, rx_rate_mbps = NULL, ccq_percent = NULL, connected_stations = NULL, stations_json = '[]',
+                    lan_speed_mbps = NULL, rx_bytes = NULL, tx_bytes = NULL, lan_errors = NULL, cpu_percent = NULL, memory_percent = NULL,
+                    telemetry_source = '', telemetry_updated_at = NULL, telemetry_attempt_at = NULL, collection_error = '', snapshot_json = '{}',
+                    updated_at = :updated_at
                 WHERE id = :id AND router_id = :router_id
             ");
+            $resetFlag = $ipChanged ? 1 : 0;
+            $upd->execute(array(
+                ':name' => $v['name'],
+                ':ip' => $v['ip_address'],
+                ':category' => $cat,
+                ':desc' => $v['description'],
+                ':scheme' => $v['web_scheme'],
+                ':port' => $v['web_port'],
+                ':snmp_comm' => $comm,
+                ':snmp_ver' => $ver,
+                ':manual_model' => $manualModel,
+                ':reset_st' => $resetFlag,
+                ':reset_st2' => $resetFlag,
+                ':reset_st3' => $resetFlag,
+                ':reset_st4' => $resetFlag,
+                ':reset_st5' => $resetFlag,
+                ':reset_st6' => $resetFlag,
+                ':updated_at' => $now,
+                ':id' => $idInt,
+                ':router_id' => $routerId,
+            ));
         } else {
             $upd = $pdo->prepare("
                 UPDATE ubnt_devices
-                SET name = :name, ip_address = :ip, category = :category, description = :desc, web_scheme = :scheme, web_port = :port, snmp_community = :snmp_comm,
+                SET name = :name, ip_address = :ip, category = :category, description = :desc, web_scheme = :scheme, web_port = :port,
+                    snmp_community = :snmp_comm, snmp_version = :snmp_ver, manual_model = :manual_model,
                     telemetry_attempt_at = NULL, updated_at = :updated_at
                 WHERE id = :id AND router_id = :router_id
             ");
+            $upd->execute(array(
+                ':name' => $v['name'],
+                ':ip' => $v['ip_address'],
+                ':category' => $cat,
+                ':desc' => $v['description'],
+                ':scheme' => $v['web_scheme'],
+                ':port' => $v['web_port'],
+                ':snmp_comm' => $comm,
+                ':snmp_ver' => $ver,
+                ':manual_model' => $manualModel,
+                ':updated_at' => $now,
+                ':id' => $idInt,
+                ':router_id' => $routerId,
+            ));
         }
-        $upd->execute(array(
-            ':name' => $v['name'],
-            ':ip' => $v['ip_address'],
-            ':category' => $cat,
-            ':desc' => $v['description'],
-            ':scheme' => $v['web_scheme'],
-            ':port' => $v['web_port'],
-            ':snmp_comm' => $comm,
-            ':updated_at' => $now,
-            ':id' => $idInt,
-            ':router_id' => $routerId,
-        ));
         return true;
     }
 
-    return ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $idInt, $v, $comm, $cat, $ipChanged, $now) {
+    return ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $idInt, $v, $comm, $ver, $manualModel, $cat, $ipChanged, $now) {
         foreach ($state['devices'] as &$d) {
             if ((int)$d['id'] === $idInt && (string)$d['router_id'] === (string)$routerId) {
                 $d['name'] = (string)$v['name'];
@@ -1023,14 +1221,18 @@ function ngwUbntUpdateDevice($store, $routerId, $deviceId, array $v, $ipChanged)
                 $d['web_scheme'] = (string)$v['web_scheme'];
                 $d['web_port'] = (int)$v['web_port'];
                 $d['snmp_community'] = $comm;
+                $d['snmp_version'] = $ver;
+                $d['manual_model'] = $manualModel;
                 $d['telemetry_attempt_at'] = null;
-                if ($ipChanged) {
-                    $d['current_status'] = ((int)$d['is_enabled'] === 1) ? 'unknown' : 'disabled';
-                    $d['consecutive_failures'] = 0;
-                    $d['last_rtt_ms'] = null;
-                    $d['last_packet_loss'] = null;
-                    $d['observed_state_since'] = null;
-                    $d['last_observed_at'] = null;
+                if ($ipChanged || $cat === 'ap') {
+                    if ($ipChanged) {
+                        $d['current_status'] = ((int)$d['is_enabled'] === 1) ? 'unknown' : 'disabled';
+                        $d['consecutive_failures'] = 0;
+                        $d['last_rtt_ms'] = null;
+                        $d['last_packet_loss'] = null;
+                        $d['observed_state_since'] = null;
+                        $d['last_observed_at'] = null;
+                    }
                     $d['mac_address'] = '';
                     $d['vendor'] = '';
                     $d['device_model'] = '';
@@ -1040,14 +1242,28 @@ function ngwUbntUpdateDevice($store, $routerId, $deviceId, array $v, $ipChanged)
                     $d['radio_mode'] = '';
                     $d['ssid'] = '';
                     $d['frequency_mhz'] = null;
+                    $d['channel_width_mhz'] = null;
+                    $d['security_mode'] = '';
                     $d['signal_dbm'] = null;
+                    $d['rssi_dbm'] = null;
                     $d['noise_floor_dbm'] = null;
+                    $d['tx_power_dbm'] = null;
+                    $d['distance_meters'] = null;
                     $d['tx_rate_mbps'] = null;
                     $d['rx_rate_mbps'] = null;
                     $d['ccq_percent'] = null;
                     $d['connected_stations'] = null;
+                    $d['stations_json'] = '[]';
+                    $d['lan_speed_mbps'] = null;
+                    $d['rx_bytes'] = null;
+                    $d['tx_bytes'] = null;
+                    $d['lan_errors'] = null;
+                    $d['cpu_percent'] = null;
+                    $d['memory_percent'] = null;
                     $d['telemetry_source'] = '';
                     $d['telemetry_updated_at'] = null;
+                    $d['collection_error'] = '';
+                    $d['snapshot_json'] = '{}';
                 }
                 $d['updated_at'] = $now;
                 $dirty = true;
@@ -1106,6 +1322,7 @@ function ngwUbntToggleDevice($store, $routerId, $deviceId, $nextEnabled, $nextSt
                 consecutive_failures = 0,
                 observed_state_since = NULL,
                 last_observed_at = NULL,
+                collection_error = '',
                 updated_at = :updated_at
             WHERE id = :id AND router_id = :router_id
         ");
@@ -1128,6 +1345,7 @@ function ngwUbntToggleDevice($store, $routerId, $deviceId, $nextEnabled, $nextSt
                 $d['consecutive_failures'] = 0;
                 $d['observed_state_since'] = null;
                 $d['last_observed_at'] = null;
+                $d['collection_error'] = '';
                 $d['updated_at'] = $now;
                 ngwUbntJsonAppendEvent($state, $routerId, $idInt, $evType, $now, null, null, $evNote);
                 $dirty = true;
@@ -1231,7 +1449,263 @@ function ngwUbntInsertEvent($store, $routerId, $deviceId, $eventType, $occurredA
 }
 
 /* =========================================================================
- * MikroTik RouterOS /ping reply parser & monitoring state machine
+ * Central Script Manager Storage & Builder (Zero Scheduler Rule)
+ * ========================================================================= */
+
+function ngwUbntSanitizeManualIps($rawList) {
+    if (!is_array($rawList)) {
+        return array();
+    }
+    $seen = array();
+    $clean = array();
+    foreach ($rawList as $item) {
+        if (is_string($item)) {
+            $ip = trim($item);
+            $label = '';
+            $enabled = true;
+        } elseif (is_array($item)) {
+            $ip = isset($item['ip']) ? trim((string)$item['ip']) : '';
+            $label = isset($item['label']) ? trim(preg_replace('/\s+/', ' ', (string)$item['label'])) : '';
+            $enabled = array_key_exists('enabled', $item) ? !empty($item['enabled']) : true;
+        } else {
+            continue;
+        }
+        if ($ip === '' || filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+            continue;
+        }
+        if (isset($seen[$ip])) {
+            continue;
+        }
+        $seen[$ip] = true;
+        if (strlen($label) > 64) {
+            $label = substr($label, 0, 64);
+        }
+        $clean[] = array(
+            'ip' => $ip,
+            'label' => $label,
+            'enabled' => (bool)$enabled,
+        );
+        if (count($clean) >= 200) {
+            break;
+        }
+    }
+    return $clean;
+}
+
+function ngwUbntBuildRouterOsScript(array $config, $forPreview = true) {
+    $ips = isset($config['manual_ips']) && is_array($config['manual_ips']) ? $config['manual_ips'] : array();
+    $enabledIps = array();
+    foreach ($ips as $entry) {
+        if (!is_array($entry) || empty($entry['ip'])) continue;
+        if (array_key_exists('enabled', $entry) && !$entry['enabled']) continue;
+        if (filter_var($entry['ip'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            $enabledIps[] = $entry['ip'];
+        }
+    }
+    $ipArrayExpr = empty($enabledIps) ? '[:toarray ""]' : ('[:toarray "' . implode(',', $enabledIps) . '"]');
+    $snmpVer = ngwUbntNormalizeSnmpVersion(isset($config['snmp_version']) ? $config['snmp_version'] : '1');
+    $rosSnmpVer = ($snmpVer === '2c') ? '2c' : '1';
+
+    if ($forPreview) {
+        $commExpr = '"***MASKED***"';
+    } else {
+        $rawComm = isset($config['common_snmp_community']) ? ngwUbntSanitizeSnmpCommunity($config['common_snmp_community'], '115511') : '115511';
+        $escaped = str_replace(array('\\', '"', '$'), array('\\\\', '\\"', '\\$'), $rawComm);
+        $commExpr = '"' . $escaped . '"';
+    }
+
+    $lines = array(
+        '# NextGan WiFi Solution - Centralized Radio Link On-Demand Collector',
+        '# Mode: ON-DEMAND ONLY (No /system scheduler created)',
+        ':local radioIps ' . $ipArrayExpr . ';',
+        ':local snmpComm ' . $commExpr . ';',
+        ':local snmpVer "' . $rosSnmpVer . '";',
+        ':foreach rip in=$radioIps do={',
+        '  :local alive [/ping $rip count=2 interval=150ms as-value];',
+        '  :do {',
+        '    /tool snmp-get address=$rip community=$snmpComm version=$snmpVer oid="1.3.6.1.2.1.1.3.0" as-value;',
+        '    /tool snmp-get address=$rip community=$snmpComm version=$snmpVer oid="1.3.6.1.4.1.41112.1.4.5.1.5.1" as-value;',
+        '    /tool snmp-get address=$rip community=$snmpComm version=$snmpVer oid="1.3.6.1.4.1.41112.1.4.5.1.7.1" as-value;',
+        '  } on-error={ :log warning ("NGW Radio SNMP timeout: " . $rip); };',
+        '}',
+        ':log info ("NGW Radio Link on-demand collector completed for " . [:len $radioIps] . " target(s)");',
+    );
+    return implode("\n", $lines);
+}
+
+function ngwUbntBuildRouterOsTerminalCommand(array $config, $forPreview = true) {
+    $scriptName = isset($config['script_name']) && trim((string)$config['script_name']) !== ''
+        ? trim((string)$config['script_name'])
+        : 'NGW-RadioLink-Collector';
+    $rawSource = ngwUbntBuildRouterOsScript($config, $forPreview);
+    $escapedSource = str_replace(
+        array('\\', '"', '$', "\r\n", "\r", "\n"),
+        array('\\\\', '\\"', '\\$', '\n', '\n', '\n'),
+        $rawSource
+    );
+    $safeName = str_replace(array('\\', '"', '$'), array('\\\\', '\\"', '\\$'), $scriptName);
+    $comment = 'NextGan WiFi Radio Link Collector (On-Demand Only)';
+
+    $lines = array(
+        '# Paste in MikroTik Terminal (Replaces IPs without duplicates — Zero Scheduler)',
+        ':local ngwSrc "' . $escapedSource . '";',
+        ':local ngwIds [/system script find name="' . $safeName . '"];',
+        ':if ([:len $ngwIds] > 0) do={ /system script set [find name="' . $safeName . '"] source=$ngwSrc comment="' . $comment . '" } else={ /system script add name="' . $safeName . '" comment="' . $comment . '" dont-require-permissions=no source=$ngwSrc };',
+        '/system script run [find name="' . $safeName . '"];',
+    );
+    return implode("\n", $lines);
+}
+
+function ngwUbntGetScriptConfig($store, $routerId, $includeSecret = false) {
+    $now = time();
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $stmt = $pdo->prepare('SELECT * FROM ubnt_script_configs WHERE router_id = :router_id LIMIT 1');
+        $stmt->execute(array(':router_id' => $routerId));
+        $row = $stmt->fetch();
+    } else {
+        $state = ngwUbntJsonRead($store);
+        $row = (isset($state['script_configs'][$routerId]) && is_array($state['script_configs'][$routerId]))
+            ? $state['script_configs'][$routerId]
+            : null;
+    }
+
+    if (!$row) {
+        $row = array(
+            'router_id' => $routerId,
+            'common_snmp_community' => '115511',
+            'snmp_version' => '1',
+            'manual_ips_json' => '[]',
+            'script_name' => 'NGW-RadioLink-Collector',
+            'installed' => 0,
+            'last_generated_at' => null,
+            'last_installed_at' => null,
+            'last_synced_at' => null,
+            'last_status' => '',
+            'last_message' => '',
+            'updated_at' => $now,
+        );
+    }
+
+    $manualIps = ngwUbntSanitizeManualIps(ngwUbntDecodeJsonArray(isset($row['manual_ips_json']) ? $row['manual_ips_json'] : '[]', array()));
+    $comm = ngwUbntSanitizeSnmpCommunity(isset($row['common_snmp_community']) ? $row['common_snmp_community'] : '115511', '115511');
+    $ver = ngwUbntNormalizeSnmpVersion(isset($row['snmp_version']) ? $row['snmp_version'] : '1');
+    $scriptName = isset($row['script_name']) && trim((string)$row['script_name']) !== ''
+        ? trim((string)$row['script_name'])
+        : 'NGW-RadioLink-Collector';
+
+    $out = array(
+        'router_id' => $routerId,
+        'has_snmp_community' => ($comm !== ''),
+        'snmp_version' => $ver,
+        'manual_ips' => $manualIps,
+        'script_name' => $scriptName,
+        'installed' => !empty($row['installed']),
+        'last_generated_at' => (isset($row['last_generated_at']) && is_numeric($row['last_generated_at'])) ? (int)$row['last_generated_at'] : null,
+        'last_installed_at' => (isset($row['last_installed_at']) && is_numeric($row['last_installed_at'])) ? (int)$row['last_installed_at'] : null,
+        'last_synced_at' => (isset($row['last_synced_at']) && is_numeric($row['last_synced_at'])) ? (int)$row['last_synced_at'] : null,
+        'last_status' => isset($row['last_status']) ? (string)$row['last_status'] : '',
+        'last_message' => isset($row['last_message']) ? (string)$row['last_message'] : '',
+        'updated_at' => isset($row['updated_at']) && is_numeric($row['updated_at']) ? (int)$row['updated_at'] : $now,
+    );
+    $out['script_preview'] = ngwUbntBuildRouterOsTerminalCommand($out, true);
+    if ($includeSecret) {
+        $out['common_snmp_community'] = $comm;
+    }
+    return $out;
+}
+
+function ngwUbntSaveScriptConfig($store, $routerId, array $patch) {
+    $current = ngwUbntGetScriptConfig($store, $routerId, true);
+    $now = time();
+
+    $comm = (isset($patch['common_snmp_community']) && trim((string)$patch['common_snmp_community']) !== '')
+        ? ngwUbntSanitizeSnmpCommunity($patch['common_snmp_community'], '115511')
+        : $current['common_snmp_community'];
+    $ver = isset($patch['snmp_version'])
+        ? ngwUbntNormalizeSnmpVersion($patch['snmp_version'])
+        : $current['snmp_version'];
+    $manualIps = array_key_exists('manual_ips', $patch)
+        ? ngwUbntSanitizeManualIps($patch['manual_ips'])
+        : $current['manual_ips'];
+    $scriptName = (isset($patch['script_name']) && trim((string)$patch['script_name']) !== '')
+        ? preg_replace('/[^A-Za-z0-9_.-]/', '-', trim((string)$patch['script_name']))
+        : $current['script_name'];
+    if ($scriptName === '') {
+        $scriptName = 'NGW-RadioLink-Collector';
+    }
+
+    $installed = array_key_exists('installed', $patch) ? (!empty($patch['installed']) ? 1 : 0) : ($current['installed'] ? 1 : 0);
+    $lastGen = array_key_exists('last_generated_at', $patch) ? $patch['last_generated_at'] : $current['last_generated_at'];
+    $lastInst = array_key_exists('last_installed_at', $patch) ? $patch['last_installed_at'] : $current['last_installed_at'];
+    $lastSync = array_key_exists('last_synced_at', $patch) ? $patch['last_synced_at'] : $current['last_synced_at'];
+    $lastStatus = array_key_exists('last_status', $patch) ? (string)$patch['last_status'] : $current['last_status'];
+    $lastMessage = array_key_exists('last_message', $patch) ? (string)$patch['last_message'] : $current['last_message'];
+    $ipsJson = json_encode($manualIps, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+    if (ngwUbntIsSqliteStore($store)) {
+        $pdo = ngwUbntExtractPdo($store);
+        $stmt = $pdo->prepare("
+            INSERT INTO ubnt_script_configs (
+                router_id, common_snmp_community, snmp_version, manual_ips_json, script_name,
+                installed, last_generated_at, last_installed_at, last_synced_at, last_status, last_message, updated_at
+            ) VALUES (
+                :router_id, :comm, :ver, :ips_json, :script_name,
+                :installed, :last_gen, :last_inst, :last_sync, :last_status, :last_msg, :updated_at
+            )
+            ON CONFLICT(router_id) DO UPDATE SET
+                common_snmp_community = excluded.common_snmp_community,
+                snmp_version = excluded.snmp_version,
+                manual_ips_json = excluded.manual_ips_json,
+                script_name = excluded.script_name,
+                installed = excluded.installed,
+                last_generated_at = excluded.last_generated_at,
+                last_installed_at = excluded.last_installed_at,
+                last_synced_at = excluded.last_synced_at,
+                last_status = excluded.last_status,
+                last_message = excluded.last_message,
+                updated_at = excluded.updated_at
+        ");
+        $stmt->execute(array(
+            ':router_id' => $routerId,
+            ':comm' => $comm,
+            ':ver' => $ver,
+            ':ips_json' => $ipsJson,
+            ':script_name' => $scriptName,
+            ':installed' => $installed,
+            ':last_gen' => $lastGen,
+            ':last_inst' => $lastInst,
+            ':last_sync' => $lastSync,
+            ':last_status' => $lastStatus,
+            ':last_msg' => $lastMessage,
+            ':updated_at' => $now,
+        ));
+    } else {
+        ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($routerId, $comm, $ver, $ipsJson, $scriptName, $installed, $lastGen, $lastInst, $lastSync, $lastStatus, $lastMessage, $now) {
+            $state['script_configs'][$routerId] = array(
+                'router_id' => $routerId,
+                'common_snmp_community' => $comm,
+                'snmp_version' => $ver,
+                'manual_ips_json' => $ipsJson,
+                'script_name' => $scriptName,
+                'installed' => $installed,
+                'last_generated_at' => $lastGen,
+                'last_installed_at' => $lastInst,
+                'last_synced_at' => $lastSync,
+                'last_status' => $lastStatus,
+                'last_message' => $lastMessage,
+                'updated_at' => $now,
+            );
+            $dirty = true;
+            return true;
+        });
+    }
+
+    return ngwUbntGetScriptConfig($store, $routerId, false);
+}
+
+/* =========================================================================
+ * MikroTik RouterOS /ping reply parser & On-Demand state machine
  * ========================================================================= */
 
 function ngwUbntParseRttToMs($raw) {
@@ -1255,9 +1729,6 @@ function ngwUbntParseRttToMs($raw) {
     return null;
 }
 
-/**
- * Parse RouterOS binary API `/ping` reply rows (supports both ROS v6 and ROS v7 formats).
- */
 function ngwUbntParseMikrotikPing($rows) {
     if (!is_array($rows) || empty($rows)) {
         return array(
@@ -1352,60 +1823,60 @@ function ngwUbntParseMikrotikPing($rows) {
 }
 
 /**
- * Compute updated device fields and pending state-transition events for a single ping + telemetry result.
+ * Evaluate a single on-demand check outcome + optional Radio Link SNMP telemetry.
+ * Access Points strictly store ping results only (no radio/SNMP telemetry).
  */
-function ngwUbntComputePingUpdate(array $device, array $pingResult, $now, $pollIntervalSeconds, $failureThreshold, $telemetry = null) {
+function ngwUbntApplyPingResult($store, array $device, array $pingResult, $now, $pollIntervalSeconds, $failureThreshold, $telemetry = null) {
     $routerId = (string)$device['router_id'];
     $deviceId = (int)$device['id'];
+    $category = ngwUbntNormalizeCategory(isset($device['category']) ? $device['category'] : 'radio_link');
+    $isAp = ($category === 'ap');
     $prevStatus = (string)$device['current_status'];
     $prevFailures = (int)$device['consecutive_failures'];
     $lastConnected = (isset($device['last_connected_at']) && $device['last_connected_at'] !== null && $device['last_connected_at'] !== '') ? (int)$device['last_connected_at'] : null;
     $lastDisconnected = (isset($device['last_disconnected_at']) && $device['last_disconnected_at'] !== null && $device['last_disconnected_at'] !== '') ? (int)$device['last_disconnected_at'] : null;
     $observedSince = (isset($device['observed_state_since']) && $device['observed_state_since'] !== null && $device['observed_state_since'] !== '') ? (int)$device['observed_state_since'] : null;
     $lastObserved = (isset($device['last_observed_at']) && $device['last_observed_at'] !== null && $device['last_observed_at'] !== '') ? (int)$device['last_observed_at'] : null;
+    $lastSuccessful = (isset($device['last_successful_at']) && $device['last_successful_at'] !== null && $device['last_successful_at'] !== '') ? (int)$device['last_successful_at'] : null;
     $lastDowntime = (isset($device['last_downtime_seconds']) && $device['last_downtime_seconds'] !== null && $device['last_downtime_seconds'] !== '') ? (int)$device['last_downtime_seconds'] : null;
     $prevUptime = (isset($device['previous_uptime_seconds']) && $device['previous_uptime_seconds'] !== null && $device['previous_uptime_seconds'] !== '') ? (int)$device['previous_uptime_seconds'] : null;
     $lastRtt = (isset($device['last_rtt_ms']) && $device['last_rtt_ms'] !== null && $device['last_rtt_ms'] !== '') ? (float)$device['last_rtt_ms'] : null;
 
-    // Preserve existing telemetry unless refreshed by new telemetry
-    $macAddr = isset($device['mac_address']) ? ngwUbntNormalizeMac((string)$device['mac_address']) : '';
-    $vendorStr = isset($device['vendor']) ? trim((string)$device['vendor']) : '';
-    $devModel = isset($device['device_model']) ? (string)$device['device_model'] : '';
-    $fwVer = isset($device['firmware_version']) ? (string)$device['firmware_version'] : '';
-    $devUptime = (isset($device['device_uptime_seconds']) && $device['device_uptime_seconds'] !== null && $device['device_uptime_seconds'] !== '') ? (int)$device['device_uptime_seconds'] : null;
-    $linkUptime = (isset($device['link_uptime_seconds']) && $device['link_uptime_seconds'] !== null && $device['link_uptime_seconds'] !== '') ? (int)$device['link_uptime_seconds'] : null;
-    $radioMode = isset($device['radio_mode']) ? (string)$device['radio_mode'] : '';
-    $ssidStr = isset($device['ssid']) ? (string)$device['ssid'] : '';
-    $freqMhz = (isset($device['frequency_mhz']) && $device['frequency_mhz'] !== null && $device['frequency_mhz'] !== '') ? (int)$device['frequency_mhz'] : null;
-    $signalDbm = (isset($device['signal_dbm']) && $device['signal_dbm'] !== null && $device['signal_dbm'] !== '') ? (int)$device['signal_dbm'] : null;
-    $noiseDbm = (isset($device['noise_floor_dbm']) && $device['noise_floor_dbm'] !== null && $device['noise_floor_dbm'] !== '') ? (int)$device['noise_floor_dbm'] : null;
-    $txRate = (isset($device['tx_rate_mbps']) && $device['tx_rate_mbps'] !== null && $device['tx_rate_mbps'] !== '') ? (float)$device['tx_rate_mbps'] : null;
-    $rxRate = (isset($device['rx_rate_mbps']) && $device['rx_rate_mbps'] !== null && $device['rx_rate_mbps'] !== '') ? (float)$device['rx_rate_mbps'] : null;
-    $ccqPct = (isset($device['ccq_percent']) && $device['ccq_percent'] !== null && $device['ccq_percent'] !== '') ? (int)$device['ccq_percent'] : null;
-    $connSta = (isset($device['connected_stations']) && $device['connected_stations'] !== null && $device['connected_stations'] !== '') ? (int)$device['connected_stations'] : null;
-    $teleSource = isset($device['telemetry_source']) ? (string)$device['telemetry_source'] : '';
-    $teleUpdatedAt = (isset($device['telemetry_updated_at']) && $device['telemetry_updated_at'] !== null && $device['telemetry_updated_at'] !== '') ? (int)$device['telemetry_updated_at'] : null;
-    $teleAttemptAt = (isset($device['telemetry_attempt_at']) && $device['telemetry_attempt_at'] !== null && $device['telemetry_attempt_at'] !== '') ? (int)$device['telemetry_attempt_at'] : null;
+    // Preserve prior telemetry only for Radio Link devices
+    $macAddr = $isAp ? '' : (isset($device['mac_address']) ? ngwUbntNormalizeMac((string)$device['mac_address']) : '');
+    $vendorStr = $isAp ? '' : (isset($device['vendor']) ? trim((string)$device['vendor']) : '');
+    $devModel = $isAp ? '' : (isset($device['device_model']) ? (string)$device['device_model'] : '');
+    $fwVer = $isAp ? '' : (isset($device['firmware_version']) ? (string)$device['firmware_version'] : '');
+    $devUptime = ($isAp || !isset($device['device_uptime_seconds']) || $device['device_uptime_seconds'] === '' || $device['device_uptime_seconds'] === null) ? null : (int)$device['device_uptime_seconds'];
+    $linkUptime = ($isAp || !isset($device['link_uptime_seconds']) || $device['link_uptime_seconds'] === '' || $device['link_uptime_seconds'] === null) ? null : (int)$device['link_uptime_seconds'];
+    $radioMode = $isAp ? '' : (isset($device['radio_mode']) ? (string)$device['radio_mode'] : '');
+    $ssidStr = $isAp ? '' : (isset($device['ssid']) ? (string)$device['ssid'] : '');
+    $freqMhz = ($isAp || !isset($device['frequency_mhz']) || $device['frequency_mhz'] === '' || $device['frequency_mhz'] === null) ? null : (int)$device['frequency_mhz'];
+    $chanWidth = ($isAp || !isset($device['channel_width_mhz']) || $device['channel_width_mhz'] === '' || $device['channel_width_mhz'] === null) ? null : (int)$device['channel_width_mhz'];
+    $secMode = $isAp ? '' : (isset($device['security_mode']) ? (string)$device['security_mode'] : '');
+    $signalDbm = ($isAp || !isset($device['signal_dbm']) || $device['signal_dbm'] === '' || $device['signal_dbm'] === null) ? null : (int)$device['signal_dbm'];
+    $rssiDbm = ($isAp || !isset($device['rssi_dbm']) || $device['rssi_dbm'] === '' || $device['rssi_dbm'] === null) ? null : (int)$device['rssi_dbm'];
+    $noiseDbm = ($isAp || !isset($device['noise_floor_dbm']) || $device['noise_floor_dbm'] === '' || $device['noise_floor_dbm'] === null) ? null : (int)$device['noise_floor_dbm'];
+    $txPower = ($isAp || !isset($device['tx_power_dbm']) || $device['tx_power_dbm'] === '' || $device['tx_power_dbm'] === null) ? null : (int)$device['tx_power_dbm'];
+    $distMeters = ($isAp || !isset($device['distance_meters']) || $device['distance_meters'] === '' || $device['distance_meters'] === null) ? null : (int)$device['distance_meters'];
+    $txRate = ($isAp || !isset($device['tx_rate_mbps']) || $device['tx_rate_mbps'] === '' || $device['tx_rate_mbps'] === null) ? null : (float)$device['tx_rate_mbps'];
+    $rxRate = ($isAp || !isset($device['rx_rate_mbps']) || $device['rx_rate_mbps'] === '' || $device['rx_rate_mbps'] === null) ? null : (float)$device['rx_rate_mbps'];
+    $ccqPct = ($isAp || !isset($device['ccq_percent']) || $device['ccq_percent'] === '' || $device['ccq_percent'] === null) ? null : (int)$device['ccq_percent'];
+    $connSta = ($isAp || !isset($device['connected_stations']) || $device['connected_stations'] === '' || $device['connected_stations'] === null) ? null : (int)$device['connected_stations'];
+    $stationsJson = $isAp ? '[]' : (isset($device['stations_json']) && trim((string)$device['stations_json']) !== '' ? (string)$device['stations_json'] : '[]');
+    $lanSpeed = ($isAp || !isset($device['lan_speed_mbps']) || $device['lan_speed_mbps'] === '' || $device['lan_speed_mbps'] === null) ? null : (int)$device['lan_speed_mbps'];
+    $rxBytes = ($isAp || !isset($device['rx_bytes']) || $device['rx_bytes'] === '' || $device['rx_bytes'] === null) ? null : (int)$device['rx_bytes'];
+    $txBytes = ($isAp || !isset($device['tx_bytes']) || $device['tx_bytes'] === '' || $device['tx_bytes'] === null) ? null : (int)$device['tx_bytes'];
+    $lanErrors = ($isAp || !isset($device['lan_errors']) || $device['lan_errors'] === '' || $device['lan_errors'] === null) ? null : (int)$device['lan_errors'];
+    $cpuPct = ($isAp || !isset($device['cpu_percent']) || $device['cpu_percent'] === '' || $device['cpu_percent'] === null) ? null : (int)$device['cpu_percent'];
+    $memPct = ($isAp || !isset($device['memory_percent']) || $device['memory_percent'] === '' || $device['memory_percent'] === null) ? null : (int)$device['memory_percent'];
+    $teleSource = $isAp ? '' : (isset($device['telemetry_source']) ? (string)$device['telemetry_source'] : '');
+    $teleUpdatedAt = ($isAp || !isset($device['telemetry_updated_at']) || $device['telemetry_updated_at'] === '' || $device['telemetry_updated_at'] === null) ? null : (int)$device['telemetry_updated_at'];
+    $teleAttemptAt = ($isAp || !isset($device['telemetry_attempt_at']) || $device['telemetry_attempt_at'] === '' || $device['telemetry_attempt_at'] === null) ? null : (int)$device['telemetry_attempt_at'];
+    $collectionErr = '';
+    $snapshotJson = $isAp ? '{}' : (isset($device['snapshot_json']) && trim((string)$device['snapshot_json']) !== '' ? (string)$device['snapshot_json'] : '{}');
 
     $pendingEvents = array();
-
-    $gapThreshold = ngwUbntGapThresholdSeconds($pollIntervalSeconds);
-    $hadGap = false;
-    if ($lastObserved !== null && ($now - $lastObserved) > $gapThreshold) {
-        $hadGap = true;
-        $gapSeconds = max(0, $now - $lastObserved);
-        $gapLabel = ngwUbntFormatDuration($gapSeconds);
-        $pendingEvents[] = array(
-            'type' => 'unmonitored_gap',
-            'at' => $now,
-            'rtt' => null,
-            'dur' => $gapSeconds,
-            'note' => 'Page closed / monitoring paused for ' . $gapLabel . ' (not counted as offline duration)',
-        );
-        $observedSince = $now;
-        $prevFailures = 0;
-    }
-
     $reachable = !empty($pingResult['reachable']);
     $newStatus = $prevStatus;
     $newFailures = $prevFailures;
@@ -1416,19 +1887,20 @@ function ngwUbntComputePingUpdate(array $device, array $pingResult, $now, $pollI
         $newRtt = isset($pingResult['rtt_ms']) ? (float)$pingResult['rtt_ms'] : 1.0;
         $newFailures = 0;
         $lastConnected = $now;
+        $lastSuccessful = $now;
 
         if ($prevStatus === 'offline') {
-            $verifiedDowntime = (!$hadGap && $observedSince !== null) ? max(0, $now - $observedSince) : null;
+            $verifiedDowntime = ($observedSince !== null) ? max(0, $now - $observedSince) : null;
             if ($verifiedDowntime !== null) {
                 $lastDowntime = $verifiedDowntime;
             }
             $note = ($verifiedDowntime !== null)
-                ? ('Back online (verified downtime: ' . ngwUbntFormatDuration($verifiedDowntime) . ')')
-                : 'Observed online after unmonitored interval';
+                ? ('Back online (downtime: ' . ngwUbntFormatDuration($verifiedDowntime) . ')')
+                : 'Device responded to ping';
             $pendingEvents[] = array('type' => 'online', 'at' => $now, 'rtt' => $newRtt, 'dur' => $verifiedDowntime, 'note' => $note);
             $observedSince = $now;
         } elseif ($prevStatus === 'unknown' || $prevStatus === 'disabled') {
-            $pendingEvents[] = array('type' => 'online', 'at' => $now, 'rtt' => $newRtt, 'dur' => null, 'note' => 'Initial ping succeeded');
+            $pendingEvents[] = array('type' => 'online', 'at' => $now, 'rtt' => $newRtt, 'dur' => null, 'note' => ($isAp ? 'AP ping check succeeded' : 'Radio link check succeeded'));
             $observedSince = $now;
         } elseif ($observedSince === null) {
             $observedSince = $now;
@@ -1436,21 +1908,24 @@ function ngwUbntComputePingUpdate(array $device, array $pingResult, $now, $pollI
 
         $newStatus = 'online';
 
-        if (is_array($telemetry)) {
+        if (!$isAp && is_array($telemetry)) {
             if (!empty($telemetry['attempted'])) {
                 $teleAttemptAt = $now;
             }
+            if (isset($telemetry['collection_error']) && trim((string)$telemetry['collection_error']) !== '') {
+                $collectionErr = (string)$telemetry['collection_error'];
+            }
             if (!empty($telemetry['mac_address'])) {
                 $normMac = ngwUbntNormalizeMac((string)$telemetry['mac_address']);
-                if ($normMac !== '') {
-                    $macAddr = $normMac;
-                }
+                if ($normMac !== '') $macAddr = $normMac;
             }
             if (!empty($telemetry['vendor'])) {
                 $vendorStr = trim((string)$telemetry['vendor']);
             }
             if (!empty($telemetry['device_model'])) {
                 $devModel = ngwUbntCleanModelString($telemetry['device_model']);
+            } elseif ($devModel === '' && !empty($device['manual_model'])) {
+                $devModel = ngwUbntCleanModelString($device['manual_model']);
             }
             if (!empty($telemetry['firmware_version'])) {
                 $fwVer = ngwUbntCleanFirmwareString($telemetry['firmware_version']);
@@ -1473,11 +1948,26 @@ function ngwUbntComputePingUpdate(array $device, array $pingResult, $now, $pollI
             if (array_key_exists('frequency_mhz', $telemetry) && $telemetry['frequency_mhz'] !== null) {
                 $freqMhz = max(0, (int)$telemetry['frequency_mhz']);
             }
+            if (array_key_exists('channel_width_mhz', $telemetry) && $telemetry['channel_width_mhz'] !== null) {
+                $chanWidth = max(0, (int)$telemetry['channel_width_mhz']);
+            }
+            if (!empty($telemetry['security_mode'])) {
+                $secMode = trim(preg_replace('/[\x00-\x1F\x7F]+/', ' ', (string)$telemetry['security_mode']));
+            }
             if (array_key_exists('signal_dbm', $telemetry) && $telemetry['signal_dbm'] !== null) {
                 $signalDbm = (int)$telemetry['signal_dbm'];
             }
+            if (array_key_exists('rssi_dbm', $telemetry) && $telemetry['rssi_dbm'] !== null) {
+                $rssiDbm = (int)$telemetry['rssi_dbm'];
+            }
             if (array_key_exists('noise_floor_dbm', $telemetry) && $telemetry['noise_floor_dbm'] !== null) {
                 $noiseDbm = (int)$telemetry['noise_floor_dbm'];
+            }
+            if (array_key_exists('tx_power_dbm', $telemetry) && $telemetry['tx_power_dbm'] !== null) {
+                $txPower = (int)$telemetry['tx_power_dbm'];
+            }
+            if (array_key_exists('distance_meters', $telemetry) && $telemetry['distance_meters'] !== null) {
+                $distMeters = max(0, (int)$telemetry['distance_meters']);
             }
             if (array_key_exists('tx_rate_mbps', $telemetry) && $telemetry['tx_rate_mbps'] !== null) {
                 $txRate = round((float)$telemetry['tx_rate_mbps'], 1);
@@ -1491,6 +1981,27 @@ function ngwUbntComputePingUpdate(array $device, array $pingResult, $now, $pollI
             if (array_key_exists('connected_stations', $telemetry) && $telemetry['connected_stations'] !== null) {
                 $connSta = max(0, (int)$telemetry['connected_stations']);
             }
+            if (isset($telemetry['stations']) && is_array($telemetry['stations'])) {
+                $stationsJson = json_encode(array_values($telemetry['stations']), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            }
+            if (array_key_exists('lan_speed_mbps', $telemetry) && $telemetry['lan_speed_mbps'] !== null) {
+                $lanSpeed = max(0, (int)$telemetry['lan_speed_mbps']);
+            }
+            if (array_key_exists('rx_bytes', $telemetry) && $telemetry['rx_bytes'] !== null) {
+                $rxBytes = max(0, (int)$telemetry['rx_bytes']);
+            }
+            if (array_key_exists('tx_bytes', $telemetry) && $telemetry['tx_bytes'] !== null) {
+                $txBytes = max(0, (int)$telemetry['tx_bytes']);
+            }
+            if (array_key_exists('lan_errors', $telemetry) && $telemetry['lan_errors'] !== null) {
+                $lanErrors = max(0, (int)$telemetry['lan_errors']);
+            }
+            if (array_key_exists('cpu_percent', $telemetry) && $telemetry['cpu_percent'] !== null) {
+                $cpuPct = max(0, min(100, (int)$telemetry['cpu_percent']));
+            }
+            if (array_key_exists('memory_percent', $telemetry) && $telemetry['memory_percent'] !== null) {
+                $memPct = max(0, min(100, (int)$telemetry['memory_percent']));
+            }
             if (!empty($telemetry['source'])) {
                 $teleSource = (string)$telemetry['source'];
                 $teleUpdatedAt = $now;
@@ -1501,26 +2012,38 @@ function ngwUbntComputePingUpdate(array $device, array $pingResult, $now, $pollI
             if ($vendorStr === '' && ($devModel !== '' || $fwVer !== '')) {
                 $vendorStr = ngwUbntDetectVendorFromText($devModel . ' ' . $fwVer);
             }
+            $snapshotJson = json_encode(array(
+                'checked_at' => $now,
+                'source' => $teleSource,
+                'signal_dbm' => $signalDbm,
+                'noise_floor_dbm' => $noiseDbm,
+                'ccq_percent' => $ccqPct,
+                'tx_rate_mbps' => $txRate,
+                'rx_rate_mbps' => $rxRate,
+                'cpu_percent' => $cpuPct,
+                'memory_percent' => $memPct,
+            ), JSON_UNESCAPED_SLASHES);
         }
     } else {
         $newFailures = $prevFailures + 1;
         $newLoss = 100;
+        $statusReason = !empty($pingResult['status_text']) ? (string)$pingResult['status_text'] : 'timeout';
+        $collectionErr = 'Ping failed (' . $statusReason . ', 100% loss)';
 
-        if ($newFailures >= $failureThreshold) {
+        if ($newFailures >= max(1, (int)$failureThreshold)) {
             if ($prevStatus !== 'offline') {
-                $verifiedUptime = ($prevStatus === 'online' && !$hadGap && $observedSince !== null) ? max(0, $now - $observedSince) : null;
+                $verifiedUptime = ($prevStatus === 'online' && $observedSince !== null) ? max(0, $now - $observedSince) : null;
                 if ($verifiedUptime !== null) {
                     $prevUptime = $verifiedUptime;
                 }
                 $lastDisconnected = $now;
                 $observedSince = $now;
-                $statusReason = !empty($pingResult['status_text']) ? (' (' . $pingResult['status_text'] . ')') : '';
                 $pendingEvents[] = array(
                     'type' => 'offline',
                     'at' => $now,
                     'rtt' => null,
                     'dur' => $verifiedUptime,
-                    'note' => 'Confirmed offline after ' . $failureThreshold . ' consecutive failed pings' . $statusReason,
+                    'note' => 'Unreachable via MikroTik ping (' . $statusReason . ', 100% loss)',
                 );
             } elseif ($observedSince === null) {
                 $observedSince = $now;
@@ -1538,212 +2061,174 @@ function ngwUbntComputePingUpdate(array $device, array $pingResult, $now, $pollI
         }
     }
 
-    return array(
-        'router_id' => $routerId,
-        'device_id' => $deviceId,
-        'pending_events' => $pendingEvents,
-        'fields' => array(
-            'current_status' => $newStatus,
-            'consecutive_failures' => $newFailures,
-            'last_rtt_ms' => $newRtt,
-            'last_packet_loss' => $newLoss,
-            'last_connected_at' => $lastConnected,
-            'last_disconnected_at' => $lastDisconnected,
-            'observed_state_since' => $observedSince,
-            'last_observed_at' => $now,
-            'last_downtime_seconds' => $lastDowntime,
-            'previous_uptime_seconds' => $prevUptime,
-            'mac_address' => $macAddr,
-            'vendor' => $vendorStr,
-            'device_model' => $devModel,
-            'firmware_version' => $fwVer,
-            'device_uptime_seconds' => $devUptime,
-            'link_uptime_seconds' => $linkUptime,
-            'radio_mode' => $radioMode,
-            'ssid' => $ssidStr,
-            'frequency_mhz' => $freqMhz,
-            'signal_dbm' => $signalDbm,
-            'noise_floor_dbm' => $noiseDbm,
-            'tx_rate_mbps' => $txRate,
-            'rx_rate_mbps' => $rxRate,
-            'ccq_percent' => $ccqPct,
-            'connected_stations' => $connSta,
-            'telemetry_source' => $teleSource,
-            'telemetry_updated_at' => $teleUpdatedAt,
-            'telemetry_attempt_at' => $teleAttemptAt,
-            'updated_at' => $now,
-        ),
-    );
-}
-
-/**
- * Persist a batch of ping + telemetry updates in a single SQLite transaction or single JSON lock/write cycle.
- * Each item in $batchItems must have keys: 'device' (array), 'ping' (array), 'telemetry' (array|null).
- */
-function ngwUbntApplyPingBatch($store, array $batchItems, $now, $pollIntervalSeconds, $failureThreshold) {
-    if (empty($batchItems)) {
-        return array();
-    }
-
-    $computed = array();
-    foreach ($batchItems as $item) {
-        if (!is_array($item) || empty($item['device']) || !isset($item['ping'])) {
-            continue;
-        }
-        $computed[] = ngwUbntComputePingUpdate(
-            $item['device'],
-            $item['ping'],
-            $now,
-            $pollIntervalSeconds,
-            $failureThreshold,
-            isset($item['telemetry']) ? $item['telemetry'] : null
-        );
-    }
-    if (empty($computed)) {
-        return array();
-    }
-
-    $results = array();
     if (ngwUbntIsSqliteStore($store)) {
         $pdo = ngwUbntExtractPdo($store);
-        $startedTx = false;
-        if (!$pdo->inTransaction()) {
-            $pdo->beginTransaction();
-            $startedTx = true;
+        foreach ($pendingEvents as $ev) {
+            ngwUbntInsertEvent($store, $routerId, $deviceId, $ev['type'], $ev['at'], $ev['rtt'], $ev['dur'], $ev['note']);
         }
-        try {
-            $stmt = $pdo->prepare("
-                UPDATE ubnt_devices
-                SET current_status = :status,
-                    consecutive_failures = :failures,
-                    last_rtt_ms = :rtt,
-                    last_packet_loss = :loss,
-                    last_connected_at = :last_connected,
-                    last_disconnected_at = :last_disconnected,
-                    observed_state_since = :observed_since,
-                    last_observed_at = :last_observed,
-                    last_downtime_seconds = :last_downtime,
-                    previous_uptime_seconds = :prev_uptime,
-                    mac_address = :mac_addr,
-                    vendor = :vendor,
-                    device_model = :dev_model,
-                    firmware_version = :fw_ver,
-                    device_uptime_seconds = :dev_uptime,
-                    link_uptime_seconds = :link_uptime,
-                    radio_mode = :radio_mode,
-                    ssid = :ssid,
-                    frequency_mhz = :freq_mhz,
-                    signal_dbm = :signal_dbm,
-                    noise_floor_dbm = :noise_dbm,
-                    tx_rate_mbps = :tx_rate,
-                    rx_rate_mbps = :rx_rate,
-                    ccq_percent = :ccq_pct,
-                    connected_stations = :conn_sta,
-                    telemetry_source = :tele_source,
-                    telemetry_updated_at = :tele_updated_at,
-                    telemetry_attempt_at = :tele_attempt_at,
-                    updated_at = :updated_at
-                WHERE id = :id AND router_id = :router_id
-            ");
-            foreach ($computed as $c) {
-                $rId = $c['router_id'];
-                $dId = $c['device_id'];
-                $f = $c['fields'];
-                foreach ($c['pending_events'] as $ev) {
-                    ngwUbntInsertEvent($store, $rId, $dId, $ev['type'], $ev['at'], $ev['rtt'], $ev['dur'], $ev['note']);
-                }
-                $stmt->execute(array(
-                    ':status' => $f['current_status'],
-                    ':failures' => $f['consecutive_failures'],
-                    ':rtt' => $f['last_rtt_ms'],
-                    ':loss' => $f['last_packet_loss'],
-                    ':last_connected' => $f['last_connected_at'],
-                    ':last_disconnected' => $f['last_disconnected_at'],
-                    ':observed_since' => $f['observed_state_since'],
-                    ':last_observed' => $f['last_observed_at'],
-                    ':last_downtime' => $f['last_downtime_seconds'],
-                    ':prev_uptime' => $f['previous_uptime_seconds'],
-                    ':mac_addr' => $f['mac_address'],
-                    ':vendor' => $f['vendor'],
-                    ':dev_model' => $f['device_model'],
-                    ':fw_ver' => $f['firmware_version'],
-                    ':dev_uptime' => $f['device_uptime_seconds'],
-                    ':link_uptime' => $f['link_uptime_seconds'],
-                    ':radio_mode' => $f['radio_mode'],
-                    ':ssid' => $f['ssid'],
-                    ':freq_mhz' => $f['frequency_mhz'],
-                    ':signal_dbm' => $f['signal_dbm'],
-                    ':noise_dbm' => $f['noise_floor_dbm'],
-                    ':tx_rate' => $f['tx_rate_mbps'],
-                    ':rx_rate' => $f['rx_rate_mbps'],
-                    ':ccq_pct' => $f['ccq_percent'],
-                    ':conn_sta' => $f['connected_stations'],
-                    ':tele_source' => $f['telemetry_source'],
-                    ':tele_updated_at' => $f['telemetry_updated_at'],
-                    ':tele_attempt_at' => $f['telemetry_attempt_at'],
-                    ':updated_at' => $f['updated_at'],
-                    ':id' => $dId,
-                    ':router_id' => $rId,
-                ));
-            }
-            if ($startedTx) {
-                $pdo->commit();
-            }
-        } catch (Exception $e) {
-            if ($startedTx && $pdo->inTransaction()) {
-                $pdo->rollBack();
-            }
-            throw $e;
-        }
-        if (count($computed) === 1) {
-            $c0 = $computed[0];
-            $updated = ngwUbntGetDeviceById($store, $c0['router_id'], $c0['device_id']);
-            if ($updated) {
-                $results[$c0['device_id']] = ngwUbntEnrichDeviceRow($updated, $pollIntervalSeconds, $failureThreshold, $now);
-            }
-        }
-        return $results;
+        $stmt = $pdo->prepare("
+            UPDATE ubnt_devices
+            SET current_status = :status,
+                consecutive_failures = :failures,
+                last_rtt_ms = :rtt,
+                last_packet_loss = :loss,
+                last_connected_at = :last_connected,
+                last_disconnected_at = :last_disconnected,
+                observed_state_since = :observed_since,
+                last_observed_at = :last_observed,
+                last_successful_at = :last_successful,
+                last_downtime_seconds = :last_downtime,
+                previous_uptime_seconds = :prev_uptime,
+                mac_address = :mac_addr,
+                vendor = :vendor,
+                device_model = :dev_model,
+                firmware_version = :fw_ver,
+                device_uptime_seconds = :dev_uptime,
+                link_uptime_seconds = :link_uptime,
+                radio_mode = :radio_mode,
+                ssid = :ssid,
+                frequency_mhz = :freq_mhz,
+                channel_width_mhz = :chan_width,
+                security_mode = :sec_mode,
+                signal_dbm = :signal_dbm,
+                rssi_dbm = :rssi_dbm,
+                noise_floor_dbm = :noise_dbm,
+                tx_power_dbm = :tx_power,
+                distance_meters = :dist_meters,
+                tx_rate_mbps = :tx_rate,
+                rx_rate_mbps = :rx_rate,
+                ccq_percent = :ccq_pct,
+                connected_stations = :conn_sta,
+                stations_json = :stations_json,
+                lan_speed_mbps = :lan_speed,
+                rx_bytes = :rx_bytes,
+                tx_bytes = :tx_bytes,
+                lan_errors = :lan_errors,
+                cpu_percent = :cpu_pct,
+                memory_percent = :mem_pct,
+                telemetry_source = :tele_source,
+                telemetry_updated_at = :tele_updated_at,
+                telemetry_attempt_at = :tele_attempt_at,
+                collection_error = :collection_error,
+                snapshot_json = :snapshot_json,
+                updated_at = :updated_at
+            WHERE id = :id AND router_id = :router_id
+        ");
+        $stmt->execute(array(
+            ':status' => $newStatus,
+            ':failures' => $newFailures,
+            ':rtt' => $newRtt,
+            ':loss' => $newLoss,
+            ':last_connected' => $lastConnected,
+            ':last_disconnected' => $lastDisconnected,
+            ':observed_since' => $observedSince,
+            ':last_observed' => $now,
+            ':last_successful' => $lastSuccessful,
+            ':last_downtime' => $lastDowntime,
+            ':prev_uptime' => $prevUptime,
+            ':mac_addr' => $macAddr,
+            ':vendor' => $vendorStr,
+            ':dev_model' => $devModel,
+            ':fw_ver' => $fwVer,
+            ':dev_uptime' => $devUptime,
+            ':link_uptime' => $linkUptime,
+            ':radio_mode' => $radioMode,
+            ':ssid' => $ssidStr,
+            ':freq_mhz' => $freqMhz,
+            ':chan_width' => $chanWidth,
+            ':sec_mode' => $secMode,
+            ':signal_dbm' => $signalDbm,
+            ':rssi_dbm' => $rssiDbm,
+            ':noise_dbm' => $noiseDbm,
+            ':tx_power' => $txPower,
+            ':dist_meters' => $distMeters,
+            ':tx_rate' => $txRate,
+            ':rx_rate' => $rxRate,
+            ':ccq_pct' => $ccqPct,
+            ':conn_sta' => $connSta,
+            ':stations_json' => $stationsJson,
+            ':lan_speed' => $lanSpeed,
+            ':rx_bytes' => $rxBytes,
+            ':tx_bytes' => $txBytes,
+            ':lan_errors' => $lanErrors,
+            ':cpu_pct' => $cpuPct,
+            ':mem_pct' => $memPct,
+            ':tele_source' => $teleSource,
+            ':tele_updated_at' => $teleUpdatedAt,
+            ':tele_attempt_at' => $teleAttemptAt,
+            ':collection_error' => $collectionErr,
+            ':snapshot_json' => $snapshotJson,
+            ':updated_at' => $now,
+            ':id' => $deviceId,
+            ':router_id' => $routerId,
+        ));
+        $updated = ngwUbntGetDeviceById($store, $routerId, $deviceId);
+        return $updated ? ngwUbntEnrichDeviceRow($updated, $pollIntervalSeconds, $failureThreshold, $now) : null;
     }
 
-    $updatedRows = ngwUbntJsonMutate($store, function (&$state, &$dirty) use ($computed) {
-        $byKey = array();
-        foreach ($computed as $c) {
-            $k = $c['router_id'] . '|' . $c['device_id'];
-            $byKey[$k] = $c;
-            foreach ($c['pending_events'] as $ev) {
-                ngwUbntJsonAppendEvent($state, $c['router_id'], $c['device_id'], $ev['type'], $ev['at'], $ev['rtt'], $ev['dur'], $ev['note']);
-            }
+    $updatedRow = ngwUbntJsonMutate($store, function (&$state, &$dirty) use (
+        $routerId, $deviceId, $pendingEvents, $newStatus, $newFailures, $newRtt, $newLoss,
+        $lastConnected, $lastDisconnected, $observedSince, $now, $lastSuccessful, $lastDowntime, $prevUptime,
+        $macAddr, $vendorStr, $devModel, $fwVer, $devUptime, $linkUptime, $radioMode,
+        $ssidStr, $freqMhz, $chanWidth, $secMode, $signalDbm, $rssiDbm, $noiseDbm, $txPower, $distMeters,
+        $txRate, $rxRate, $ccqPct, $connSta, $stationsJson, $lanSpeed, $rxBytes, $txBytes, $lanErrors,
+        $cpuPct, $memPct, $teleSource, $teleUpdatedAt, $teleAttemptAt, $collectionErr, $snapshotJson
+    ) {
+        foreach ($pendingEvents as $ev) {
+            ngwUbntJsonAppendEvent($state, $routerId, $deviceId, $ev['type'], $ev['at'], $ev['rtt'], $ev['dur'], $ev['note']);
         }
-        $rowsOut = array();
         foreach ($state['devices'] as &$d) {
-            $k = ((string)$d['router_id']) . '|' . ((int)$d['id']);
-            if (!isset($byKey[$k])) {
-                continue;
+            if ((int)$d['id'] === $deviceId && (string)$d['router_id'] === $routerId) {
+                $d['current_status'] = $newStatus;
+                $d['consecutive_failures'] = $newFailures;
+                $d['last_rtt_ms'] = $newRtt;
+                $d['last_packet_loss'] = $newLoss;
+                $d['last_connected_at'] = $lastConnected;
+                $d['last_disconnected_at'] = $lastDisconnected;
+                $d['observed_state_since'] = $observedSince;
+                $d['last_observed_at'] = $now;
+                $d['last_successful_at'] = $lastSuccessful;
+                $d['last_downtime_seconds'] = $lastDowntime;
+                $d['previous_uptime_seconds'] = $prevUptime;
+                $d['mac_address'] = $macAddr;
+                $d['vendor'] = $vendorStr;
+                $d['device_model'] = $devModel;
+                $d['firmware_version'] = $fwVer;
+                $d['device_uptime_seconds'] = $devUptime;
+                $d['link_uptime_seconds'] = $linkUptime;
+                $d['radio_mode'] = $radioMode;
+                $d['ssid'] = $ssidStr;
+                $d['frequency_mhz'] = $freqMhz;
+                $d['channel_width_mhz'] = $chanWidth;
+                $d['security_mode'] = $secMode;
+                $d['signal_dbm'] = $signalDbm;
+                $d['rssi_dbm'] = $rssiDbm;
+                $d['noise_floor_dbm'] = $noiseDbm;
+                $d['tx_power_dbm'] = $txPower;
+                $d['distance_meters'] = $distMeters;
+                $d['tx_rate_mbps'] = $txRate;
+                $d['rx_rate_mbps'] = $rxRate;
+                $d['ccq_percent'] = $ccqPct;
+                $d['connected_stations'] = $connSta;
+                $d['stations_json'] = $stationsJson;
+                $d['lan_speed_mbps'] = $lanSpeed;
+                $d['rx_bytes'] = $rxBytes;
+                $d['tx_bytes'] = $txBytes;
+                $d['lan_errors'] = $lanErrors;
+                $d['cpu_percent'] = $cpuPct;
+                $d['memory_percent'] = $memPct;
+                $d['telemetry_source'] = $teleSource;
+                $d['telemetry_updated_at'] = $teleUpdatedAt;
+                $d['telemetry_attempt_at'] = $teleAttemptAt;
+                $d['collection_error'] = $collectionErr;
+                $d['snapshot_json'] = $snapshotJson;
+                $d['updated_at'] = $now;
+                $dirty = true;
+                return $d;
             }
-            $f = $byKey[$k]['fields'];
-            foreach ($f as $col => $val) {
-                $d[$col] = $val;
-            }
-            $dirty = true;
-            $rowsOut[(int)$d['id']] = $d;
         }
-        unset($d);
-        return $rowsOut;
+        return null;
     });
 
-    foreach ($updatedRows as $dId => $row) {
-        $results[$dId] = ngwUbntEnrichDeviceRow($row, $pollIntervalSeconds, $failureThreshold, $now);
-    }
-    return $results;
-}
-
-/**
- * Evaluate a single ping outcome + optional Ubiquiti radio telemetry and persist cleanly.
- */
-function ngwUbntApplyPingResult($store, array $device, array $pingResult, $now, $pollIntervalSeconds, $failureThreshold, $telemetry = null) {
-    $batchRes = ngwUbntApplyPingBatch($store, array(
-        array('device' => $device, 'ping' => $pingResult, 'telemetry' => $telemetry),
-    ), $now, $pollIntervalSeconds, $failureThreshold);
-    $dId = (int)$device['id'];
-    return isset($batchRes[$dId]) ? $batchRes[$dId] : null;
+    return $updatedRow ? ngwUbntEnrichDeviceRow($updatedRow, $pollIntervalSeconds, $failureThreshold, $now) : null;
 }

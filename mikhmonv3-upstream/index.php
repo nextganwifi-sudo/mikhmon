@@ -262,7 +262,7 @@ if (!isset($_SESSION["mikhmon"])) {
   include_once('./lib/formatbytesbites.php');
   $API = new RouterosAPI();
   $API->debug = false;
-  $localOnlyHotspotPages = array('resellers', 'system-update', 'admin-settings', 'activity', 'active-sessions', 'my-profile', 'template-editor', 'uplogo', 'about', 'logout', 'reset-voucher', 'radio-link', 'ubiquiti-devices');
+  $localOnlyHotspotPages = array('resellers', 'system-update', 'admin-settings', 'activity', 'active-sessions', 'my-profile', 'template-editor', 'uplogo', 'about', 'logout', 'reset-voucher');
   $curHotspotReq = isset($_GET['hotspot']) ? $_GET['hotspot'] : '';
   // Render the completed voucher result from session data only; do not reconnect
   // to a slow router after the voucher creation POST has already succeeded.
@@ -926,7 +926,7 @@ elseif ($report == "export") {
     include_once('./process/pscheduler.php');
   }
 // ubiquiti device management / radio link monitoring
-  elseif ($hotspot == "radio-link" || $hotspot == "ubiquiti-devices") {
+  elseif ($hotspot == "radio-link" || $hotspot == "ubiquiti-devices" || $hotspot == "ubiquiti") {
     if (!hasResellerPermission('manage_radio_link') || (!hasResellerPermission('view_ubiquiti_devices') && !hasResellerPermission('manage_ubiquiti_devices'))) {
       requireResellerPermission('manage_radio_link', $defRedirect);
     }
