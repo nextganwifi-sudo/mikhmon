@@ -901,6 +901,287 @@ if (!function_exists('ngwVpnClassifyNatRule')) {
     }
 }
 
+if (!function_exists('ngwVpnCompareIpv4')) {
+    /**
+     * Compares two IPv4 addresses numerically in ascending serial order.
+     * Valid IPv4 addresses always sort before empty/invalid values.
+     */
+    function ngwVpnCompareIpv4($ipA, $ipB) {
+        $a = trim((string)$ipA);
+        $b = trim((string)$ipB);
+        $la = ($a !== '' && filter_var($a, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) ? ip2long($a) : false;
+        $lb = ($b !== '' && filter_var($b, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) ? ip2long($b) : false;
+
+        if ($la === false && $lb === false) {
+            return strnatcasecmp($a, $b);
+        }
+        if ($la === false) {
+            return 1;
+        }
+        if ($lb === false) {
+            return -1;
+        }
+
+        // Convert to unsigned float for 32-bit and 64-bit PHP parity
+        $ua = (float)sprintf('%u', $la);
+        $ub = (float)sprintf('%u', $lb);
+        if ($ua < $ub) {
+            return -1;
+        }
+        if ($ua > $ub) {
+            return 1;
+        }
+        return 0;
+    }
+}
+
+if (!function_exists('ngwVpnGetNatGroupKey')) {
+    /**
+     * Computes a deterministic group key for a classified DST-NAT rule.
+     * Primary key: normalized Static IP (to-addresses).
+     * Fallback key: normalized resolved username/comment, then rule ID.
+     */
+    function ngwVpnGetNatGroupKey($classified, $fallbackId = '') {
+        $toAddr = isset($classified['to-addresses']) ? trim((string)$classified['to-addresses']) : '';
+        if ($toAddr !== '') {
+            return 'ip:' . strtolower($toAddr);
+        }
+        $uName = isset($classified['_vpn_user']) ? trim((string)$classified['_vpn_user']) : '';
+        if ($uName !== '' && $uName !== '—') {
+            return 'user:' . strtolower($uName);
+        }
+        $rId = isset($classified['.id']) ? (string)$classified['.id'] : (string)$fallbackId;
+        return 'rule:' . $rId;
+    }
+}
+
+if (!function_exists('ngwVpnFormatNatServiceLabel')) {
+    /**
+     * Formats an internal service key into a crisp human-readable label.
+     */
+    function ngwVpnFormatNatServiceLabel($svcKey) {
+        $k = strtolower(trim((string)$svcKey));
+        if ($k === 'winbox') {
+            return 'Winbox';
+        }
+        if ($k === 'api') {
+            return 'API';
+        }
+        if ($k === 'web') {
+            return 'Web';
+        }
+        if ($k === '') {
+            return 'NAT';
+        }
+        return strtoupper($k);
+    }
+}
+
+if (!function_exists('ngwVpnNatServiceSortRank')) {
+    function ngwVpnNatServiceSortRank($svcKey) {
+        $k = strtolower(trim((string)$svcKey));
+        if ($k === 'winbox') {
+            return 1;
+        }
+        if ($k === 'api') {
+            return 2;
+        }
+        if ($k === 'web') {
+            return 3;
+        }
+        return 10;
+    }
+}
+
+if (!function_exists('ngwVpnGroupDstNatRules')) {
+    /**
+     * Strictly filters RouterOS NAT rules to DST-NAT (dst-nat, netmap, redirect)
+     * and groups them by Static IP (fallback: username/comment) for single-row display.
+     */
+    function ngwVpnGroupDstNatRules($natRules, $ipToUserMap = array(), $routerHost = '') {
+        $groups = array();
+        $totalPorts = 0;
+
+        if (!is_array($natRules)) {
+            return array(
+                'groups' => array(),
+                'unique_count' => 0,
+                'total_ports' => 0,
+            );
+        }
+
+        foreach ($natRules as $idx => $rawRule) {
+            if (!is_array($rawRule)) {
+                continue;
+            }
+            $c = isset($rawRule['_is_dstnat']) ? $rawRule : ngwVpnClassifyNatRule($rawRule, $ipToUserMap);
+            if (empty($c['_is_dstnat'])) {
+                continue;
+            }
+
+            $nId = isset($c['.id']) ? (string)$c['.id'] : '';
+            $nUser = isset($c['_vpn_user']) ? trim((string)$c['_vpn_user']) : '';
+            if ($nUser === '') {
+                $nUser = '—';
+            }
+            $nSvcKey = strtolower(trim(isset($c['_vpn_service']) ? (string)$c['_vpn_service'] : 'nat'));
+            $nSvcLabel = ngwVpnFormatNatServiceLabel($nSvcKey);
+            $nComment = isset($c['_nat_comment']) ? trim((string)$c['_nat_comment']) : '';
+            $nChain = isset($c['_nat_chain']) ? (string)$c['_nat_chain'] : (isset($c['chain']) ? (string)$c['chain'] : 'dstnat');
+            $nAction = isset($c['_nat_action']) ? (string)$c['_nat_action'] : (isset($c['action']) ? (string)$c['action'] : 'dst-nat');
+            $nProto = strtolower(trim(isset($c['protocol']) ? (string)$c['protocol'] : ''));
+            $nExtPort = isset($c['dst-port']) ? trim((string)$c['dst-port']) : '';
+            $nToIp = isset($c['to-addresses']) ? trim((string)$c['to-addresses']) : '';
+            $nToPort = isset($c['to-ports']) ? trim((string)$c['to-ports']) : '';
+            $nDisabled = isset($c['disabled']) && ($c['disabled'] === 'true' || $c['disabled'] === 'yes');
+            $nIsMatched = !empty($c['_vpn_matched']);
+            $nIsManaged = !empty($c['_is_managed']);
+
+            $groupKey = ngwVpnGetNatGroupKey($c, 'idx_' . $idx);
+            $extHostPort = ($nExtPort !== '' && $routerHost !== '') ? ($routerHost . ':' . $nExtPort) : $nExtPort;
+            $internalTarget = $nToIp . ($nToPort !== '' ? (':' . $nToPort) : '');
+
+            $ruleEntry = array(
+                'id' => $nId,
+                'user' => $nUser,
+                'service_key' => $nSvcKey,
+                'service_label' => $nSvcLabel,
+                'chain' => $nChain,
+                'action' => $nAction,
+                'protocol' => $nProto,
+                'dst_port' => $nExtPort,
+                'ext_access' => $extHostPort,
+                'to_addresses' => $nToIp,
+                'to_ports' => $nToPort,
+                'internal_target' => $internalTarget,
+                'comment' => $nComment,
+                'disabled' => $nDisabled,
+                'is_matched' => $nIsMatched,
+                'is_managed' => $nIsManaged,
+            );
+
+            if (!isset($groups[$groupKey])) {
+                $groups[$groupKey] = array(
+                    'group_key' => $groupKey,
+                    'user' => $nUser,
+                    'user_priority' => ($nIsManaged ? 3 : ($nIsMatched ? 2 : ($nUser !== $nToIp && $nUser !== '—' ? 1 : 0))),
+                    'is_matched' => $nIsMatched,
+                    'comment' => '',
+                    'ip' => $nToIp,
+                    'services_map' => array(),
+                    'services' => array(),
+                    'total_ports' => 0,
+                    'active_ports' => 0,
+                    'disabled_ports' => 0,
+                    'status' => 'active',
+                    'rule_ids' => array(),
+                    'search_parts' => array(),
+                    'rules' => array(),
+                );
+            }
+
+            $g = &$groups[$groupKey];
+            $curPriority = ($nIsManaged ? 3 : ($nIsMatched ? 2 : ($nUser !== $nToIp && $nUser !== '—' ? 1 : 0)));
+            if ($curPriority > $g['user_priority']) {
+                $g['user'] = $nUser;
+                $g['user_priority'] = $curPriority;
+                if ($g['comment'] !== '' && strcasecmp($g['comment'], $g['user']) === 0) {
+                    $g['comment'] = '';
+                }
+            }
+            if ($nIsMatched) {
+                $g['is_matched'] = true;
+            }
+            if ($g['ip'] === '' && $nToIp !== '') {
+                $g['ip'] = $nToIp;
+            }
+            if ($g['comment'] === '' && $nComment !== '' && strpos($nComment, 'ngw-vpn:') !== 0 && strcasecmp($nComment, $g['user']) !== 0) {
+                $g['comment'] = $nComment;
+            }
+
+            if (!isset($g['services_map'][$nSvcKey])) {
+                $g['services_map'][$nSvcKey] = $nSvcLabel;
+            }
+            $g['total_ports']++;
+            $totalPorts++;
+            if ($nDisabled) {
+                $g['disabled_ports']++;
+            } else {
+                $g['active_ports']++;
+            }
+            if ($nId !== '') {
+                $g['rule_ids'][] = $nId;
+            }
+            $g['search_parts'][] = strtolower($nUser . ' ' . $nComment . ' ' . $nSvcKey . ' ' . $nSvcLabel . ' ' . $nProto . ' ' . $nExtPort . ' ' . $nToIp . ' ' . $nToPort);
+            $g['rules'][] = $ruleEntry;
+            unset($g);
+        }
+
+        $result = array();
+        foreach ($groups as $g) {
+            usort($g['rules'], function($a, $b) {
+                $ra = ngwVpnNatServiceSortRank($a['service_key']);
+                $rb = ngwVpnNatServiceSortRank($b['service_key']);
+                if ($ra !== $rb) {
+                    return $ra - $rb;
+                }
+                $cmp = strnatcasecmp($a['service_label'], $b['service_label']);
+                if ($cmp !== 0) {
+                    return $cmp;
+                }
+                return ((int)$a['dst_port']) - ((int)$b['dst_port']);
+            });
+
+            $svcKeys = array_keys($g['services_map']);
+            usort($svcKeys, function($a, $b) {
+                $ra = ngwVpnNatServiceSortRank($a);
+                $rb = ngwVpnNatServiceSortRank($b);
+                if ($ra !== $rb) {
+                    return $ra - $rb;
+                }
+                return strnatcasecmp($a, $b);
+            });
+            $orderedSvcs = array();
+            foreach ($svcKeys as $sk) {
+                $orderedSvcs[] = $g['services_map'][$sk];
+            }
+            $g['services'] = $orderedSvcs;
+            unset($g['services_map'], $g['user_priority']);
+
+            if ($g['comment'] !== '' && (strpos($g['comment'], 'ngw-vpn:') === 0 || strcasecmp($g['comment'], $g['user']) === 0)) {
+                $g['comment'] = '';
+            }
+
+            if ($g['active_ports'] === $g['total_ports']) {
+                $g['status'] = 'active';
+            } elseif ($g['disabled_ports'] === $g['total_ports']) {
+                $g['status'] = 'disabled';
+            } else {
+                $g['status'] = 'partial';
+            }
+
+            $g['search_blob'] = trim(implode(' ', array_unique(array_filter($g['search_parts']))));
+            unset($g['search_parts']);
+            $result[] = $g;
+        }
+
+        usort($result, function($a, $b) {
+            $ipCmp = ngwVpnCompareIpv4(isset($a['ip']) ? $a['ip'] : '', isset($b['ip']) ? $b['ip'] : '');
+            if ($ipCmp !== 0) {
+                return $ipCmp;
+            }
+            return strnatcasecmp(isset($a['user']) ? $a['user'] : '', isset($b['user']) ? $b['user'] : '');
+        });
+
+        return array(
+            'groups' => $result,
+            'unique_count' => count($result),
+            'total_ports' => $totalPorts,
+        );
+    }
+}
+
+
 if (!function_exists('ngwVpnParsePortRules')) {
     function ngwVpnParsePortRules($expr) {
         $singles = array();

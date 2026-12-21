@@ -1649,12 +1649,13 @@ body[data-ngw-ui="modern"] .ngw-uwarn-btn {
   border-radius: 8px !important;
 }
 
-/* VPN Hub Token Sync (Includes body-portaled floating menus, modals & toasts) */
+/* VPN Hub Token Sync & Compact Alignment (Modern Studio + Nova Command, incl. body-portaled menus/modals) */
 body[data-ngw-ui="modern"] .ngw-vpn-wrap,
 body[data-ngw-ui="modern"] .ngw-vpn-dropdown[data-ngw-vpn-floating="1"],
 body[data-ngw-ui="modern"] .ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"],
 body[data-ngw-ui="modern"] .ngw-vpn-toast[data-ngw-vpn-floating="1"] {
   --vpn-surface: var(--ngw-card-bg) !important;
+  --vpn-head-bg: var(--ngw-card-header-bg) !important;
   --vpn-surface-alt: var(--ngw-surface-2) !important;
   --vpn-border: var(--ngw-border) !important;
   --vpn-text: var(--ngw-text) !important;
@@ -1662,27 +1663,175 @@ body[data-ngw-ui="modern"] .ngw-vpn-toast[data-ngw-vpn-floating="1"] {
   --vpn-accent: var(--ngw-accent) !important;
   --vpn-success: var(--ngw-success) !important;
   --vpn-danger: var(--ngw-danger) !important;
+  --vpn-warning: #fbbf24 !important;
+  --vpn-code-bg: #0d1320 !important;
+  --vpn-code-fg: #e2e8f0 !important;
+}
+body[data-ngw-ui="modern"][data-ngw-theme="light"] .ngw-vpn-wrap,
+body[data-ngw-ui="modern"][data-ngw-theme="blue"] .ngw-vpn-wrap,
+body[data-ngw-ui="modern"][data-ngw-theme="green"] .ngw-vpn-wrap,
+body[data-ngw-ui="modern"][data-ngw-theme="pink"] .ngw-vpn-wrap,
+body[data-ngw-ui="modern"][data-ngw-theme="light"] .ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"],
+body[data-ngw-ui="modern"][data-ngw-theme="blue"] .ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"],
+body[data-ngw-ui="modern"][data-ngw-theme="green"] .ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"],
+body[data-ngw-ui="modern"][data-ngw-theme="pink"] .ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"] {
+  --vpn-warning: #b45309 !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-wrap > .col-12 > .card {
+  margin-bottom: 10px !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-wrap > .col-12 > .card > .card-header {
+  padding: 9px 14px !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-wrap > .col-12 > .card > .card-body {
+  padding: 10px 14px !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-tabs {
+  padding: 4px 12px !important;
+  gap: 4px !important;
+  background: var(--ngw-card-header-bg);
+}
+body[data-ngw-ui="modern"] .ngw-vpn-tab {
+  padding: 6px 11px !important;
+  font-size: 12px !important;
+  border-radius: 8px !important;
+  border-bottom: 0 !important;
+  color: var(--ngw-text-muted) !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-tab:hover {
+  background: var(--ngw-surface-hover) !important;
+  color: var(--ngw-text) !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-tab.active,
+body[data-ngw-ui="modern"] .ngw-vpn-tab.is-active {
+  background: var(--ngw-accent-soft) !important;
+  color: var(--ngw-accent-text) !important;
 }
 body[data-ngw-ui="modern"] .ngw-vpn-seg {
   border-radius: 9px !important;
+  padding: 2px !important;
+  background: var(--ngw-surface-2) !important;
+  border: 1px solid var(--ngw-border) !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-seg button {
+  border-radius: 7px !important;
+  padding: 4px 9px !important;
+  font-size: 11.5px !important;
+  color: var(--ngw-text-muted) !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-seg button.active,
+body[data-ngw-ui="modern"] .ngw-vpn-seg button.is-active {
+  background: var(--ngw-accent) !important;
+  color: #ffffff !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-input {
+  height: 30px !important;
+  border-radius: 8px !important;
+  background: var(--ngw-input-bg) !important;
+  border: 1px solid var(--ngw-input-border) !important;
+  color: var(--ngw-input-text) !important;
+  font-size: 12.5px !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-input:focus {
+  border-color: var(--ngw-accent) !important;
+  box-shadow: 0 0 0 3px var(--ngw-focus-ring) !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-icon-btn,
+body[data-ngw-ui="modern"] .ngw-vpn-copy-link,
+body[data-ngw-ui="modern"] .ngw-vpn-dots-btn {
+  border-radius: 7px !important;
+  border-color: var(--ngw-border-strong) !important;
+  color: var(--ngw-text) !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-dots-btn {
+  width: 28px !important;
+  height: 26px !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-table th,
+body[data-ngw-ui="modern"] .ngw-vpn-table td {
+  padding: 6px 8px !important;
+  font-size: 12px !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-table tbody tr:hover {
+  background: var(--ngw-surface-hover) !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-router-card {
+  border-radius: var(--ngw-radius-md) !important;
 }
 body[data-ngw-ui="modern"] .ngw-vpn-dropdown[data-ngw-vpn-floating="1"] {
   background: var(--ngw-dropdown-bg) !important;
   border: 1px solid var(--ngw-dropdown-border) !important;
+  border-radius: 10px !important;
   box-shadow: var(--ngw-dropdown-shadow) !important;
   color: var(--ngw-text) !important;
+  z-index: 10020 !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-dd-item {
+  padding: 6px 11px !important;
+  font-size: 12px !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-modal-backdrop[data-ngw-vpn-floating="1"] {
+  z-index: 10030 !important;
 }
 body[data-ngw-ui="modern"] .ngw-vpn-modal.card {
   background: var(--ngw-card-bg) !important;
   border: 1px solid var(--ngw-border-strong) !important;
+  border-radius: var(--ngw-radius-md) !important;
   box-shadow: var(--ngw-dropdown-shadow) !important;
   margin: 0 !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-modal.card > .card-header,
+body[data-ngw-ui="modern"] .ngw-vpn-modal-foot {
+  background: var(--ngw-card-header-bg) !important;
+  border-color: var(--ngw-border) !important;
+  padding: 9px 13px !important;
+}
+body[data-ngw-ui="modern"] .ngw-vpn-toast[data-ngw-vpn-floating="1"] {
+  border-radius: 9px !important;
+  z-index: 10050 !important;
+}
+/* Nova Command (UI #3: compact neo-brutalist console) */
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-tab {
+  border-radius: 7px !important;
+  padding: 5px 10px !important;
+  border: 1.5px solid transparent !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-tab.active,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-tab.is-active {
+  border-color: var(--ngw-accent) !important;
+  background: var(--ngw-accent-soft) !important;
+  color: var(--ngw-accent-text) !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-seg {
+  border: 1.5px solid var(--ngw-border-strong) !important;
+  border-radius: 8px !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-dots-btn,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-icon-btn {
+  border-width: 1.5px !important;
 }
 body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-dropdown[data-ngw-vpn-floating="1"],
 body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-modal.card {
   border: 2px solid var(--ngw-border-strong) !important;
   border-radius: 12px !important;
   box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.35) !important;
+}
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-table th,
+body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-vpn-table td {
+  padding: 5px 7px !important;
+}
+@media (max-width: 767px) {
+  body[data-ngw-ui="modern"] .ngw-vpn-wrap > .col-12 > .card > .card-header,
+  body[data-ngw-ui="modern"] .ngw-vpn-wrap > .col-12 > .card > .card-body {
+    padding: 9px 10px !important;
+  }
+  body[data-ngw-ui="modern"] .ngw-vpn-tabs {
+    padding: 4px 8px !important;
+  }
+  body[data-ngw-ui="modern"] .ngw-vpn-dots-btn {
+    width: 32px !important;
+    height: 30px !important;
+  }
 }
 
 /* Voucher Editor & Transfer Pages */

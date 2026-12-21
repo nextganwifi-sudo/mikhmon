@@ -875,16 +875,6 @@ $(document).ready(function(){
   <?php if (hasResellerPermission('view_report')) { ?>
   <a href="./?report=selling&idbl=<?= strtolower(date("M")) . date("Y"); ?>&session=<?= $ngwSessEnc; ?>" class="menu <?= $sselling; ?>"><i class="nav-icon fa fa-money"></i> <?= $_report ?></a>
   <?php } ?>
-  <!--server (super admin or explicitly permitted admin only)-->
-  <?php if (function_exists('hasServerModuleAccess') && hasServerModuleAccess()) { ?>
-  <div class="dropdown-btn"><i class="fa fa-hdd-o"></i> <?= ($langid === 'bn') ? 'সার্ভার' : 'Server'; ?>
-    <i class="fa fa-caret-down"></i>
-  </div>
-  <div class="dropdown-container">
-    <a href="./admin.php?id=server-config&session=<?= $ngwSessEnc; ?>"><i class="fa fa-cogs"></i> <?= ($langid === 'bn') ? 'কনফিগ' : 'Config'; ?></a>
-    <a href="./admin.php?id=server-backup"><i class="fa fa-database"></i> <?= ($langid === 'bn') ? 'ব্যাকআপ' : 'Backup'; ?></a>
-  </div>
-  <?php } ?>
   <!--back to main menu (router list)-->
   <a href="./admin.php?id=sessions" class="menu ngw-sidenav-mainmenu" title="<?= htmlspecialchars($ngwMainMenuTitle, ENT_QUOTES, 'UTF-8'); ?>"><i class="fa fa-th-large"></i> <?= htmlspecialchars($ngwMainMenuLabel, ENT_QUOTES, 'UTF-8'); ?></a>
   <!--about-->

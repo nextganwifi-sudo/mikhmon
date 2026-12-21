@@ -776,6 +776,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $API->disconnect();
                         ngwVpnRedirect($baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=nat', ngwVpnText('NAT rule removed.', 'NAT রুল মুছে ফেলা হয়েছে।'));
                     }
+                } elseif ($action === 'toggle_nat_group' || $action === 'delete_nat_group') {
+                    $rawIds = isset($_POST['nat_ids']) ? $_POST['nat_ids'] : '';
+                    $idList = is_array($rawIds) ? $rawIds : explode(',', (string)$rawIds);
+                    $requestedIds = array();
+                    foreach ($idList as $rid) {
+                        $cleanId = trim((string)$rid);
+                        if ($cleanId !== '' && strlen($cleanId) <= 48) {
+                            $requestedIds[$cleanId] = true;
+                        }
+                    }
+                    if (empty($requestedIds)) {
+                        $vpnErr = ngwVpnText('No valid port forward rules selected.', 'কোনো বৈধ পোর্ট ফরওয়ার্ড রুল নির্বাচন করা হয়নি।');
+                    } else {
+                        // Validate strictly against live router DST-NAT rules so non-DST-NAT rules can never be mutated
+                        $liveNat = $API->comm('/ip/firewall/nat/print', array(
+                            '.proplist' => '.id,chain,action',
+                        ));
+                        $allowedIds = array();
+                        if (is_array($liveNat)) {
+                            foreach ($liveNat as $lr) {
+                                if (!is_array($lr) || empty($lr['.id'])) {
+                                    continue;
+                                }
+                                $lId = (string)$lr['.id'];
+                                $lChain = strtolower(trim(isset($lr['chain']) ? (string)$lr['chain'] : ''));
+                                $lAction = strtolower(trim(isset($lr['action']) ? (string)$lr['action'] : ''));
+                                if (isset($requestedIds[$lId]) && $lChain === 'dstnat' && in_array($lAction, array('dst-nat', 'netmap', 'redirect'), true)) {
+                                    $allowedIds[] = $lId;
+                                }
+                            }
+                        }
+                        unset($liveNat);
+
+                        if (empty($allowedIds)) {
+                            $vpnErr = ngwVpnText('No matching DST-NAT rules found on router.', 'রাউটারে মিল থাকা কোনো DST-NAT রুল পাওয়া যায়নি।');
+                        } else {
+                            $doneCount = 0;
+                            if ($action === 'toggle_nat_group') {
+                                $targetDisable = (isset($_POST['target_disabled']) && $_POST['target_disabled'] === '1');
+                                foreach ($allowedIds as $aid) {
+                                    $API->comm('/ip/firewall/nat/set', array(
+                                        '.id' => $aid,
+                                        'disabled' => $targetDisable ? 'yes' : 'no',
+                                    ));
+                                    $doneCount++;
+                                }
+                                $API->disconnect();
+                                ngwVpnRedirect(
+                                    $baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=nat',
+                                    $targetDisable
+                                        ? ngwVpnText($doneCount . ' port forward rule(s) disabled.', $doneCount . ' টি পোর্ট ফরওয়ার্ড রুল ডিজেবল করা হয়েছে।')
+                                        : ngwVpnText($doneCount . ' port forward rule(s) enabled.', $doneCount . ' টি পোর্ট ফরওয়ার্ড রুল ইনেবল করা হয়েছে।')
+                                );
+                            } else {
+                                foreach ($allowedIds as $aid) {
+                                    $API->comm('/ip/firewall/nat/remove', array('.id' => $aid));
+                                    $doneCount++;
+                                }
+                                $API->disconnect();
+                                ngwVpnRedirect(
+                                    $baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=nat',
+                                    ngwVpnText($doneCount . ' port forward rule(s) removed.', $doneCount . ' টি পোর্ট ফরওয়ার্ড রুল মুছে ফেলা হয়েছে।')
+                                );
+                            }
+                        }
+                    }
                 } elseif ($action === 'scan_voice_traffic') {
                     // Strictly READ-ONLY on-demand scan of /ip/firewall/connection/print — never modifies router
                     $scanSecrets = $API->comm('/ppp/secret/print', array('.proplist' => 'name,remote-address'));
@@ -830,10 +896,19 @@ $pppSecrets = array();
 $pppProfiles = array();
 $ipPools = array();
 $pppActiveMap = array();
-$vpnNatRules = array();
-$dstNatCount = ($activeRouter !== null && isset($vpnCachedNatCounts[$activeRouter['id']]))
-    ? (int)$vpnCachedNatCounts[$activeRouter['id']]
-    : null;
+$vpnNatGroups = array();
+$dstNatUniqueCount = null;
+$dstNatTotalCount = null;
+if ($activeRouter !== null && isset($vpnCachedNatCounts[$activeRouter['id']])) {
+    $cachedNatEntry = $vpnCachedNatCounts[$activeRouter['id']];
+    if (is_array($cachedNatEntry) && isset($cachedNatEntry['unique'], $cachedNatEntry['total'])) {
+        $dstNatUniqueCount = (int)$cachedNatEntry['unique'];
+        $dstNatTotalCount = (int)$cachedNatEntry['total'];
+    } elseif (is_numeric($cachedNatEntry)) {
+        $dstNatTotalCount = (int)$cachedNatEntry;
+    }
+}
+$dstNatCount = $dstNatTotalCount;
 $natByUser = array();
 $usedNatPortsList = array();
 $profileSuggestions = array();
@@ -899,41 +974,59 @@ if ($activeRouter !== null) {
             $usedNatPortsList = array_keys($usedPortsAssoc);
             unset($usedPortsAssoc);
 
-            $dstNatCount = 0;
-            foreach ($rawNat as $rule) {
-                $classified = ngwVpnClassifyNatRule($rule, $ipToUserMap);
-                if ($activeTab === 'nat') {
-                    $vpnNatRules[] = $classified;
-                }
-                if (!empty($classified['_is_dstnat'])) {
-                    $dstNatCount++;
-                    if ($activeTab === 'users' && !empty($classified['_vpn_matched']) && !empty($classified['_vpn_user'])) {
-                        $uKey = strtolower((string)$classified['_vpn_user']);
-                        $svcKey = strtolower((string)$classified['_vpn_service']);
-                        if (!isset($natByUser[$uKey])) {
-                            $natByUser[$uKey] = array();
-                        }
-                        if (!isset($natByUser[$uKey][$svcKey])) {
-                            $natByUser[$uKey][$svcKey] = $classified;
-                        }
+            if ($activeTab === 'nat') {
+                $groupedNat = ngwVpnGroupDstNatRules($rawNat, $ipToUserMap, (string)$activeRouter['host']);
+                $vpnNatGroups = $groupedNat['groups'];
+                $dstNatUniqueCount = (int)$groupedNat['unique_count'];
+                $dstNatTotalCount = (int)$groupedNat['total_ports'];
+                unset($groupedNat);
+            } else {
+                $dstNatUniqueKeys = array();
+                $dstNatTotalCount = 0;
+                foreach ($rawNat as $rIdx => $rule) {
+                    $classified = ngwVpnClassifyNatRule($rule, $ipToUserMap);
+                    if (!empty($classified['_is_dstnat'])) {
+                        $dstNatTotalCount++;
+                        $gKey = ngwVpnGetNatGroupKey($classified, 'idx_' . $rIdx);
+                        $dstNatUniqueKeys[$gKey] = true;
                     }
                 }
+                $dstNatUniqueCount = count($dstNatUniqueKeys);
+                unset($dstNatUniqueKeys);
             }
+            $dstNatCount = $dstNatTotalCount;
             unset($rawNat);
 
-            // Cache lightweight DST-NAT count in session so Voice Call tab displays accurate badge without fetching NAT
-            if (!isset($vpnCachedNatCounts[$activeRouter['id']]) || (int)$vpnCachedNatCounts[$activeRouter['id']] !== $dstNatCount) {
+            // Cache lightweight unique + total DST-NAT counts in session so all tabs stay in sync without extra API queries
+            $prevCached = isset($vpnCachedNatCounts[$activeRouter['id']]) ? $vpnCachedNatCounts[$activeRouter['id']] : null;
+            if (!is_array($prevCached) || !isset($prevCached['unique'], $prevCached['total']) || (int)$prevCached['unique'] !== $dstNatUniqueCount || (int)$prevCached['total'] !== $dstNatTotalCount) {
                 @session_start();
                 if (!isset($_SESSION['ngw_vpn_nat_counts']) || !is_array($_SESSION['ngw_vpn_nat_counts'])) {
                     $_SESSION['ngw_vpn_nat_counts'] = array();
                 }
-                $_SESSION['ngw_vpn_nat_counts'][$activeRouter['id']] = $dstNatCount;
+                $_SESSION['ngw_vpn_nat_counts'][$activeRouter['id']] = array(
+                    'unique' => $dstNatUniqueCount,
+                    'total' => $dstNatTotalCount,
+                );
                 session_write_close();
             }
         }
 
         if ($activeTab === 'users') {
             $profileSuggestions = ngwVpnBuildProfileIpSuggestions($pppProfiles, $ipPools, $pppSecrets);
+            if (count($pppSecrets) > 1) {
+                usort($pppSecrets, function($a, $b) {
+                    $ipA = isset($a['remote-address']) ? trim((string)$a['remote-address']) : '';
+                    $ipB = isset($b['remote-address']) ? trim((string)$b['remote-address']) : '';
+                    $ipCmp = ngwVpnCompareIpv4($ipA, $ipB);
+                    if ($ipCmp !== 0) {
+                        return $ipCmp;
+                    }
+                    $nA = isset($a['name']) ? (string)$a['name'] : '';
+                    $nB = isset($b['name']) ? (string)$b['name'] : '';
+                    return strnatcasecmp($nA, $nB);
+                });
+            }
         }
 
         // Build Voice Call user list (manually enabled + saved detected voice users)
@@ -1039,6 +1132,7 @@ foreach ($voicePresets as $pk => $pv) {
   --vpn-muted: #63707c;
   --vpn-code-bg: #1c2128;
   --vpn-code-fg: #e6edf3;
+  --vpn-warning: #b45309;
 }
 .ngw-vpn-wrap[data-theme="green"],
 .ngw-vpn-dropdown[data-ngw-vpn-floating="1"][data-theme="green"],
@@ -1055,6 +1149,12 @@ foreach ($voicePresets as $pk => $pv) {
 .ngw-vpn-mono {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-variant-numeric: tabular-nums;
+}
+.ngw-vpn-ip-col {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
 }
 .ngw-vpn-topbar {
   display: flex;
@@ -1083,28 +1183,84 @@ foreach ($voicePresets as $pk => $pv) {
   vertical-align: middle;
 }
 .ngw-vpn-status-on { color: var(--vpn-success); font-weight: 600; font-size: 12px; }
+.ngw-vpn-status-partial { color: var(--vpn-warning); font-weight: 600; font-size: 12px; font-variant-numeric: tabular-nums; }
 .ngw-vpn-status-off { color: var(--vpn-muted); font-size: 12px; }
 .ngw-vpn-status-dis { color: var(--vpn-danger); font-size: 12px; }
+.ngw-vpn-svc-list {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: nowrap;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--vpn-text);
+  font-variant-numeric: tabular-nums;
+}
+.ngw-vpn-svc-count {
+  font-size: 11.5px;
+  color: var(--vpn-muted);
+  font-variant-numeric: tabular-nums;
+}
+.ngw-vpn-group-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--vpn-border);
+  font-size: 12.5px;
+}
+.ngw-vpn-group-summary-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.ngw-vpn-group-summary-ip {
+  font-weight: 600;
+  color: var(--vpn-text);
+}
+.ngw-vpn-group-foot-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ngw-vpn-group-foot-left form {
+  display: inline-flex;
+  margin: 0;
+}
+.ngw-vpn-modal-table th,
+.ngw-vpn-modal-table td {
+  padding: 8px 8px;
+}
+.ngw-vpn-modal-table th:last-child,
+.ngw-vpn-modal-table td:last-child {
+  text-align: right;
+}
 
 .ngw-vpn-tabs {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   border-bottom: 1px solid var(--vpn-border);
-  padding: 0 12px;
+  padding: 0 10px;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 .ngw-vpn-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
-  font-size: 13px;
+  gap: 5px;
+  padding: 7px 11px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--vpn-muted);
   text-decoration: none !important;
   border-bottom: 2px solid transparent;
   white-space: nowrap;
+  flex-shrink: 0;
   transition: color 0.15s ease, border-color 0.15s ease;
 }
 .ngw-vpn-tab:hover { color: var(--vpn-text); }
@@ -1114,7 +1270,7 @@ foreach ($voicePresets as $pk => $pv) {
 }
 .ngw-vpn-tab-count {
   font-size: 11px;
-  opacity: 0.8;
+  opacity: 0.82;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1123,20 +1279,25 @@ foreach ($voicePresets as $pk => $pv) {
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: 6px 8px;
+  margin-bottom: 9px;
 }
 .ngw-vpn-filters {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
+  max-width: 100%;
+  min-width: 0;
 }
 .ngw-vpn-seg {
   display: inline-flex;
+  max-width: 100%;
   border: 1px solid var(--vpn-border);
   border-radius: 4px;
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   background: var(--vpn-surface-alt);
 }
 .ngw-vpn-seg button {
@@ -1156,17 +1317,18 @@ foreach ($voicePresets as $pk => $pv) {
 
 .ngw-vpn-table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
 }
 .ngw-vpn-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: 12.5px;
 }
 .ngw-vpn-table th,
 .ngw-vpn-table td {
-  padding: 8px 10px;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--vpn-border);
   vertical-align: middle;
   text-align: left;
@@ -1335,13 +1497,44 @@ foreach ($voicePresets as $pk => $pv) {
   background: var(--vpn-border);
 }
 
+#vpnRouterGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 !important;
+}
+#vpnRouterGrid > [data-vpn-router-card] {
+  width: auto !important;
+  max-width: 100% !important;
+  float: none !important;
+  padding: 0 !important;
+  min-width: 0;
+}
 .ngw-vpn-router-card {
   position: relative;
   cursor: pointer;
+  margin: 0 !important;
+  padding: 11px 13px;
   transition: transform 0.12s ease, opacity 0.12s ease;
 }
 .ngw-vpn-router-card:hover {
   transform: translateY(-1px);
+}
+.ngw-vpn-router-card .ngw-vpn-router-name {
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.3;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ngw-vpn-router-card .ngw-vpn-router-meta {
+  font-size: 11.5px;
+  opacity: 0.9;
+  margin-top: 2px;
+  line-height: 1.35;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .ngw-vpn-router-actions {
   margin-top: 6px;
@@ -1603,7 +1796,7 @@ foreach ($voicePresets as $pk => $pv) {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 11px 15px;
+  padding: 9px 13px;
   background: var(--vpn-head-bg);
   border-bottom: 1px solid var(--vpn-border);
   color: var(--vpn-text);
@@ -1611,7 +1804,7 @@ foreach ($voicePresets as $pk => $pv) {
 }
 .ngw-vpn-modal.card > .card-header h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -1632,6 +1825,7 @@ foreach ($voicePresets as $pk => $pv) {
   line-height: 1;
   cursor: pointer;
   padding: 0;
+  flex-shrink: 0;
 }
 .ngw-vpn-modal-close:hover {
   color: var(--vpn-text);
@@ -1639,7 +1833,7 @@ foreach ($voicePresets as $pk => $pv) {
 }
 .ngw-vpn-modal.card > .card-body,
 .ngw-vpn-modal-form-body {
-  padding: 15px;
+  padding: 12px 13px;
   overflow-y: auto;
   flex: 1 1 auto;
 }
@@ -1649,7 +1843,7 @@ foreach ($voicePresets as $pk => $pv) {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 10px 15px;
+  padding: 9px 13px;
   background: var(--vpn-head-bg);
   border-top: 1px solid var(--vpn-border);
   flex-shrink: 0;
@@ -1816,6 +2010,7 @@ foreach ($voicePresets as $pk => $pv) {
 }
 
 @media (max-width: 767px) {
+  #vpnRouterGrid { grid-template-columns: 1fr; gap: 8px; }
   .ngw-vpn-form-grid,
   .ngw-vpn-form-grid.cols-3,
   .ngw-vpn-nat-svcs,
@@ -1824,17 +2019,19 @@ foreach ($voicePresets as $pk => $pv) {
   }
   .ngw-vpn-field.span-2 { grid-column: span 1; }
   .ngw-vpn-tabs { padding: 0 6px; gap: 2px; }
-  .ngw-vpn-tab { padding: 8px 10px; font-size: 12px; }
-  .ngw-vpn-toolbar { gap: 6px; margin-bottom: 9px; }
+  .ngw-vpn-tab { padding: 7px 9px; font-size: 11.5px; }
+  .ngw-vpn-toolbar { gap: 6px; margin-bottom: 8px; }
   .ngw-vpn-toolbar > div:last-child { flex: 1 1 180px; min-width: 0; }
   .ngw-vpn-toolbar input[type="search"] { width: 100% !important; max-width: 100%; }
   .ngw-vpn-table th,
-  .ngw-vpn-table td { padding: 6px 8px; font-size: 12px; }
+  .ngw-vpn-table td { padding: 5px 7px; font-size: 11.5px; }
   .ngw-vpn-modal-backdrop { padding: 8px; }
   .ngw-vpn-modal.card { max-height: calc(100dvh - 16px); }
   .ngw-vpn-modal.card > .card-body,
-  .ngw-vpn-modal-form-body { padding: 11px 12px; }
-  .ngw-vpn-modal-foot { padding: 8px 12px; }
+  .ngw-vpn-modal-form-body { padding: 10px 11px; }
+  .ngw-vpn-modal-foot { padding: 8px 11px; }
+  .ngw-vpn-modal-table .ngw-vpn-icon-btn { min-width: 34px; height: 34px; }
+  .ngw-vpn-dots-btn { width: 32px; height: 30px; }
 }
 @media (max-width: 480px) {
   .ngw-vpn-topbar { gap: 6px; }
@@ -1919,12 +2116,12 @@ foreach ($voicePresets as $pk => $pv) {
                       <div class="box-group-icon">
                         <span><i class="fa fa-shield"></i></span>
                       </div>
-                      <div class="box-group-area">
-                        <div style="font-weight:700;font-size:15px;line-height:1.3;">
+                      <div class="box-group-area" style="min-width:0;">
+                        <div class="ngw-vpn-router-name">
                           <?= htmlspecialchars($vr['name'], ENT_QUOTES, 'UTF-8'); ?>
                           <span class="ngw-vpn-mono" style="font-size:11px;font-weight:500;opacity:0.85;margin-left:4px;">ROS v<?= (int)$vr['ros_ver']; ?></span>
                         </div>
-                        <div class="ngw-vpn-mono" style="font-size:12px;opacity:0.92;margin-top:2px;">
+                        <div class="ngw-vpn-mono ngw-vpn-router-meta">
                           <?= htmlspecialchars($vr['host'], ENT_QUOTES, 'UTF-8'); ?>:<?= (int)$vr['port']; ?>
                           &nbsp;&middot;&nbsp; SSTP :<?= (int)$vr['sstp_port']; ?>
                           &nbsp;&middot;&nbsp; NAT <?= (int)$vr['nat_start_port']; ?>+
@@ -2017,8 +2214,10 @@ foreach ($voicePresets as $pk => $pv) {
             </a>
             <a class="ngw-vpn-tab <?= $activeTab === 'nat' ? 'active' : ''; ?>" href="<?= htmlspecialchars($workspaceBaseUrl . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>">
               <i class="fa fa-random"></i> <?= ngwVpnText('Port Forward', 'পোর্ট ফরওয়ার্ড') ?>
-              <?php if ($dstNatCount !== null) { ?>
-                <span class="ngw-vpn-tab-count">(<?= (int)$dstNatCount; ?>)</span>
+              <?php if ($dstNatUniqueCount !== null && $dstNatTotalCount !== null) { ?>
+                <span class="ngw-vpn-tab-count">(<?= (int)$dstNatUniqueCount; ?> &middot; <?= (int)$dstNatTotalCount; ?>)</span>
+              <?php } elseif ($dstNatTotalCount !== null) { ?>
+                <span class="ngw-vpn-tab-count">(<?= (int)$dstNatTotalCount; ?>)</span>
               <?php } ?>
             </a>
             <a class="ngw-vpn-tab <?= $activeTab === 'voice' ? 'active' : ''; ?>" href="<?= htmlspecialchars($workspaceBaseUrl . '&tab=voice', ENT_QUOTES, 'UTF-8'); ?>">
@@ -2067,7 +2266,6 @@ foreach ($voicePresets as $pk => $pv) {
                         <th><?= ngwVpnText('Service', 'সার্ভিস') ?></th>
                         <th><?= ngwVpnText('Static IP', 'স্ট্যাটিক IP') ?></th>
                         <th><?= ngwVpnText('Profile', 'প্রোফাইল') ?></th>
-                        <th><?= ngwVpnText('Forwarded Ports', 'ফরওয়ার্ড পোর্ট') ?></th>
                         <th><?= ngwVpnText('Status', 'স্ট্যাটাস') ?></th>
                         <th><?= ngwVpnText('Voice', 'ভয়েস') ?></th>
                         <th style="text-align:right;"><?= ngwVpnText('Actions', 'অ্যাকশন') ?></th>
@@ -2085,7 +2283,6 @@ foreach ($voicePresets as $pk => $pv) {
                         $sDisabled = isset($sec['disabled']) && ($sec['disabled'] === 'true' || $sec['disabled'] === 'yes');
                         $isOnline = isset($pppActiveMap[strtolower($sName)]);
                         $isVoiceOn = ngwVpnIsVoiceUser($voiceCfg, $activeRouter['id'], $sName);
-                        $uNat = isset($natByUser[strtolower($sName)]) ? $natByUser[strtolower($sName)] : array();
 
                         $secPayload = htmlspecialchars(json_encode(array(
                             'id' => $sId,
@@ -2107,22 +2304,8 @@ foreach ($voicePresets as $pk => $pv) {
                             <?php } ?>
                           </td>
                           <td class="ngw-vpn-mono" style="text-transform:uppercase;font-size:12px;"><?= htmlspecialchars($sService, ENT_QUOTES, 'UTF-8'); ?></td>
-                          <td class="ngw-vpn-mono"><?= $sRemote !== '' ? htmlspecialchars($sRemote, ENT_QUOTES, 'UTF-8') : '<span class="ngw-vpn-meta">&mdash;</span>'; ?></td>
+                          <td class="ngw-vpn-ip-col"><?= $sRemote !== '' ? htmlspecialchars($sRemote, ENT_QUOTES, 'UTF-8') : '<span class="ngw-vpn-meta">&mdash;</span>'; ?></td>
                           <td><?= htmlspecialchars($sProfile, ENT_QUOTES, 'UTF-8'); ?></td>
-                          <td>
-                            <?php if (!empty($uNat)) {
-                              foreach (array('winbox' => 'WB', 'api' => 'API', 'web' => 'WEB') as $svcKey => $svcLabel) {
-                                if (isset($uNat[$svcKey]) && !empty($uNat[$svcKey]['dst-port'])) {
-                                  $extP = (string)$uNat[$svcKey]['dst-port'];
-                                  $copyTarget = $activeRouter['host'] . ':' . $extP;
-                            ?>
-                              <button type="button" class="ngw-vpn-copy-link ngw-vpn-mono ngw-gl-raw" onclick='ngwVpnCopyText(<?= htmlspecialchars(json_encode($copyTarget), ENT_QUOTES, 'UTF-8'); ?>)' title="<?= htmlspecialchars($copyTarget, ENT_QUOTES, 'UTF-8'); ?>">
-                                <?= $svcLabel; ?>:<?= htmlspecialchars($extP, ENT_QUOTES, 'UTF-8'); ?> <i class="fa fa-copy" style="font-size:10px;opacity:0.7;"></i>
-                              </button>
-                            <?php } } } else { ?>
-                              <a href="<?= htmlspecialchars($workspaceBaseUrl . '&tab=nat&preselect=' . rawurlencode($sName), ENT_QUOTES, 'UTF-8'); ?>" class="ngw-vpn-meta" style="text-decoration:none;"><?= ngwVpnText('+ Forward', '+ ফরওয়ার্ড') ?></a>
-                            <?php } ?>
-                          </td>
                           <td>
                             <?php if ($sDisabled) { ?>
                               <span class="ngw-vpn-status-dis"><span class="ngw-vpn-status-dot" style="background:var(--vpn-danger);"></span><?= ngwVpnText('Disabled', 'ডিজেবল') ?></span>
@@ -2193,7 +2376,7 @@ foreach ($voicePresets as $pk => $pv) {
 
             <?php } elseif ($activeTab === 'nat') { ?>
               <!-- ======================================================= -->
-              <!-- TAB 2: PORT FORWARDING (LIST-ONLY + FORWARD POPUP)      -->
+              <!-- TAB 2: PORT FORWARDING (DST-NAT ONLY, GROUPED BY IP)    -->
               <!-- ======================================================= -->
               <div class="ngw-vpn-toolbar">
                 <div class="ngw-vpn-filters">
@@ -2201,23 +2384,22 @@ foreach ($voicePresets as $pk => $pv) {
                     <i class="fa fa-random"></i> <?= ngwVpnText('Forward', 'ফরওয়ার্ড') ?>
                   </button>
                   <div class="ngw-vpn-seg" id="vpnNatFilter">
-                    <button type="button" class="ngw-gl-raw active" data-nat-filter="dstnat">DST-NAT (<?= $dstNatCount; ?>)</button>
-                    <button type="button" class="ngw-gl-raw" data-nat-filter="all"><?= ngwVpnText('All NAT', 'সব NAT') ?> (<?= count($vpnNatRules); ?>)</button>
+                    <button type="button" class="ngw-gl-raw active" data-nat-filter="dstnat">DST-NAT (<?= (int)$dstNatUniqueCount; ?> &middot; <?= (int)$dstNatTotalCount; ?> <?= ngwVpnText('ports', 'পোর্ট') ?>)</button>
                     <button type="button" class="ngw-gl-raw" data-nat-filter="active"><?= ngwVpnText('Active', 'চালু') ?></button>
                     <button type="button" class="ngw-gl-raw" data-nat-filter="disabled"><?= ngwVpnText('Disabled', 'ডিজেবল') ?></button>
                   </div>
                 </div>
-                <?php if (!empty($vpnNatRules)) { ?>
+                <?php if (!empty($vpnNatGroups)) { ?>
                   <div>
                     <input type="search" id="vpnNatSearch" class="ngw-vpn-input" placeholder="<?= ngwVpnText('Search user, IP, port...', 'ইউজার, IP বা পোর্ট খুঁজুন...'); ?>" style="width:220px;height:32px;">
                   </div>
                 <?php } ?>
               </div>
 
-              <?php if (empty($vpnNatRules)) { ?>
+              <?php if (empty($vpnNatGroups)) { ?>
                 <div class="ngw-vpn-empty">
                   <i class="fa fa-random"></i>
-                  <div style="margin-bottom:12px;"><?= ngwVpnText('No NAT rules found.', 'কোনো NAT রুল পাওয়া যায়নি।') ?></div>
+                  <div style="margin-bottom:12px;"><?= ngwVpnText('No DST-NAT port forward rules found.', 'কোনো DST-NAT পোর্ট ফরওয়ার্ড রুল পাওয়া যায়নি।') ?></div>
                   <button type="button" class="btn bg-primary" onclick="ngwVpnOpenNatModal()">
                     <i class="fa fa-random"></i> <?= ngwVpnText('Forward', 'ফরওয়ার্ড') ?>
                   </button>
@@ -2228,70 +2410,49 @@ foreach ($voicePresets as $pk => $pv) {
                     <thead>
                       <tr>
                         <th><?= ngwVpnText('User / Comment', 'ইউজার / কমেন্ট') ?></th>
-                        <th><?= ngwVpnText('Service', 'সার্ভিস') ?></th>
-                        <th><?= ngwVpnText('External Access', 'এক্সটারনাল অ্যাক্সেস') ?></th>
-                        <th><?= ngwVpnText('Internal Target', 'ইন্টারনাল টার্গেট') ?></th>
+                        <th><?= ngwVpnText('Static IP', 'স্ট্যাটিক IP') ?></th>
+                        <th><?= ngwVpnText('Services', 'সার্ভিসসমূহ') ?></th>
                         <th><?= ngwVpnText('Status', 'স্ট্যাটাস') ?></th>
                         <th style="text-align:right;"><?= ngwVpnText('Actions', 'অ্যাকশন') ?></th>
                       </tr>
                     </thead>
                     <tbody>
-                      <?php foreach ($vpnNatRules as $nr) {
-                        $nId = isset($nr['.id']) ? (string)$nr['.id'] : '';
-                        $nUser = isset($nr['_vpn_user']) ? (string)$nr['_vpn_user'] : '';
-                        $nSvc = strtoupper(isset($nr['_vpn_service']) ? (string)$nr['_vpn_service'] : '');
-                        $nIsDstNat = !empty($nr['_is_dstnat']);
-                        $nComment = isset($nr['_nat_comment']) ? (string)$nr['_nat_comment'] : '';
-                        $nChain = isset($nr['_nat_chain']) ? (string)$nr['_nat_chain'] : (isset($nr['chain']) ? (string)$nr['chain'] : 'dstnat');
-                        $nAction = isset($nr['_nat_action']) ? (string)$nr['_nat_action'] : (isset($nr['action']) ? (string)$nr['action'] : 'dst-nat');
-                        $nProto = strtolower(trim(isset($nr['protocol']) ? (string)$nr['protocol'] : ''));
-                        $nExtPort = isset($nr['dst-port']) ? trim((string)$nr['dst-port']) : '';
-                        $nToIp = isset($nr['to-addresses']) ? trim((string)$nr['to-addresses']) : '';
-                        $nToPort = isset($nr['to-ports']) ? trim((string)$nr['to-ports']) : '';
-                        $nSrcAddr = isset($nr['src-address']) ? trim((string)$nr['src-address']) : '';
-                        $nDisabled = isset($nr['disabled']) && ($nr['disabled'] === 'true' || $nr['disabled'] === 'yes');
-                        $extHostPort = ($nExtPort !== '') ? ($activeRouter['host'] . ':' . $nExtPort) : '';
-                        $internalTarget = $nIsDstNat
-                            ? ($nToIp . ($nToPort !== '' ? (':' . $nToPort) : ''))
-                            : ($nSrcAddr !== '' ? $nSrcAddr : (isset($nr['dst-address']) && $nr['dst-address'] !== '' ? (string)$nr['dst-address'] : 'All'));
-                        $showSubComment = ($nComment !== '' && strcasecmp($nComment, $nUser) !== 0 && strpos($nComment, 'ngw-vpn:') !== 0);
-                        $searchBlob = strtolower($nUser . ' ' . $nComment . ' ' . $nSvc . ' ' . $nExtPort . ' ' . $nToIp . ' ' . $nToPort . ' ' . $nSrcAddr);
-                        $natEditPayload = htmlspecialchars(json_encode(array(
-                            'id' => $nId,
-                            'chain' => $nChain,
-                            'action' => $nAction,
-                            'protocol' => $nProto,
-                            'dst_port' => $nExtPort,
-                            'to_addresses' => $nToIp,
-                            'to_ports' => $nToPort,
-                            'comment' => $nComment,
-                            'disabled' => $nDisabled,
-                            'user' => $nUser,
-                        ), JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8');
+                      <?php foreach ($vpnNatGroups as $gIdx => $ng) {
+                        $gUser = isset($ng['user']) ? (string)$ng['user'] : '—';
+                        $gComment = isset($ng['comment']) ? (string)$ng['comment'] : '';
+                        $gIp = isset($ng['ip']) ? (string)$ng['ip'] : '';
+                        $gServices = isset($ng['services']) && is_array($ng['services']) ? $ng['services'] : array();
+                        $gTotal = (int)$ng['total_ports'];
+                        $gActive = (int)$ng['active_ports'];
+                        $gDisabled = (int)$ng['disabled_ports'];
+                        $gStatus = (string)$ng['status'];
+                        $gRuleIdsCsv = implode(',', isset($ng['rule_ids']) && is_array($ng['rule_ids']) ? $ng['rule_ids'] : array());
+                        $gSearchBlob = isset($ng['search_blob']) ? (string)$ng['search_blob'] : '';
+                        $gSvcText = !empty($gServices) ? implode(' · ', $gServices) : '—';
+                        $gCanPreselect = ($gUser !== '' && $gUser !== '—' && $gUser !== $gIp);
+                        $gLabelForConfirm = $gCanPreselect ? ($gUser . ($gIp !== '' ? ' (' . $gIp . ')' : '')) : ($gIp !== '' ? $gIp : $gUser);
                       ?>
-                        <tr data-nat-dst="<?= $nIsDstNat ? '1' : '0'; ?>" data-nat-dis="<?= $nDisabled ? '1' : '0'; ?>" data-nat-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8'); ?>" style="<?= $nIsDstNat ? '' : 'display:none;'; ?>">
+                        <tr data-nat-group="1" data-nat-active-count="<?= $gActive; ?>" data-nat-disabled-count="<?= $gDisabled; ?>" data-nat-total-count="<?= $gTotal; ?>" data-nat-status="<?= htmlspecialchars($gStatus, ENT_QUOTES, 'UTF-8'); ?>" data-nat-search="<?= htmlspecialchars($gSearchBlob, ENT_QUOTES, 'UTF-8'); ?>">
                           <td>
-                            <div style="font-weight:600;"><?= htmlspecialchars($nUser, ENT_QUOTES, 'UTF-8'); ?></div>
-                            <?php if ($showSubComment) { ?>
-                              <div class="ngw-vpn-meta" style="max-width:190px;overflow:hidden;text-overflow:ellipsis;"><?= htmlspecialchars($nComment, ENT_QUOTES, 'UTF-8'); ?></div>
+                            <div style="font-weight:600;"><?= htmlspecialchars($gUser, ENT_QUOTES, 'UTF-8'); ?></div>
+                            <?php if ($gComment !== '') { ?>
+                              <div class="ngw-vpn-meta" style="max-width:210px;overflow:hidden;text-overflow:ellipsis;" title="<?= htmlspecialchars($gComment, ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars($gComment, ENT_QUOTES, 'UTF-8'); ?></div>
                             <?php } ?>
                           </td>
-                          <td class="ngw-vpn-mono" style="font-size:12px;"><?= htmlspecialchars($nSvc, ENT_QUOTES, 'UTF-8'); ?></td>
+                          <td class="ngw-vpn-ip-col"><?= $gIp !== '' ? htmlspecialchars($gIp, ENT_QUOTES, 'UTF-8') : '<span class="ngw-vpn-meta">&mdash;</span>'; ?></td>
                           <td>
-                            <?php if ($extHostPort !== '') { ?>
-                              <button type="button" class="ngw-vpn-copy-link ngw-vpn-mono ngw-gl-raw" onclick='ngwVpnCopyText(<?= htmlspecialchars(json_encode($extHostPort), ENT_QUOTES, 'UTF-8'); ?>)'>
-                                <?= htmlspecialchars($extHostPort, ENT_QUOTES, 'UTF-8'); ?> <i class="fa fa-copy" style="font-size:11px;opacity:0.75;"></i>
-                              </button>
-                            <?php } else { ?>
-                              <span class="ngw-vpn-meta">&mdash;</span>
-                            <?php } ?>
+                            <span class="ngw-vpn-svc-list">
+                              <span><?= htmlspecialchars($gSvcText, ENT_QUOTES, 'UTF-8'); ?></span>
+                              <span class="ngw-vpn-svc-count">&middot; <?= $gTotal; ?></span>
+                            </span>
                           </td>
-                          <td class="ngw-vpn-mono"><?= $internalTarget !== '' ? htmlspecialchars($internalTarget, ENT_QUOTES, 'UTF-8') : '<span class="ngw-vpn-meta">&mdash;</span>'; ?></td>
                           <td>
-                            <?php if ($nDisabled) { ?>
+                            <?php if ($gStatus === 'active') { ?>
+                              <span class="ngw-vpn-status-on"><span class="ngw-vpn-status-dot" style="background:var(--vpn-success);"></span><?= ngwVpnText('Active', 'চালু') ?></span>
+                            <?php } elseif ($gStatus === 'disabled') { ?>
                               <span class="ngw-vpn-status-dis"><span class="ngw-vpn-status-dot" style="background:var(--vpn-danger);"></span><?= ngwVpnText('Disabled', 'ডিজেবল') ?></span>
                             <?php } else { ?>
-                              <span class="ngw-vpn-status-on"><span class="ngw-vpn-status-dot" style="background:var(--vpn-success);"></span><?= ngwVpnText('Active', 'চালু') ?></span>
+                              <span class="ngw-vpn-status-partial"><span class="ngw-vpn-status-dot" style="background:var(--vpn-warning);"></span><?= ngwVpnText('Partial', 'আংশিক') ?> (<?= $gActive; ?>/<?= $gTotal; ?>)</span>
                             <?php } ?>
                           </td>
                           <td style="text-align:right;">
@@ -2300,37 +2461,55 @@ foreach ($voicePresets as $pk => $pv) {
                                 <i class="fa fa-ellipsis-v"></i>
                               </button>
                               <div class="ngw-vpn-dropdown" role="menu">
-                                <?php if ($extHostPort !== '') { ?>
-                                  <button type="button" class="ngw-vpn-dd-item ngw-gl-raw" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnCopyText(<?= htmlspecialchars(json_encode($extHostPort), ENT_QUOTES, 'UTF-8'); ?>)'>
-                                    <i class="fa fa-copy"></i> <?= ngwVpnText('Copy Address', 'অ্যাড্রেস কপি') ?>
-                                  </button>
-                                <?php } ?>
-                                <button type="button" class="ngw-vpn-dd-item ngw-gl-raw" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnOpenNatEditModal(<?= $natEditPayload; ?>)'>
-                                  <i class="fa fa-pencil"></i> <?= ngwVpnText('Edit', 'এডিট') ?>
+                                <button type="button" class="ngw-vpn-dd-item ngw-gl-raw" role="menuitem" onclick="ngwVpnCloseAllMenus();ngwVpnOpenNatGroupModal(<?= (int)$gIdx; ?>)">
+                                  <i class="fa fa-list-ul"></i> <?= ngwVpnText('Manage Ports', 'ম্যানেজ পোর্টস') ?> (<?= $gTotal; ?>)
                                 </button>
-                                <form method="post" action="<?= htmlspecialchars($workspaceBaseUrl . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>">
-                                  <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
-                                  <input type="hidden" name="vpn_action" value="toggle_nat">
-                                  <input type="hidden" name="nat_id" value="<?= htmlspecialchars($nId, ENT_QUOTES, 'UTF-8'); ?>">
-                                  <input type="hidden" name="target_disabled" value="<?= $nDisabled ? '0' : '1'; ?>">
-                                  <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw <?= $nDisabled ? 'is-success' : ''; ?>" role="menuitem">
-                                    <i class="fa fa-power-off"></i> <?= $nDisabled ? ngwVpnText('Enable', 'ইনেবল') : ngwVpnText('Disable', 'ডিজেবল') ?>
-                                  </button>
-                                </form>
-                                <div class="ngw-vpn-dd-sep"></div>
-                                <form method="post" action="<?= htmlspecialchars($workspaceBaseUrl . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>" onsubmit="return confirm(<?= htmlspecialchars(json_encode(ngwVpnText('Remove this NAT rule?', 'এই NAT রুলটি মুছে ফেলবেন?')), ENT_QUOTES, 'UTF-8'); ?>);">
-                                  <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
-                                  <input type="hidden" name="vpn_action" value="delete_nat">
-                                  <input type="hidden" name="nat_id" value="<?= htmlspecialchars($nId, ENT_QUOTES, 'UTF-8'); ?>">
-                                  <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw is-danger" role="menuitem">
-                                    <i class="fa fa-trash"></i> <?= ngwVpnText('Remove', 'রিমুভ') ?>
-                                  </button>
-                                </form>
+                                <button type="button" class="ngw-vpn-dd-item ngw-gl-raw" role="menuitem" onclick='ngwVpnCloseAllMenus();ngwVpnOpenNatModal(<?= $gCanPreselect ? htmlspecialchars(json_encode($gUser), ENT_QUOTES, 'UTF-8') : "''"; ?>)'>
+                                  <i class="fa fa-plus"></i> <?= ngwVpnText('Add Forward', 'নতুন ফরওয়ার্ড') ?>
+                                </button>
+                                <?php if ($gDisabled > 0 && $gRuleIdsCsv !== '') { ?>
+                                  <form method="post" action="<?= htmlspecialchars($workspaceBaseUrl . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>">
+                                    <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <input type="hidden" name="vpn_action" value="toggle_nat_group">
+                                    <input type="hidden" name="nat_ids" value="<?= htmlspecialchars($gRuleIdsCsv, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <input type="hidden" name="target_disabled" value="0">
+                                    <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw is-success" role="menuitem">
+                                      <i class="fa fa-power-off"></i> <?= ngwVpnText('Enable All', 'সব চালু করুন') ?>
+                                    </button>
+                                  </form>
+                                <?php } ?>
+                                <?php if ($gActive > 0 && $gRuleIdsCsv !== '') { ?>
+                                  <form method="post" action="<?= htmlspecialchars($workspaceBaseUrl . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>">
+                                    <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <input type="hidden" name="vpn_action" value="toggle_nat_group">
+                                    <input type="hidden" name="nat_ids" value="<?= htmlspecialchars($gRuleIdsCsv, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <input type="hidden" name="target_disabled" value="1">
+                                    <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw" role="menuitem">
+                                      <i class="fa fa-power-off"></i> <?= ngwVpnText('Disable All', 'সব বন্ধ করুন') ?>
+                                    </button>
+                                  </form>
+                                <?php } ?>
+                                <?php if ($gRuleIdsCsv !== '') { ?>
+                                  <div class="ngw-vpn-dd-sep"></div>
+                                  <form method="post" action="<?= htmlspecialchars($workspaceBaseUrl . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>" onsubmit="return confirm(<?= htmlspecialchars(json_encode(ngwVpnText('Remove all ' . $gTotal . ' port forward rule(s) for "' . $gLabelForConfirm . '"?', '"' . $gLabelForConfirm . '"-এর সব ' . $gTotal . ' টি পোর্ট ফরওয়ার্ড রুল মুছে ফেলবেন?')), ENT_QUOTES, 'UTF-8'); ?>);">
+                                    <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <input type="hidden" name="vpn_action" value="delete_nat_group">
+                                    <input type="hidden" name="nat_ids" value="<?= htmlspecialchars($gRuleIdsCsv, ENT_QUOTES, 'UTF-8'); ?>">
+                                    <button type="submit" class="ngw-vpn-dd-item ngw-gl-raw is-danger" role="menuitem">
+                                      <i class="fa fa-trash"></i> <?= ngwVpnText('Remove All', 'সব রিমুভ') ?>
+                                    </button>
+                                  </form>
+                                <?php } ?>
                               </div>
                             </div>
                           </td>
                         </tr>
                       <?php } ?>
+                      <tr id="vpnNatNoMatchRow" style="display:none;">
+                        <td colspan="5" class="ngw-vpn-meta" style="text-align:center;padding:22px 10px;white-space:normal;">
+                          <?= ngwVpnText('No matching DST-NAT entries found.', 'মিল থাকা কোনো DST-NAT এন্ট্রি পাওয়া যায়নি।') ?>
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -2434,7 +2613,7 @@ foreach ($voicePresets as $pk => $pv) {
                               <span class="ngw-vpn-meta"><?= ngwVpnText('Manual', 'ম্যানুয়াল') ?></span>
                             <?php } ?>
                           </td>
-                          <td class="ngw-vpn-mono"><?= $sRemote !== '' ? htmlspecialchars($sRemote, ENT_QUOTES, 'UTF-8') : '&mdash;'; ?></td>
+                          <td class="ngw-vpn-ip-col"><?= $sRemote !== '' ? htmlspecialchars($sRemote, ENT_QUOTES, 'UTF-8') : '&mdash;'; ?></td>
                           <td>
                             <?php if ($sDisabled) { ?>
                               <span class="ngw-vpn-status-dis"><span class="ngw-vpn-status-dot" style="background:var(--vpn-danger);"></span><?= ngwVpnText('Disabled', 'ডিজেবল') ?></span>
@@ -2987,6 +3166,69 @@ foreach ($voicePresets as $pk => $pv) {
   </div>
 
   <!-- ======================================================================= -->
+  <!-- MODAL 5C: MANAGE PORTS FOR A GROUPED IP / USER                          -->
+  <!-- ======================================================================= -->
+  <div class="ngw-vpn-modal-backdrop" id="vpnNatGroupModal">
+    <div class="card ngw-vpn-modal wide">
+      <div class="card-header">
+        <h3><i class="fa fa-list-ul"></i> <span id="natGroupTitle"><?= ngwVpnText('Manage Ports', 'ম্যানেজ পোর্টস') ?></span></h3>
+        <button type="button" class="ngw-vpn-modal-close ngw-gl-raw" onclick="ngwVpnCloseModal('vpnNatGroupModal')" aria-label="Close">&times;</button>
+      </div>
+      <div class="card-body">
+        <div class="ngw-vpn-group-summary">
+          <div class="ngw-vpn-group-summary-main">
+            <div class="ngw-vpn-group-summary-ip ngw-vpn-mono" id="natGroupIp">—</div>
+            <div class="ngw-vpn-meta" id="natGroupComment" style="display:none;"></div>
+          </div>
+          <div class="ngw-vpn-meta ngw-vpn-mono" id="natGroupStatusSummary"></div>
+        </div>
+        <div class="ngw-vpn-table-wrap">
+          <table class="ngw-vpn-table ngw-vpn-modal-table" id="natGroupRulesTable">
+            <thead>
+              <tr>
+                <th><?= ngwVpnText('Service', 'সার্ভিস') ?></th>
+                <th><?= ngwVpnText('External Access', 'এক্সটারনাল অ্যাক্সেস') ?></th>
+                <th><?= ngwVpnText('Internal Target', 'ইন্টারনাল টার্গেট') ?></th>
+                <th><?= ngwVpnText('Status', 'স্ট্যাটাস') ?></th>
+                <th style="text-align:right;"><?= ngwVpnText('Actions', 'অ্যাকশন') ?></th>
+              </tr>
+            </thead>
+            <tbody id="natGroupRulesBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="ngw-vpn-modal-foot">
+        <div class="ngw-vpn-group-foot-left">
+          <button type="button" class="btn bg-primary" id="natGroupAddBtn">
+            <i class="fa fa-plus"></i> <?= ngwVpnText('Add Forward', 'নতুন ফরওয়ার্ড') ?>
+          </button>
+          <form method="post" action="<?= htmlspecialchars($baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>" id="natGroupEnableAllForm" style="display:none;">
+            <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+            <input type="hidden" name="vpn_action" value="toggle_nat_group">
+            <input type="hidden" name="nat_ids" id="natGroupEnableAllIds" value="">
+            <input type="hidden" name="target_disabled" value="0">
+            <button type="submit" class="ngw-vpn-icon-btn is-success ngw-gl-raw" style="height:32px;padding:0 10px;">
+              <i class="fa fa-power-off"></i> <?= ngwVpnText('Enable All', 'সব চালু করুন') ?>
+            </button>
+          </form>
+          <form method="post" action="<?= htmlspecialchars($baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=nat', ENT_QUOTES, 'UTF-8'); ?>" id="natGroupDisableAllForm" style="display:none;">
+            <input type="hidden" name="vpn_csrf_token" value="<?= htmlspecialchars($vpnCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+            <input type="hidden" name="vpn_action" value="toggle_nat_group">
+            <input type="hidden" name="nat_ids" id="natGroupDisableAllIds" value="">
+            <input type="hidden" name="target_disabled" value="1">
+            <button type="submit" class="ngw-vpn-icon-btn ngw-gl-raw" style="height:32px;padding:0 10px;">
+              <i class="fa fa-power-off"></i> <?= ngwVpnText('Disable All', 'সব বন্ধ করুন') ?>
+            </button>
+          </form>
+        </div>
+        <div class="ngw-vpn-modal-foot-right">
+          <button type="button" class="btn bg-secondary" onclick="ngwVpnCloseModal('vpnNatGroupModal')"><?= ngwVpnText('Close', 'বন্ধ করুন') ?></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
   <!-- MODAL 7: ADD VOICE CALL + PURPOSE SCRIPT GENERATOR                      -->
   <!-- ======================================================================= -->
   <div class="ngw-vpn-modal-backdrop" id="vpnVoiceModal">
@@ -3102,8 +3344,21 @@ foreach ($voicePresets as $pk => $pv) {
     'createUserTitle' => ngwVpnText('Create VPN User', 'নতুন VPN ইউজার'),
     'editUserTitle' => ngwVpnText('Edit VPN User', 'VPN ইউজার এডিট'),
     'editNatTitle' => ngwVpnText('Edit Port Forward', 'পোর্ট ফরওয়ার্ড এডিট'),
+    'managePortsTitle' => ngwVpnText('Manage Ports', 'ম্যানেজ পোর্টস'),
+    'activeLabel' => ngwVpnText('Active', 'চালু'),
+    'disabledLabel' => ngwVpnText('Disabled', 'ডিজেবল'),
+    'enableLabel' => ngwVpnText('Enable', 'ইনেবল'),
+    'disableLabel' => ngwVpnText('Disable', 'ডিজেবল'),
+    'editLabel' => ngwVpnText('Edit', 'এডিট'),
+    'removeLabel' => ngwVpnText('Remove', 'রিমুভ'),
+    'copyLabel' => ngwVpnText('Copy Address', 'অ্যাড্রেস কপি'),
+    'confirmRemoveRuleMsg' => ngwVpnText('Remove this port forward rule?', 'এই পোর্ট ফরওয়ার্ড রুলটি মুছে ফেলবেন?'),
+    'activeCountSuffix' => ngwVpnText('active', 'চালু'),
+    'csrfToken' => $vpnCsrfToken,
+    'natActionUrl' => $activeRouter ? ($baseVpnUrl . '&vpn_id=' . rawurlencode($activeRouter['id']) . '&tab=nat') : '',
+    'natGroups' => ($activeTab === 'nat') ? $vpnNatGroups : array(),
     'scriptTitlePrefix' => ngwVpnText('Script', 'স্ক্রিপ্ট'),
-  ), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP); ?>;
+  ), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
 
   var vpnWrap = document.querySelector('.ngw-vpn-wrap');
   var vpnTheme = vpnWrap ? (vpnWrap.getAttribute('data-theme') || 'dark') : 'dark';
@@ -3315,22 +3570,28 @@ foreach ($voicePresets as $pk => $pv) {
     });
   }
 
-  // Port Forward (NAT) search & filter
+  // Port Forward (DST-NAT grouped) search & filter
   var activeNatFilter = 'dstnat';
   function filterNatRows() {
     var qEl = document.getElementById('vpnNatSearch');
     var q = qEl ? qEl.value.trim().toLowerCase() : '';
-    var rows = document.querySelectorAll('#vpnNatTable tbody tr');
+    var rows = document.querySelectorAll('#vpnNatTable tbody tr[data-nat-group="1"]');
+    var visible = 0;
     for (var i = 0; i < rows.length; i++) {
-      var isDst = rows[i].getAttribute('data-nat-dst') === '1';
-      var isDis = rows[i].getAttribute('data-nat-dis') === '1';
+      var actCnt = parseInt(rows[i].getAttribute('data-nat-active-count') || '0', 10);
+      var disCnt = parseInt(rows[i].getAttribute('data-nat-disabled-count') || '0', 10);
       var hay = rows[i].getAttribute('data-nat-search') || '';
       var fOk = true;
-      if (activeNatFilter === 'dstnat') fOk = isDst;
-      else if (activeNatFilter === 'active') fOk = !isDis;
-      else if (activeNatFilter === 'disabled') fOk = isDis;
+      if (activeNatFilter === 'active') fOk = (actCnt > 0);
+      else if (activeNatFilter === 'disabled') fOk = (disCnt > 0);
       var qOk = (q === '' || hay.indexOf(q) !== -1);
-      rows[i].style.display = (fOk && qOk) ? '' : 'none';
+      var show = (fOk && qOk);
+      rows[i].style.display = show ? '' : 'none';
+      if (show) visible++;
+    }
+    var emptyRow = document.getElementById('vpnNatNoMatchRow');
+    if (emptyRow) {
+      emptyRow.style.display = (rows.length > 0 && visible === 0) ? '' : 'none';
     }
   }
   var natSearch = document.getElementById('vpnNatSearch');
@@ -3473,6 +3734,201 @@ foreach ($voicePresets as $pk => $pv) {
     modal.classList.add('open');
   };
 
+  function makeHiddenInput(name, value) {
+    var inp = document.createElement('input');
+    inp.type = 'hidden';
+    inp.name = name;
+    inp.value = value;
+    return inp;
+  }
+
+  window.ngwVpnOpenNatGroupModal = function(groupIdx) {
+    var modal = document.getElementById('vpnNatGroupModal');
+    var groups = vpnConfig.natGroups || [];
+    var g = groups[groupIdx];
+    if (!modal || !g) return;
+
+    var titleEl = document.getElementById('natGroupTitle');
+    if (titleEl) {
+      titleEl.textContent = (vpnConfig.managePortsTitle || 'Manage Ports') + ' — ' + (g.user || g.ip || '—');
+    }
+    var ipEl = document.getElementById('natGroupIp');
+    if (ipEl) ipEl.textContent = g.ip || '—';
+
+    var cmtEl = document.getElementById('natGroupComment');
+    if (cmtEl) {
+      if (g.comment) {
+        cmtEl.textContent = g.comment;
+        cmtEl.style.display = '';
+      } else {
+        cmtEl.textContent = '';
+        cmtEl.style.display = 'none';
+      }
+    }
+    var sumEl = document.getElementById('natGroupStatusSummary');
+    if (sumEl) {
+      sumEl.textContent = String(g.active_ports || 0) + '/' + String(g.total_ports || 0) + ' ' + (vpnConfig.activeCountSuffix || 'active');
+    }
+
+    var addBtn = document.getElementById('natGroupAddBtn');
+    if (addBtn) {
+      addBtn.onclick = function() {
+        ngwVpnCloseModal('vpnNatGroupModal');
+        var preUser = (g.user && g.user !== '—' && g.user !== g.ip) ? g.user : '';
+        ngwVpnOpenNatModal(preUser);
+      };
+    }
+
+    var csvIds = (g.rule_ids || []).join(',');
+    var enForm = document.getElementById('natGroupEnableAllForm');
+    var enIds = document.getElementById('natGroupEnableAllIds');
+    if (enForm && enIds) {
+      enIds.value = csvIds;
+      enForm.style.display = ((g.disabled_ports || 0) > 0 && csvIds) ? '' : 'none';
+    }
+    var disForm = document.getElementById('natGroupDisableAllForm');
+    var disIds = document.getElementById('natGroupDisableAllIds');
+    if (disForm && disIds) {
+      disIds.value = csvIds;
+      disForm.style.display = ((g.active_ports || 0) > 0 && csvIds) ? '' : 'none';
+    }
+
+    var tbody = document.getElementById('natGroupRulesBody');
+    if (tbody) {
+      while (tbody.firstChild) tbody.removeChild(tbody.firstChild);
+      var rules = g.rules || [];
+      for (var i = 0; i < rules.length; i++) {
+        (function(r) {
+          var tr = document.createElement('tr');
+
+          // Service cell
+          var tdSvc = document.createElement('td');
+          tdSvc.className = 'ngw-vpn-mono';
+          tdSvc.style.fontSize = '12px';
+          tdSvc.style.fontWeight = '600';
+          tdSvc.textContent = r.service_label || r.service_key || 'NAT';
+          tr.appendChild(tdSvc);
+
+          // External access cell with Copy button
+          var tdExt = document.createElement('td');
+          if (r.ext_access) {
+            var copyBtn = document.createElement('button');
+            copyBtn.type = 'button';
+            copyBtn.className = 'ngw-vpn-copy-link ngw-vpn-mono ngw-gl-raw';
+            copyBtn.title = vpnConfig.copyLabel || 'Copy Address';
+            copyBtn.appendChild(document.createTextNode(r.ext_access + ' '));
+            var copyIcon = document.createElement('i');
+            copyIcon.className = 'fa fa-copy';
+            copyIcon.style.fontSize = '11px';
+            copyIcon.style.opacity = '0.75';
+            copyBtn.appendChild(copyIcon);
+            copyBtn.onclick = function() { ngwVpnCopyText(r.ext_access); };
+            tdExt.appendChild(copyBtn);
+          } else {
+            var emptyExt = document.createElement('span');
+            emptyExt.className = 'ngw-vpn-meta';
+            emptyExt.textContent = '—';
+            tdExt.appendChild(emptyExt);
+          }
+          tr.appendChild(tdExt);
+
+          // Internal target cell
+          var tdInt = document.createElement('td');
+          tdInt.className = 'ngw-vpn-mono';
+          tdInt.textContent = r.internal_target || '—';
+          tr.appendChild(tdInt);
+
+          // Status cell (color + text)
+          var tdStat = document.createElement('td');
+          var statSpan = document.createElement('span');
+          statSpan.className = r.disabled ? 'ngw-vpn-status-dis' : 'ngw-vpn-status-on';
+          var dot = document.createElement('span');
+          dot.className = 'ngw-vpn-status-dot';
+          dot.style.background = r.disabled ? 'var(--vpn-danger)' : 'var(--vpn-success)';
+          statSpan.appendChild(dot);
+          statSpan.appendChild(document.createTextNode(r.disabled ? (vpnConfig.disabledLabel || 'Disabled') : (vpnConfig.activeLabel || 'Active')));
+          tdStat.appendChild(statSpan);
+          tr.appendChild(tdStat);
+
+          // Actions cell (Edit, Enable/Disable, Remove)
+          var tdAct = document.createElement('td');
+          var actWrap = document.createElement('div');
+          actWrap.className = 'ngw-vpn-actions';
+
+          var editBtn = document.createElement('button');
+          editBtn.type = 'button';
+          editBtn.className = 'ngw-vpn-icon-btn ngw-gl-raw';
+          editBtn.title = vpnConfig.editLabel || 'Edit';
+          var editIc = document.createElement('i');
+          editIc.className = 'fa fa-pencil';
+          editBtn.appendChild(editIc);
+          editBtn.onclick = function() {
+            ngwVpnCloseModal('vpnNatGroupModal');
+            ngwVpnOpenNatEditModal({
+              id: r.id || '',
+              chain: r.chain || 'dstnat',
+              action: r.action || 'dst-nat',
+              protocol: r.protocol || '',
+              dst_port: r.dst_port || '',
+              to_addresses: r.to_addresses || '',
+              to_ports: r.to_ports || '',
+              comment: r.comment || '',
+              disabled: !!r.disabled,
+              user: r.user || ''
+            });
+          };
+          actWrap.appendChild(editBtn);
+
+          if (r.id && vpnConfig.natActionUrl) {
+            var togForm = document.createElement('form');
+            togForm.method = 'post';
+            togForm.action = vpnConfig.natActionUrl;
+            togForm.style.display = 'inline-flex';
+            togForm.style.margin = '0';
+            togForm.appendChild(makeHiddenInput('vpn_csrf_token', vpnConfig.csrfToken || ''));
+            togForm.appendChild(makeHiddenInput('vpn_action', 'toggle_nat'));
+            togForm.appendChild(makeHiddenInput('nat_id', r.id));
+            togForm.appendChild(makeHiddenInput('target_disabled', r.disabled ? '0' : '1'));
+            var togBtn = document.createElement('button');
+            togBtn.type = 'submit';
+            togBtn.className = 'ngw-vpn-icon-btn ngw-gl-raw' + (r.disabled ? ' is-success' : '');
+            togBtn.title = r.disabled ? (vpnConfig.enableLabel || 'Enable') : (vpnConfig.disableLabel || 'Disable');
+            var togIc = document.createElement('i');
+            togIc.className = 'fa fa-power-off';
+            togBtn.appendChild(togIc);
+            togForm.appendChild(togBtn);
+            actWrap.appendChild(togForm);
+
+            var delForm = document.createElement('form');
+            delForm.method = 'post';
+            delForm.action = vpnConfig.natActionUrl;
+            delForm.style.display = 'inline-flex';
+            delForm.style.margin = '0';
+            delForm.onsubmit = function() { return window.confirm(vpnConfig.confirmRemoveRuleMsg || 'Remove this port forward rule?'); };
+            delForm.appendChild(makeHiddenInput('vpn_csrf_token', vpnConfig.csrfToken || ''));
+            delForm.appendChild(makeHiddenInput('vpn_action', 'delete_nat'));
+            delForm.appendChild(makeHiddenInput('nat_id', r.id));
+            var delBtn = document.createElement('button');
+            delBtn.type = 'submit';
+            delBtn.className = 'ngw-vpn-icon-btn is-danger ngw-gl-raw';
+            delBtn.title = vpnConfig.removeLabel || 'Remove';
+            var delIc = document.createElement('i');
+            delIc.className = 'fa fa-trash';
+            delBtn.appendChild(delIc);
+            delForm.appendChild(delBtn);
+            actWrap.appendChild(delForm);
+          }
+
+          tdAct.appendChild(actWrap);
+          tr.appendChild(tdAct);
+          tbody.appendChild(tr);
+        })(rules[i]);
+      }
+    }
+
+    modal.classList.add('open');
+  };
+
   window.ngwVpnCopyAllNatLinks = function() {
     var rows = document.querySelectorAll('#natConfirmLinks [data-nat-copy-line]');
     var lines = [];
@@ -3595,43 +4051,26 @@ foreach ($voicePresets as $pk => $pv) {
   // Shared Voice-Call Script Builder (ROS v6 & v7)
   function buildVoiceBypassScript(rosVer, tcpPorts, udpPorts, purposeLabel, userName) {
     var fixedName = vpnConfig.voiceInterface || 'Voice-Call';
+    var escName = rosEsc(fixedName);
+    var cleanTcp = mergePortStrings([tcpPorts || '']);
+    var cleanUdp = mergePortStrings([udpPorts || '']);
     var lines = [];
     var header = '# ' + (purposeLabel || 'Voice-Call') + ' | RouterOS v' + rosVer;
     if (userName) header += ' | User: ' + userName;
     lines.push(header);
-    lines.push(':local rtName "' + rosEsc(fixedName) + '";');
-    lines.push(':local vpnIf "' + rosEsc(fixedName) + '";');
     if (rosVer === 7) {
-      lines.push(':if ([:len [/routing table find name=$rtName]] = 0) do={');
-      lines.push('  /routing table add name=$rtName fib');
-      lines.push('}');
+      lines.push('/routing table add name="' + escName + '" fib');
     }
-    if (tcpPorts) {
-      lines.push(':if ([:len [/ip firewall mangle find comment=("VOICE-CALL-TCP-" . $rtName)]] > 0) do={');
-      lines.push('  /ip firewall mangle set [find comment=("VOICE-CALL-TCP-" . $rtName)] chain=prerouting protocol=tcp dst-port="' + rosEsc(tcpPorts) + '" action=mark-routing new-routing-mark=$rtName passthrough=no disabled=no');
-      lines.push('} else={');
-      lines.push('  /ip firewall mangle add chain=prerouting protocol=tcp dst-port="' + rosEsc(tcpPorts) + '" action=mark-routing new-routing-mark=$rtName passthrough=no comment=("VOICE-CALL-TCP-" . $rtName) disabled=no');
-      lines.push('}');
+    if (cleanTcp) {
+      lines.push('/ip firewall mangle add chain=prerouting protocol=tcp dst-port="' + rosEsc(cleanTcp) + '" action=mark-routing new-routing-mark="' + escName + '" passthrough=no comment="VOICE-CALL-TCP"');
     }
-    if (udpPorts) {
-      lines.push(':if ([:len [/ip firewall mangle find comment=("VOICE-CALL-UDP-" . $rtName)]] > 0) do={');
-      lines.push('  /ip firewall mangle set [find comment=("VOICE-CALL-UDP-" . $rtName)] chain=prerouting protocol=udp dst-port="' + rosEsc(udpPorts) + '" action=mark-routing new-routing-mark=$rtName passthrough=no disabled=no');
-      lines.push('} else={');
-      lines.push('  /ip firewall mangle add chain=prerouting protocol=udp dst-port="' + rosEsc(udpPorts) + '" action=mark-routing new-routing-mark=$rtName passthrough=no comment=("VOICE-CALL-UDP-" . $rtName) disabled=no');
-      lines.push('}');
+    if (cleanUdp) {
+      lines.push('/ip firewall mangle add chain=prerouting protocol=udp dst-port="' + rosEsc(cleanUdp) + '" action=mark-routing new-routing-mark="' + escName + '" passthrough=no comment="VOICE-CALL-UDP"');
     }
     if (rosVer === 7) {
-      lines.push(':if ([:len [/ip route find comment=("VOICE-CALL-ROUTE-" . $rtName)]] > 0) do={');
-      lines.push('  /ip route set [find comment=("VOICE-CALL-ROUTE-" . $rtName)] dst-address=0.0.0.0/0 gateway=$vpnIf routing-table=$rtName disabled=no');
-      lines.push('} else={');
-      lines.push('  /ip route add dst-address=0.0.0.0/0 gateway=$vpnIf routing-table=$rtName comment=("VOICE-CALL-ROUTE-" . $rtName) disabled=no');
-      lines.push('}');
+      lines.push('/ip route add dst-address=0.0.0.0/0 gateway="' + escName + '" routing-table="' + escName + '" comment="VOICE-CALL-ROUTE"');
     } else {
-      lines.push(':if ([:len [/ip route find comment=("VOICE-CALL-ROUTE-" . $rtName)]] > 0) do={');
-      lines.push('  /ip route set [find comment=("VOICE-CALL-ROUTE-" . $rtName)] dst-address=0.0.0.0/0 gateway=$vpnIf routing-mark=$rtName disabled=no');
-      lines.push('} else={');
-      lines.push('  /ip route add dst-address=0.0.0.0/0 gateway=$vpnIf routing-mark=$rtName comment=("VOICE-CALL-ROUTE-" . $rtName) disabled=no');
-      lines.push('}');
+      lines.push('/ip route add dst-address=0.0.0.0/0 gateway="' + escName + '" routing-mark="' + escName + '" comment="VOICE-CALL-ROUTE"');
     }
     return lines.join('\n');
   }
@@ -3691,8 +4130,8 @@ foreach ($voicePresets as $pk => $pv) {
     var tcpEl = document.getElementById('voiceTcpInput');
     var udpEl = document.getElementById('voiceUdpInput');
     var userEl = document.getElementById('vmUserSelect');
-    var tcp = tcpEl ? tcpEl.value.trim() : '';
-    var udp = udpEl ? udpEl.value.trim() : '';
+    var tcp = mergePortStrings([tcpEl ? tcpEl.value : '']);
+    var udp = mergePortStrings([udpEl ? udpEl.value : '']);
     if (!tcp && !udp) {
       ngwVpnToast(vpnConfig.selectPurposeMsg);
       return;
@@ -3772,13 +4211,7 @@ foreach ($voicePresets as $pk => $pv) {
       var connectPart = (csState.ros === 7)
         ? ('connect-to="' + rosEsc(host) + '" port=' + sstpPort)
         : ('connect-to="' + rosEsc(sstpPort === 443 ? host : (host + ':' + sstpPort)) + '"');
-      script =
-        ':local vpnName "' + rosEsc(ifName) + '";\n' +
-        ':if ([:len [/interface sstp-client find name=$vpnName]] > 0) do={\n' +
-        '  /interface sstp-client set [find name=$vpnName] ' + connectPart + ' user="' + rosEsc(u.name) + '" password="' + rosEsc(u.password) + '" profile=default-encryption disabled=no\n' +
-        '} else={\n' +
-        '  /interface sstp-client add name=$vpnName ' + connectPart + ' user="' + rosEsc(u.name) + '" password="' + rosEsc(u.password) + '" profile=default-encryption disabled=no\n' +
-        '}';
+      script = '/interface sstp-client add name="' + rosEsc(ifName) + '" ' + connectPart + ' user="' + rosEsc(u.name) + '" password="' + rosEsc(u.password) + '" profile=default-encryption';
     } else if (csState.proto === 'l2tp') {
       var ipsecPart = ipsecSec !== ''
         ? ('use-ipsec=yes ipsec-secret="' + rosEsc(ipsecSec) + '"')
@@ -3860,8 +4293,8 @@ foreach ($voicePresets as $pk => $pv) {
   window.ngwVpnGenerateVsScript = function() {
     var tcpEl = document.getElementById('vsTcpInput');
     var udpEl = document.getElementById('vsUdpInput');
-    var tcp = tcpEl ? tcpEl.value.trim() : '';
-    var udp = udpEl ? udpEl.value.trim() : '';
+    var tcp = mergePortStrings([tcpEl ? tcpEl.value : '']);
+    var udp = mergePortStrings([udpEl ? udpEl.value : '']);
     if (!tcp && !udp) {
       ngwVpnToast(vpnConfig.selectPurposeMsg);
       return;
