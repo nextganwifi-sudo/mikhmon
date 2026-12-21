@@ -168,7 +168,7 @@ if (isset($_POST['reset_to_default'])) {
 			@unlink($resTplDir . '/template.bak.php');
 			@unlink($resTplDir . '/template-thermal.bak.php');
 			@unlink($resTplDir . '/template-small.bak.php');
-			@unlink($resTplDir . '/logo.png');
+			ngwCleanupLogoFilesInDir($resTplDir, '', 'logo.*');
 
 			// Remove reseller custom logo
 			removeResellerCustomLogo($targetResId);
@@ -193,6 +193,12 @@ if (isset($_POST['reset_to_default'])) {
 			@copy('./voucher/default.php', $admTplDir . '/template.php');
 			@copy('./voucher/default-thermal.php', $admTplDir . '/template-thermal.php');
 			@copy('./voucher/default-small.php', $admTplDir . '/template-small.php');
+			@unlink($admTplDir . '/template.bak.php');
+			@unlink($admTplDir . '/template-thermal.bak.php');
+			@unlink($admTplDir . '/template-small.bak.php');
+			@unlink($admTplDir . '/template.draft.php');
+			@unlink($admTplDir . '/template-thermal.draft.php');
+			@unlink($admTplDir . '/template-small.draft.php');
 			removeAdminCustomLogo($targetAdminId);
 			$admLabel = ($targetAdminRecord !== null && !empty($targetAdminRecord['name']))
 				? $targetAdminRecord['name']
@@ -266,29 +272,17 @@ elseif (isset($_POST['upload_logo']) && isset($_FILES['voucher_logo'])) {
 			}
 		}
 	} else {
-		$safeSessUpload = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$session);
 		if (!$isSuperAdminUser) {
 			$editorErr = 'Access Denied: Only Super Administrator can modify global logos.';
 		} else {
-			$logoFile = $_FILES['voucher_logo'];
-			$imgInfo = @getimagesize($logoFile['tmp_name']);
-			if ($imgInfo === false) {
-				$editorErr = 'Uploaded file is not a valid image.';
-			} elseif ($logoFile['size'] > 2 * 1024 * 1024) {
-				$editorErr = 'Logo file size exceeds 2 MB limit.';
-			} else {
-				$dest = ($safeSessUpload !== '') ? ('./img/logo-' . $safeSessUpload . '.png') : './img/logo.png';
-				if (@move_uploaded_file($logoFile['tmp_name'], $dest)) {
-					if (is_dir('./images')) {
-						@copy($dest, './images/' . basename($dest));
-					}
-					$editorMsg = 'Session logo successfully updated!';
-					if (function_exists('ngwRecordActivity')) {
-						ngwRecordActivity('logo_uploaded', array('router' => (string)$session, 'target' => basename($dest)));
-					}
-				} else {
-					$editorErr = 'Failed to save uploaded logo on server.';
+			$upGlobal = handleSessionLogoUpload($session, $_FILES['voucher_logo']);
+			if ($upGlobal['ok']) {
+				$editorMsg = 'Session logo (' . htmlspecialchars($upGlobal['filename']) . ') successfully updated!';
+				if (function_exists('ngwRecordActivity')) {
+					ngwRecordActivity('logo_uploaded', array('router' => (string)$session, 'target' => $upGlobal['filename']));
 				}
+			} else {
+				$editorErr = $upGlobal['error'];
 			}
 		}
 	}
@@ -302,7 +296,6 @@ elseif (isset($_POST['remove_logo'])) {
 		$editorErr = 'Access Denied: You do not have permission to remove logos.';
 	} elseif ($targetResId !== '') {
 		removeResellerCustomLogo($targetResId);
-		@unlink('./uploads/reseller-templates/' . $targetResId . '/logo.png');
 		if (isset($_SESSION['mikhmon_reseller_id']) && (string)$_SESSION['mikhmon_reseller_id'] === (string)$targetResId) {
 			$_SESSION['mikhmon_logo_filename'] = '';
 		}
@@ -322,14 +315,10 @@ elseif (isset($_POST['remove_logo'])) {
 		}
 	} else {
 		$safeSess = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$session);
-		if ($safeSess !== '' && canAccessRouterSession($session) && is_file('./img/logo-' . $safeSess . '.png')) {
-			@unlink('./img/logo-' . $safeSess . '.png');
-			if (is_file('./images/logo-' . $safeSess . '.png')) {
-				@unlink('./images/logo-' . $safeSess . '.png');
-			}
+		if ($safeSess !== '' && removeSessionCustomLogo($session)) {
 			$editorMsg = 'Session logo removed. Reverted to global default logo.';
 			if (function_exists('ngwRecordActivity')) {
-				ngwRecordActivity('logo_removed', array('router' => (string)$session, 'target' => 'logo-' . $safeSess . '.png'));
+				ngwRecordActivity('logo_removed', array('router' => (string)$session, 'target' => 'logo-' . $safeSess));
 			}
 		} else {
 			$editorMsg = 'Using global default logo.';
@@ -441,8 +430,13 @@ if ($targetResId !== '') {
 	}
 } elseif (!empty($session)) {
 	$safeSessCheck = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$session);
-	if ($safeSessCheck !== '' && is_file('./img/logo-' . $safeSessCheck . '.png')) {
-		$hasCustomLogo = true;
+	if ($safeSessCheck !== '') {
+		foreach (array('png', 'jpg', 'jpeg', 'webp') as $checkExt) {
+			if (is_file('./img/logo-' . $safeSessCheck . '.' . $checkExt)) {
+				$hasCustomLogo = true;
+				break;
+			}
+		}
 	}
 }
 ?>
@@ -452,218 +446,500 @@ if ($targetResId !== '') {
 <script src="./js/editor.min.js"></script>
 
 <style>
-.CodeMirror {
-  border: 1px solid #2f353a;
-  height: 520px;
+.ngw-tpl-wrap {
+  --tpl-surface: #2f353a;
+  --tpl-surface-2: rgba(255, 255, 255, 0.05);
+  --tpl-border: rgba(255, 255, 255, 0.14);
+  --tpl-text: #f0f3f5;
+  --tpl-muted: #9aa5b1;
+  --tpl-accent: #20a8d8;
+  --tpl-danger: #f86c6b;
+  --tpl-success: #4dbd74;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
-textarea {
-  font-size: 12px;
-  border: 1px solid #2f353a;
+body[data-ngw-theme="light"] .ngw-tpl-wrap,
+body[data-ngw-theme="blue"] .ngw-tpl-wrap,
+body[data-ngw-theme="green"] .ngw-tpl-wrap,
+body[data-ngw-theme="pink"] .ngw-tpl-wrap {
+  --tpl-surface: #ffffff;
+  --tpl-surface-2: #f4f6f9;
+  --tpl-border: #d0d7de;
+  --tpl-text: #1f2328;
+  --tpl-muted: #59636e;
+  --tpl-accent: #0969da;
+  --tpl-danger: #cf222e;
+  --tpl-success: #1a7f37;
 }
-.tpl-logo-preview-box {
-  background: #f8f9fa;
-  border: 1px dashed #ced4da;
-  border-radius: 6px;
-  padding: 10px;
-  text-align: center;
-  min-height: 80px;
+.ngw-tpl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 276px;
+  gap: 12px;
+  align-items: start;
+  width: 100%;
+  min-width: 0;
+}
+.ngw-tpl-main,
+.ngw-tpl-side {
+  min-width: 0;
+}
+.ngw-tpl-head-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ngw-tpl-head-row h3 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+}
+.ngw-tpl-scope-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 5px;
+  color: #fff;
+  line-height: 1.4;
+}
+.ngw-tpl-scope-chip.is-reseller { background: #1f6feb; }
+.ngw-tpl-scope-chip.is-admin { background: #6d28d9; }
+.ngw-tpl-scope-chip.is-global { background: #1f883d; }
+
+.ngw-tpl-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.ngw-tpl-toolbar-left,
+.ngw-tpl-toolbar-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.ngw-tpl-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px !important;
+  height: 30px !important;
+  padding: 0 10px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1 !important;
+  border-radius: 6px !important;
+  white-space: nowrap !important;
+  margin: 0 !important;
+  box-sizing: border-box !important;
+  vertical-align: middle !important;
+}
+.ngw-tpl-btn-reset {
+  padding: 0 9px !important;
+  font-size: 11.5px !important;
+}
+.ngw-tpl-scope-select {
+  height: 30px;
+  padding: 0 8px;
+  font-size: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--tpl-border);
+  background: var(--tpl-surface-2);
+  color: var(--tpl-text);
+  max-width: 220px;
+  min-width: 140px;
+  box-sizing: border-box;
+}
+.ngw-tpl-seg {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--tpl-border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--tpl-surface-2);
+  height: 30px;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+.ngw-tpl-seg a {
+  display: inline-flex;
+  align-items: center;
   justify-content: center;
-  margin-bottom: 8px;
+  height: 100%;
+  padding: 0 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--tpl-text);
+  text-decoration: none;
+  white-space: nowrap;
+  border-right: 1px solid var(--tpl-border);
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.ngw-tpl-seg a:last-child {
+  border-right: none;
+}
+.ngw-tpl-seg a:hover {
+  background: rgba(32, 168, 216, 0.12);
+}
+.ngw-tpl-seg a.active {
+  background: var(--tpl-accent);
+  color: #fff !important;
+}
+
+.ngw-tpl-wrap .CodeMirror {
+  border: 1px solid var(--tpl-border);
+  border-radius: 6px;
+  height: 490px;
+  font-size: 12.5px;
+}
+.ngw-tpl-wrap textarea#var {
+  font-size: 11px;
+  border: 1px solid var(--tpl-border);
+  border-radius: 6px;
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+/* Integrated Voucher Logo Manager */
+.tpl-logo-preview-box {
+  background: var(--tpl-surface-2);
+  border: 1.5px dashed var(--tpl-border);
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.tpl-logo-preview-box.is-clickable {
+  cursor: pointer;
+}
+.tpl-logo-preview-box.is-clickable:hover,
+.tpl-logo-preview-box.has-new-file {
+  border-color: var(--tpl-accent);
+}
+.tpl-logo-preview-box img {
+  max-height: 60px;
+  max-width: 100%;
+  object-fit: contain;
+}
+.ngw-tpl-logo-status {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--tpl-muted);
+}
+.ngw-tpl-logo-status.is-custom {
+  color: var(--tpl-accent);
+}
+.ngw-tpl-logo-status.is-new {
+  color: var(--tpl-success);
+}
+.ngw-tpl-file-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.ngw-tpl-logo-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  align-items: stretch;
+  width: 100%;
+}
+.ngw-tpl-choose-btn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ngw-tpl-logo-actions .ngw-tpl-btn {
+  width: 100% !important;
+  height: 34px !important;
+  font-size: 12px !important;
+}
+.ngw-tpl-logo-actions button[disabled] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.ngw-tpl-logo-hint {
+  font-size: 10.5px;
+  color: var(--tpl-muted);
+  text-align: center;
+  margin-top: 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ngw-tpl-logo-remove {
+  width: 100% !important;
+  height: 28px !important;
+  margin-top: 8px !important;
+  font-size: 11px !important;
+}
+
+.ngw-tpl-alert {
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  color: #fff;
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+@media screen and (max-width: 1024px) {
+  .ngw-tpl-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ngw-tpl-side {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+  }
+  .ngw-tpl-side .card {
+    margin-bottom: 0 !important;
+  }
+  .ngw-tpl-wrap .CodeMirror {
+    height: 380px;
+  }
+}
+@media screen and (max-width: 640px) {
+  .ngw-tpl-toolbar {
+    align-items: stretch;
+  }
+  .ngw-tpl-toolbar-left,
+  .ngw-tpl-toolbar-right {
+    width: 100%;
+  }
+  .ngw-tpl-scope-select {
+    flex: 1 1 100%;
+    max-width: none;
+    width: 100%;
+  }
+  .ngw-tpl-seg {
+    width: 100%;
+  }
+  .ngw-tpl-seg a {
+    flex: 1 1 0;
+    padding: 0 6px;
+    font-size: 11.5px;
+  }
+  .ngw-tpl-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ngw-tpl-wrap .CodeMirror {
+    height: 320px;
+  }
 }
 </style>
 
 <?php $isBn = (isset($langid) && $langid === 'bn') || (isset($_SESSION['lang']) && $_SESSION['lang'] === 'bn'); ?>
-<div class="row">
-	<div class="col-9">
-		<div class="card">
-			<div class="card-header">
-				<h3>
-					<i class="fa fa-edit"></i> <?= isset($_template_editor) ? $_template_editor : 'Template Editor'; ?>
-					<?php if ($targetReseller !== null) { ?>
-						<span style="font-size:12px; margin-left:8px; padding:3px 10px; border-radius:4px; background:#1f6feb; color:#fff; font-weight:normal;">
-							<?= $isBn ? 'রিসেলার' : 'Reseller'; ?> #<?= htmlspecialchars($targetReseller['id']); ?> | <?= htmlspecialchars($targetReseller['name']); ?> (<?= htmlspecialchars($targetReseller['template_code']); ?>)
-						</span>
-					<?php } elseif ($targetAdminId !== '') {
-						$admBadgeName = ($targetAdminRecord !== null && !empty($targetAdminRecord['name']))
-							? $targetAdminRecord['name']
-							: ($targetAdminRecord !== null && !empty($targetAdminRecord['username']) ? $targetAdminRecord['username'] : $targetAdminId);
-					?>
-						<span style="font-size:12px; margin-left:8px; padding:3px 10px; border-radius:4px; background:#7c3aed; color:#fff; font-weight:normal;">
-							<?= $isBn ? 'অ্যাডমিন টেমপ্লেট' : 'Admin Template'; ?> | <?= htmlspecialchars($admBadgeName); ?>
-						</span>
-					<?php } else { ?>
-						<span style="font-size:12px; margin-left:8px; padding:3px 10px; border-radius:4px; background:#2ea043; color:#fff; font-weight:normal;">
-							<?= $isBn ? 'সুপার অ্যাডমিন (গ্লোবাল)' : 'Super Admin (Global)'; ?>
-						</span>
-					<?php } ?>
-				</h3>
-			</div>
+<div class="ngw-tpl-wrap">
+  <div class="ngw-tpl-grid">
+    <!-- Left / Main Column: CodeMirror Template Editor -->
+    <div class="ngw-tpl-main">
+      <div class="card">
+        <div class="card-header">
+          <div class="ngw-tpl-head-row">
+            <h3>
+              <i class="fa fa-edit"></i> <?= isset($_template_editor) ? $_template_editor : 'Template Editor'; ?>
+              <?php if ($isSuperAdminUser) { ?>
+                <?php if ($targetReseller !== null) { ?>
+                  <span class="ngw-tpl-scope-chip is-reseller">
+                    <?= $isBn ? 'রিসেলার' : 'Reseller'; ?> #<?= htmlspecialchars($targetReseller['id']); ?> &middot; <?= htmlspecialchars($targetReseller['name']); ?> (<?= htmlspecialchars($targetReseller['template_code']); ?>)
+                  </span>
+                <?php } elseif ($targetAdminId !== '') {
+                  $admBadgeName = ($targetAdminRecord !== null && !empty($targetAdminRecord['name']))
+                    ? $targetAdminRecord['name']
+                    : ($targetAdminRecord !== null && !empty($targetAdminRecord['username']) ? $targetAdminRecord['username'] : $targetAdminId);
+                ?>
+                  <span class="ngw-tpl-scope-chip is-admin">
+                    <?= $isBn ? 'অ্যাডমিন' : 'Admin'; ?> &middot; <?= htmlspecialchars($admBadgeName); ?>
+                  </span>
+                <?php } else { ?>
+                  <span class="ngw-tpl-scope-chip is-global">
+                    <?= $isBn ? 'সুপার অ্যাডমিন (গ্লোবাল)' : 'Super Admin (Global)'; ?>
+                  </span>
+                <?php } ?>
+              <?php } ?>
+            </h3>
+          </div>
+        </div>
 
-			<div class="card-body">
-				<?php if ($editorMsg !== '') { ?>
-					<div style="padding:10px 14px; margin-bottom:12px; border-radius:4px; color:#fff;" class="bg-success">
-						<i class="fa fa-check-circle"></i> <?= $editorMsg; ?>
-					</div>
-				<?php } ?>
-				<?php if ($editorErr !== '') { ?>
-					<div style="padding:10px 14px; margin-bottom:12px; border-radius:4px; color:#fff;" class="bg-danger">
-						<i class="fa fa-ban"></i> <?= $editorErr; ?>
-					</div>
-				<?php } ?>
+        <div class="card-body">
+          <?php if ($editorMsg !== '') { ?>
+            <div class="ngw-tpl-alert bg-success">
+              <i class="fa fa-check-circle"></i> <span><?= $editorMsg; ?></span>
+            </div>
+          <?php } ?>
+          <?php if ($editorErr !== '') { ?>
+            <div class="ngw-tpl-alert bg-danger">
+              <i class="fa fa-ban"></i> <span><?= $editorErr; ?></span>
+            </div>
+          <?php } ?>
 
-				<!-- Top Action Toolbar -->
-				<form autocomplete="off" method="post" action="" enctype="multipart/form-data">
-					<input type="hidden" name="csrf_token" value="<?= htmlspecialchars($editorCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
-					<table class="table" style="margin-bottom:10px;">
-						<tr>
-							<td style="padding:4px 0;">
-								<div class="row" style="align-items:center;">
-									<div class="col-6 col-box-12" style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
-										<?php if ($canMutateCurrentScope) { ?>
-											<button type="submit" title="Save Template" class="btn bg-primary" name="save">
-												<i class="fa fa-save"></i> <?= $_save ?>
-											</button>
+          <!-- Compact Responsive Toolbar -->
+          <form autocomplete="off" method="post" action="" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($editorCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+            <div class="ngw-tpl-toolbar">
+              <div class="ngw-tpl-toolbar-left">
+                <?php if ($canMutateCurrentScope) { ?>
+                  <button type="submit" title="Save Template" class="btn bg-primary ngw-tpl-btn" name="save">
+                    <i class="fa fa-save"></i> <?= $_save ?>
+                  </button>
+                  <button type="submit" name="reset_to_default" class="btn bg-danger ngw-tpl-btn ngw-tpl-btn-reset" onclick="return confirm('<?= $isBn ? 'আপনি কি এই টেমপ্লেট ও লোগো সিস্টেম ডিফল্টে রিসেট করতে চান?' : 'Are you sure you want to reset this template and logo to clean system defaults?'; ?>');" title="<?= $isBn ? 'টেমপ্লেট ও লোগো ডিফল্টে রিসেট করুন' : 'Reset template and logo to system defaults'; ?>">
+                    <i class="fa fa-refresh"></i> <?= $isBn ? 'রিসেট' : 'Reset'; ?>
+                  </button>
+                <?php } ?>
+                <a class="btn bg-green ngw-tpl-btn" href="<?= htmlspecialchars($popup, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener" title="<?= $isBn ? 'লোগোসহ ভাউচার প্রিভিউ' : 'Preview voucher with Logo'; ?>">
+                  <i class="fa fa-image"></i> <?= $isBn ? 'ভাউচার' : 'Voucher'; ?>
+                </a>
+                <a class="btn bg-green ngw-tpl-btn" href="<?= htmlspecialchars($popupQR, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener" title="<?= $isBn ? 'QR সহ ভাউচার প্রিভিউ' : 'Preview voucher with QR'; ?>">
+                  <i class="fa fa-qrcode"></i> QR
+                </a>
+              </div>
 
-											<button type="submit" name="reset_to_default" class="btn bg-danger" onclick="return confirm('<?= $isBn ? 'আপনি কি এই টেমপ্লেট ও লোগো সিস্টেম ডিফল্টে রিসেট করতে চান?' : 'Are you sure you want to reset this template and logo to clean system defaults?'; ?>');" title="Reset template and logo to system defaults">
-												<i class="fa fa-refresh"></i> <?= $isBn ? 'ডিফল্টে রিসেট' : 'Reset to Default'; ?>
-											</button>
-										<?php } ?>
+              <div class="ngw-tpl-toolbar-right">
+                <?php if ($isAdminUser) {
+                  $allResList = getAccessibleResellers();
+                  $regularAdminsList = array();
+                  if ($isSuperAdminUser && function_exists('loadAdminUsers')) {
+                    foreach (loadAdminUsers() as $admOpt) {
+                      if (is_array($admOpt) && isset($admOpt['admin_role']) && $admOpt['admin_role'] === 'admin') {
+                        $regularAdminsList[] = $admOpt;
+                      }
+                    }
+                  }
+                  $selfAdminLabel = ($targetAdminRecord !== null && !empty($targetAdminRecord['name']))
+                    ? $targetAdminRecord['name']
+                    : (isset($_SESSION['mikhmon']) ? (string)$_SESSION['mikhmon'] : 'Admin');
+                ?>
+                  <select class="ngw-tpl-scope-select" aria-label="<?= $isBn ? 'স্কোপ নির্বাচন' : 'Select Template Scope'; ?>" onchange="window.location.href=this.value;">
+                    <?php if ($isSuperAdminUser) { ?>
+                      <option value="<?= $editorRouteBase; ?>&template=<?= urlencode($telplate); ?>&session=<?= urlencode($session); ?>&reseller_id=global" <?= ($targetResId === '' && $targetAdminId === '') ? 'selected' : ''; ?>><?= $isBn ? 'সুপার অ্যাডমিন (গ্লোবাল)' : 'Super Admin (Global)'; ?></option>
+                      <?php if (!empty($regularAdminsList)) { ?>
+                        <optgroup label="<?= $isBn ? 'অ্যাডমিন টেমপ্লেট' : 'Admin Templates'; ?>">
+                        <?php foreach ($regularAdminsList as $admOpt) {
+                          $admOptId = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$admOpt['id']);
+                          $admOptDisp = !empty($admOpt['name']) ? $admOpt['name'] : $admOpt['username'];
+                        ?>
+                          <option value="<?= $editorRouteBase; ?>&template=<?= urlencode($telplate); ?>&session=<?= urlencode($session); ?>&admin_id=<?= urlencode($admOptId); ?>" <?= ($targetResId === '' && $targetAdminId === $admOptId) ? 'selected' : ''; ?>>
+                            <?= $isBn ? 'অ্যাডমিন' : 'Admin'; ?>: <?= htmlspecialchars($admOptDisp); ?> (<?= htmlspecialchars($admOpt['username']); ?>)
+                          </option>
+                        <?php } ?>
+                        </optgroup>
+                      <?php } ?>
+                    <?php } else { ?>
+                      <option value="<?= $editorRouteBase; ?>&template=<?= urlencode($telplate); ?>&session=<?= urlencode($session); ?>&reseller_id=self" <?= ($targetResId === '') ? 'selected' : ''; ?>>
+                        <?= $isBn ? 'আমার টেমপ্লেট' : 'My Template'; ?> (<?= htmlspecialchars($selfAdminLabel); ?>)
+                      </option>
+                    <?php } ?>
+                    <?php if (!empty($allResList)) { ?>
+                      <optgroup label="<?= $isBn ? 'রিসেলার টেমপ্লেট' : 'Reseller Templates'; ?>">
+                      <?php foreach ($allResList as $rOpt) { ?>
+                        <option value="<?= $editorRouteBase; ?>&template=<?= urlencode($telplate); ?>&session=<?= urlencode($session); ?>&reseller_id=<?= urlencode($rOpt['id']); ?>" <?= (string)$rOpt['id'] === $targetResId ? 'selected' : ''; ?>>
+                          #<?= htmlspecialchars($rOpt['id']); ?> <?= htmlspecialchars($rOpt['username']); ?> (<?= htmlspecialchars($rOpt['template_code']); ?>)
+                        </option>
+                      <?php } ?>
+                      </optgroup>
+                    <?php } ?>
+                  </select>
+                <?php } ?>
 
-										<a class="btn bg-green" href="<?= htmlspecialchars($popup, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener" title="Preview voucher with Logo">
-											<i class="fa fa-image"></i> <?= $isBn ? 'ভাউচার প্রিভিউ' : 'Voucher'; ?>
-										</a>
-										<a class="btn bg-green" href="<?= htmlspecialchars($popupQR, ENT_QUOTES, 'UTF-8'); ?>" target="_blank" rel="noopener" title="Preview voucher with QR">
-											<i class="fa fa-qrcode"></i> QR
-										</a>
-									</div>
+                <div class="ngw-tpl-seg" role="tablist" aria-label="<?= $isBn ? 'ভাউচার ধরন' : 'Template Variant'; ?>">
+                  <a href="<?= htmlspecialchars($editorRouteBase . '&template=default&session=' . urlencode($session) . $resQuerySuffix, ENT_QUOTES, 'UTF-8'); ?>" class="<?= $telplate === 'default' ? 'active' : ''; ?>" role="tab" aria-selected="<?= $telplate === 'default' ? 'true' : 'false'; ?>"><?= $isBn ? 'ডিফল্ট' : 'Default'; ?></a>
+                  <a href="<?= htmlspecialchars($editorRouteBase . '&template=thermal&session=' . urlencode($session) . $resQuerySuffix, ENT_QUOTES, 'UTF-8'); ?>" class="<?= $telplate === 'thermal' ? 'active' : ''; ?>" role="tab" aria-selected="<?= $telplate === 'thermal' ? 'true' : 'false'; ?>"><?= $isBn ? 'থার্মাল' : 'Thermal'; ?></a>
+                  <a href="<?= htmlspecialchars($editorRouteBase . '&template=small&session=' . urlencode($session) . $resQuerySuffix, ENT_QUOTES, 'UTF-8'); ?>" class="<?= $telplate === 'small' ? 'active' : ''; ?>" role="tab" aria-selected="<?= $telplate === 'small' ? 'true' : 'false'; ?>"><?= $isBn ? 'স্মল' : 'Small'; ?></a>
+                </div>
+              </div>
+            </div>
 
-									<div class="col-6 col-box-12 pd-t-5 pd-b-5">
-										<div class="input-group" style="justify-content:flex-end;">
-											<?php if ($isAdminUser) {
-												$allResList = getAccessibleResellers();
-												$regularAdminsList = array();
-												if ($isSuperAdminUser && function_exists('loadAdminUsers')) {
-													foreach (loadAdminUsers() as $admOpt) {
-														if (is_array($admOpt) && isset($admOpt['admin_role']) && $admOpt['admin_role'] === 'admin') {
-															$regularAdminsList[] = $admOpt;
-														}
-													}
-												}
-												$selfAdminLabel = ($targetAdminRecord !== null && !empty($targetAdminRecord['name']))
-													? $targetAdminRecord['name']
-													: (isset($_SESSION['mikhmon']) ? (string)$_SESSION['mikhmon'] : 'Admin');
-											?>
-												<div class="input-group-4">
-													<select style="padding:5px;" class="group-item group-item-l" onchange="window.location.href=this.value;">
-														<?php if ($isSuperAdminUser) { ?>
-															<option value="<?= $editorRouteBase; ?>&template=<?= urlencode($telplate); ?>&session=<?= urlencode($session); ?>&reseller_id=global" <?= ($targetResId === '' && $targetAdminId === '') ? 'selected' : ''; ?>><?= $isBn ? 'সুপার অ্যাডমিন (গ্লোবাল)' : 'Super Admin (Global)'; ?></option>
-															<?php if (!empty($regularAdminsList)) { ?>
-																<optgroup label="<?= $isBn ? 'অ্যাডমিন টেমপ্লেট' : 'Admin Templates'; ?>">
-																<?php foreach ($regularAdminsList as $admOpt) {
-																	$admOptId = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$admOpt['id']);
-																	$admOptDisp = !empty($admOpt['name']) ? $admOpt['name'] : $admOpt['username'];
-																?>
-																	<option value="<?= $editorRouteBase; ?>&template=<?= urlencode($telplate); ?>&session=<?= urlencode($session); ?>&admin_id=<?= urlencode($admOptId); ?>" <?= ($targetResId === '' && $targetAdminId === $admOptId) ? 'selected' : ''; ?>>
-																		<?= $isBn ? 'অ্যাডমিন' : 'Admin'; ?>: <?= htmlspecialchars($admOptDisp); ?> (<?= htmlspecialchars($admOpt['username']); ?>)
-																	</option>
-																<?php } ?>
-																</optgroup>
-															<?php } ?>
-														<?php } else { ?>
-															<option value="<?= $editorRouteBase; ?>&template=<?= urlencode($telplate); ?>&session=<?= urlencode($session); ?>&reseller_id=self" <?= ($targetResId === '') ? 'selected' : ''; ?>>
-																<?= $isBn ? 'আমার টেমপ্লেট' : 'My Template'; ?> (<?= htmlspecialchars($selfAdminLabel); ?>)
-															</option>
-														<?php } ?>
-														<?php if (!empty($allResList)) { ?>
-															<optgroup label="<?= $isBn ? 'রিসেলার টেমপ্লেট' : 'Reseller Templates'; ?>">
-															<?php foreach ($allResList as $rOpt) { ?>
-																<option value="<?= $editorRouteBase; ?>&template=<?= urlencode($telplate); ?>&session=<?= urlencode($session); ?>&reseller_id=<?= urlencode($rOpt['id']); ?>" <?= (string)$rOpt['id'] === $targetResId ? 'selected' : ''; ?>>
-																	#<?= htmlspecialchars($rOpt['id']); ?> <?= htmlspecialchars($rOpt['username']); ?> (<?= htmlspecialchars($rOpt['template_code']); ?>)
-																</option>
-															<?php } ?>
-															</optgroup>
-														<?php } ?>
-													</select>
-												</div>
-											<?php } ?>
+            <!-- CodeMirror Editor Textarea -->
+            <textarea class="bg-dark" id="editorNextGen" name="editor" style="width:100%" height="700" <?= $canMutateCurrentScope ? '' : 'readonly'; ?>><?= htmlspecialchars((string)$loadedTemplateContent); ?></textarea>
+          </form>
+        </div>
+      </div>
+    </div>
 
-											<div class="input-group-2">
-												<div class="group-item group-item-m pd-2p5 text-center" style="font-size:12px;"><?= $isBn ? 'টেমপ্লেট' : 'Template'; ?></div>
-											</div>
-											<div class="input-group-3">
-												<select style="padding:5px;" class="group-item group-item-r" onchange="window.location.href=this.value+'&session=<?= urlencode($session) . $resQuerySuffix; ?>';">
-													<option value="<?= $editorRouteBase; ?>&template=default" <?= $telplate === 'default' ? 'selected' : ''; ?>><?= $isBn ? 'ডিফল্ট' : 'Default'; ?></option>
-													<option value="<?= $editorRouteBase; ?>&template=thermal" <?= $telplate === 'thermal' ? 'selected' : ''; ?>><?= $isBn ? 'থার্মাল' : 'Thermal'; ?></option>
-													<option value="<?= $editorRouteBase; ?>&template=small" <?= $telplate === 'small' ? 'selected' : ''; ?>><?= $isBn ? 'স্মল' : 'Small'; ?></option>
-												</select>
-											</div>
-										</div>
-									</div>
-								</div>
-							</td>
-						</tr>
-					</table>
+    <!-- Right Column: Integrated Logo Manager & Variable Reference -->
+    <div class="ngw-tpl-side">
+      <div class="card" style="margin-bottom:12px;">
+        <div class="card-header">
+          <h3 style="font-size:13.5px; margin:0;"><i class="fa fa-picture-o"></i> <?= $isBn ? 'ভাউচার লোগো ম্যানেজার' : 'Voucher Logo Manager'; ?></h3>
+        </div>
+        <div class="card-body" style="padding:12px;">
+          <?php if ($canManageCurrentLogo) { ?>
+          <form autocomplete="off" method="post" action="" enctype="multipart/form-data" id="ngwTplLogoForm">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($editorCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
+            <label for="ngwTplLogoInput" class="tpl-logo-preview-box is-clickable" id="ngwTplLogoDrop" title="<?= $isBn ? 'নতুন লোগো বাছতে ক্লিক করুন' : 'Click to choose a new logo'; ?>">
+              <img id="ngwTplLogoPreviewImg" src="<?= htmlspecialchars($activeLogoUrl, ENT_QUOTES, 'UTF-8'); ?>" alt="Voucher Logo Preview">
+              <span id="ngwTplLogoStatus" class="ngw-tpl-logo-status <?= $hasCustomLogo ? 'is-custom' : ''; ?>">
+                <?= $hasCustomLogo ? ($isBn ? 'কাস্টম লোগো সক্রিয়' : 'Custom Logo Active') : ($isBn ? 'সিস্টেম ডিফল্ট লোগো' : 'System Default Logo'); ?>
+              </span>
+            </label>
+            <input type="file" id="ngwTplLogoInput" class="ngw-tpl-file-hidden" name="voucher_logo" accept="image/png,image/jpeg,image/webp">
+            <div class="ngw-tpl-logo-actions">
+              <label for="ngwTplLogoInput" class="btn bg-secondary ngw-tpl-btn ngw-tpl-choose-btn" style="cursor:pointer;">
+                <i class="fa fa-folder-open"></i> <span id="ngwTplChooseText"><?= $isBn ? 'লোগো বাছুন' : 'Choose Logo'; ?></span>
+              </label>
+              <button type="submit" name="upload_logo" id="ngwTplUploadBtn" class="btn bg-primary ngw-tpl-btn" disabled>
+                <i class="fa fa-upload"></i> <?= $isBn ? 'আপলোড' : 'Upload'; ?>
+              </button>
+            </div>
+            <div class="ngw-tpl-logo-hint" id="ngwTplLogoHint">
+              <?= $isBn ? 'PNG, JPG বা WebP (সর্বোচ্চ ২ MB)' : 'PNG, JPG or WebP (Max 2 MB)'; ?>
+            </div>
+            <?php if ($hasCustomLogo) { ?>
+              <button type="submit" name="remove_logo" class="btn bg-warning ngw-tpl-btn ngw-tpl-logo-remove" onclick="return confirm('<?= $isBn ? 'কাস্টম লোগো মুছে সিস্টেম ডিফল্টে ফিরে যেতে চান?' : 'Remove custom logo and revert to system default?'; ?>');">
+                <i class="fa fa-trash"></i> <?= $isBn ? 'কাস্টম লোগো সরান' : 'Remove Custom Logo'; ?>
+              </button>
+            <?php } ?>
+          </form>
+          <?php } else { ?>
+            <div class="tpl-logo-preview-box">
+              <img src="<?= htmlspecialchars($activeLogoUrl, ENT_QUOTES, 'UTF-8'); ?>" alt="Voucher Logo Preview">
+              <span class="ngw-tpl-logo-status <?= $hasCustomLogo ? 'is-custom' : ''; ?>">
+                <?= $hasCustomLogo ? ($isBn ? 'কাস্টম লোগো সক্রিয়' : 'Custom Logo Active') : ($isBn ? 'সিস্টেম ডিফল্ট লোগো' : 'System Default Logo'); ?>
+              </span>
+            </div>
+          <?php } ?>
+        </div>
+      </div>
 
-					<!-- CodeMirror Editor Textarea -->
-					<textarea class="bg-dark" id="editorNextGen" name="editor" style="width:100%" height="700" <?= $canMutateCurrentScope ? '' : 'readonly'; ?>><?= htmlspecialchars($loadedTemplateContent); ?></textarea>
-				</form>
-			</div>
-		</div>
-	</div>
-
-	<!-- Right Column: Integrated Logo Manager & Variable Reference -->
-	<div class="col-3">
-		<!-- Integrated Logo Upload & Preview Panel -->
-		<div class="card" style="margin-bottom:15px;">
-			<div class="card-header" style="background:#202a35; color:#fff;">
-				<h3 style="font-size:14px; margin:0;"><i class="fa fa-picture-o"></i> <?= $isBn ? 'ভাউচার লোগো ম্যানেজার' : 'Voucher Logo Manager'; ?></h3>
-			</div>
-			<div class="card-body" style="padding:12px;">
-				<div class="tpl-logo-preview-box">
-					<img src="<?= htmlspecialchars($activeLogoUrl); ?>" alt="Voucher Logo Preview" style="max-height:65px; max-width:100%; object-fit:contain;">
-				</div>
-				<div style="font-size:11px; margin-bottom:10px; text-align:center;">
-					<?php if ($hasCustomLogo) { ?>
-						<span style="background:#1f6feb; color:#fff; padding:2px 8px; border-radius:3px; font-weight:bold;"><?= $isBn ? 'কাস্টম লোগো সক্রিয়' : 'Custom Logo Active'; ?></span>
-					<?php } else { ?>
-						<span style="background:#6c757d; color:#fff; padding:2px 8px; border-radius:3px;"><?= $isBn ? 'সিস্টেম ডিফল্ট লোগো' : 'System Default Logo'; ?></span>
-					<?php } ?>
-				</div>
-
-				<?php if ($canManageCurrentLogo) { ?>
-				<form autocomplete="off" method="post" action="" enctype="multipart/form-data">
-					<input type="hidden" name="csrf_token" value="<?= htmlspecialchars($editorCsrfToken, ENT_QUOTES, 'UTF-8'); ?>">
-					<div style="margin-bottom:8px;">
-						<input type="file" name="voucher_logo" accept="image/png,image/jpeg,image/webp" style="font-size:11px; width:100%; padding:4px;" required>
-						<span style="font-size:10px; color:#888;"><?= $isBn ? 'PNG, JPG, বা WebP (সর্বোচ্চ ২ MB)' : 'PNG, JPG, or WebP (Max 2MB)'; ?></span>
-					</div>
-					<div style="display:flex; gap:5px; flex-direction:column;">
-						<button type="submit" name="upload_logo" class="btn bg-purple" style="width:100%; font-size:12px; padding:6px;">
-							<i class="fa fa-upload"></i> <?= $_upload_logo ?>
-						</button>
-						<?php if ($hasCustomLogo) { ?>
-							<button type="submit" name="remove_logo" class="btn bg-warning" onclick="return confirm('<?= $isBn ? 'কাস্টম লোগো মুছে সিস্টেম ডিফল্টে ফিরে যেতে চান?' : 'Remove custom logo and revert to system default?'; ?>');" style="width:100%; font-size:11px; padding:4px;">
-								<i class="fa fa-trash"></i> <?= $isBn ? 'কাস্টম লোগো সরান' : 'Remove Custom Logo'; ?>
-							</button>
-						<?php } ?>
-					</div>
-				</form>
-				<?php } ?>
-			</div>
-		</div>
-
-		<!-- Variable Reference Card -->
-		<div class="card">
-			<div class="card-header">
-				<h3 style="font-size:14px; margin:0;"><i class="fa fa-code"></i> <?= $isBn ? 'ভেরিয়েবলসমূহ' : 'Variables'; ?></h3>
-			</div>
-			<div class="card-body" style="padding:10px;">
-				<textarea id="var" class="bg-dark" readonly rows="22" style="width:100%; font-size:11px;" disabled><?= htmlspecialchars(file_get_contents('./voucher/variable.php')); ?></textarea>
-			</div>
-		</div>
-	</div>
+      <!-- Variable Reference Card -->
+      <div class="card">
+        <div class="card-header">
+          <h3 style="font-size:13.5px; margin:0;"><i class="fa fa-code"></i> <?= $isBn ? 'ভেরিয়েবলসমূহ' : 'Variables'; ?></h3>
+        </div>
+        <div class="card-body" style="padding:10px;">
+          <textarea id="var" class="bg-dark" readonly rows="18" disabled><?= htmlspecialchars((string)@file_get_contents('./voucher/variable.php')); ?></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
@@ -674,6 +950,51 @@ textarea {
       sessionStorage.setItem('NgwSession', _msEl.innerHTML);
       sessionStorage.setItem('MikhmonSession', _msEl.innerHTML);
     }
+  }
+  // Integrated Logo Manager live preview & clear Choose/Upload pairing
+  var logoInput = document.getElementById('ngwTplLogoInput');
+  var logoDrop = document.getElementById('ngwTplLogoDrop');
+  var logoImg = document.getElementById('ngwTplLogoPreviewImg');
+  var logoStatus = document.getElementById('ngwTplLogoStatus');
+  var logoHint = document.getElementById('ngwTplLogoHint');
+  var chooseText = document.getElementById('ngwTplChooseText');
+  var uploadBtn = document.getElementById('ngwTplUploadBtn');
+  var defaultHint = <?= json_encode($isBn ? 'PNG, JPG বা WebP (সর্বোচ্চ ২ MB)' : 'PNG, JPG or WebP (Max 2 MB)'); ?>;
+  var defaultChoose = <?= json_encode($isBn ? 'লোগো বাছুন' : 'Choose Logo'); ?>;
+  var selectedLabel = <?= json_encode($isBn ? 'আপলোডের জন্য প্রস্তুত' : 'Ready to upload'); ?>;
+  var origSrc = logoImg ? logoImg.getAttribute('src') : '';
+  var origStatus = logoStatus ? logoStatus.textContent : '';
+  var origStatusClass = logoStatus ? logoStatus.className : '';
+  var objUrl = null;
+  if (logoInput) {
+    logoInput.addEventListener('change', function(){
+      var file = logoInput.files && logoInput.files[0];
+      if (objUrl && typeof URL !== 'undefined' && URL.revokeObjectURL) {
+        URL.revokeObjectURL(objUrl);
+        objUrl = null;
+      }
+      if (!file) {
+        if (logoImg && origSrc) logoImg.setAttribute('src', origSrc);
+        if (logoStatus) { logoStatus.textContent = origStatus; logoStatus.className = origStatusClass; }
+        if (logoHint) logoHint.textContent = defaultHint;
+        if (chooseText) chooseText.textContent = defaultChoose;
+        if (logoDrop) logoDrop.classList.remove('has-new-file');
+        if (uploadBtn) uploadBtn.disabled = true;
+        return;
+      }
+      if (typeof URL !== 'undefined' && URL.createObjectURL) {
+        objUrl = URL.createObjectURL(file);
+        if (logoImg) logoImg.setAttribute('src', objUrl);
+      }
+      if (logoStatus) {
+        logoStatus.textContent = selectedLabel;
+        logoStatus.className = 'ngw-tpl-logo-status is-new';
+      }
+      if (logoHint) logoHint.textContent = file.name;
+      if (chooseText) chooseText.textContent = file.name.length > 14 ? (file.name.slice(0, 11) + '...') : file.name;
+      if (logoDrop) logoDrop.classList.add('has-new-file');
+      if (uploadBtn) uploadBtn.disabled = false;
+    });
   }
   var textareaEl = document.getElementById('editorNextGen') || document.getElementById('editotMikhmon') || document.getElementById('editorMikhmon');
   if (textareaEl && typeof CodeMirror !== 'undefined') {

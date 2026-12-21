@@ -3973,5 +3973,95 @@ body[data-ngw-ui="aurora"] {
   }
 }
 
+/* Template Editor & Voucher Logo Manager (Crystal Glass OS / Aurora) */
+body[data-ngw-ui="aurora"] .ngw-tpl-wrap {
+  --tpl-surface: var(--gl-panel, var(--gl-card, rgba(255, 255, 255, 0.08)));
+  --tpl-surface-2: var(--gl-surface-2, rgba(255, 255, 255, 0.07));
+  --tpl-border: var(--gl-border, rgba(255, 255, 255, 0.16));
+  --tpl-text: var(--gl-text, #f1f5f9);
+  --tpl-muted: var(--gl-text-muted, var(--gl-muted, #94a3b8));
+  --tpl-accent: var(--gl-accent, #0ea5e9);
+  --tpl-danger: var(--gl-danger, #f43f5e);
+  --tpl-success: var(--gl-success, #10b981);
+}
+body[data-ngw-ui="aurora"] .tpl-logo-preview-box {
+  background: var(--tpl-surface-2) !important;
+  border-color: var(--tpl-border) !important;
+  border-radius: 10px !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tpl-scope-select {
+  background: var(--tpl-surface-2) !important;
+  color: var(--tpl-text) !important;
+  border-color: var(--tpl-border) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tpl-seg {
+  background: var(--tpl-surface-2) !important;
+  border-color: var(--tpl-border) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tpl-seg a {
+  color: var(--tpl-text) !important;
+  border-right-color: var(--tpl-border) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tpl-seg a.active {
+  background: var(--gl-accent, #0ea5e9) !important;
+  color: #fff !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tpl-choose-btn {
+  background: var(--tpl-surface-2) !important;
+  color: var(--gl-text, #f1f5f9) !important;
+  border: 1px solid var(--tpl-border) !important;
+}
+body[data-ngw-ui="aurora"] .ngw-tpl-choose-btn:hover {
+  border-color: var(--gl-accent, #0ea5e9) !important;
+}
+body[data-ngw-ui="aurora"][data-ngw-theme="light"] .ngw-tpl-wrap,
+body[data-ngw-ui="aurora"][data-ngw-theme="blue"] .ngw-tpl-wrap,
+body[data-ngw-ui="aurora"][data-ngw-theme="green"] .ngw-tpl-wrap,
+body[data-ngw-ui="aurora"][data-ngw-theme="pink"] .ngw-tpl-wrap {
+  --tpl-surface-2: rgba(15, 23, 42, 0.04);
+  --tpl-border: rgba(15, 23, 42, 0.14);
+  --tpl-text: #0f172a;
+  --tpl-muted: #475569;
+}
+body[data-ngw-ui="aurora"][data-ngw-theme="light"] .ngw-tpl-choose-btn,
+body[data-ngw-ui="aurora"][data-ngw-theme="blue"] .ngw-tpl-choose-btn,
+body[data-ngw-ui="aurora"][data-ngw-theme="green"] .ngw-tpl-choose-btn,
+body[data-ngw-ui="aurora"][data-ngw-theme="pink"] .ngw-tpl-choose-btn {
+  color: var(--gl-accent-text, #0f172a) !important;
+}
 
+/* About Section (Crystal Glass / Aurora) */
+html body[data-ngw-ui="aurora"] .ngw-about-wrap {
+  --ab-surface: var(--gl-surface, rgba(15, 23, 42, 0.55));
+  --ab-surface-2: var(--gl-surface-2, rgba(255, 255, 255, 0.06));
+  --ab-border: var(--gl-border, rgba(255, 255, 255, 0.16));
+  --ab-text: var(--gl-text, #f1f5f9);
+  --ab-muted: var(--gl-text-muted, var(--gl-muted, #cbd5e1));
+  --ab-accent: var(--gl-accent, #38bdf8);
+  --ab-green: var(--gl-success, #34d399);
+  --ab-purple: #c4b5fd;
+  --ab-amber: #fbbf24;
+}
+html body[data-ngw-ui="aurora"] .ngw-about-wrap .ngw-about-group {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+html body[data-ngw-ui="aurora"] .ngw-about-wrap .ngw-about-group:hover {
+  border-color: var(--gl-accent, #38bdf8);
+}
+html body[data-ngw-ui="aurora"][data-ngw-theme="light"] .ngw-about-wrap,
+html body[data-ngw-ui="aurora"][data-ngw-theme="blue"] .ngw-about-wrap,
+html body[data-ngw-ui="aurora"][data-ngw-theme="green"] .ngw-about-wrap,
+html body[data-ngw-ui="aurora"][data-ngw-theme="pink"] .ngw-about-wrap {
+  --ab-surface: rgba(255, 255, 255, 0.72);
+  --ab-surface-2: rgba(15, 23, 42, 0.045);
+  --ab-border: rgba(15, 23, 42, 0.14);
+  --ab-text: #0f172a;
+  --ab-muted: #475569;
+  --ab-accent: var(--gl-accent, #0284c7);
+  --ab-green: #15803d;
+  --ab-purple: #6d28d9;
+  --ab-amber: #b45309;
+}
 

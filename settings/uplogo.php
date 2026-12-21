@@ -103,70 +103,19 @@ if (!isset($_SESSION["mikhmon"])) {
       }
     }
   } elseif ($isAdminUser) {
-    // Administrator session/global logo upload handler (img/logo-{session}.png)
+    // Administrator session/global logo upload handler (img/logo-{session}.{ext})
     if (isset($_POST["submit"]) && isset($_FILES["UploadLogo"])) {
-      $logo_dir = "./img/";
-      $cleanSession = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$session);
-      $uploadedName = basename($_FILES["UploadLogo"]["name"]);
-      if (!$isSuperAdminUser) {
-        if ($cleanSession === '' || !canAccessRouterSession($session)) {
-          $galat = '<div class="box bg-danger"><i class="fa fa-ban"></i> ' . ($isBnEarly ? 'সতর্কতা!<br> এই রাউটারের লোগো পরিবর্তন করার অনুমতি নেই।' : 'Alert!<br> You do not have permission to update this router logo.') . '</div>';
-          $uploadOk = 0;
-          $finalLogoName = '';
-        } else {
-          // Non-Super-Admins can only write their own active router session logo
-          $finalLogoName = "logo-" . $cleanSession . ".png";
-          $uploadOk = 1;
+      $uploadedName = basename((string)$_FILES["UploadLogo"]["name"]);
+      $customName = ($isSuperAdminUser && preg_match('/^logo-[a-zA-Z0-9_\-]+\.(png|jpg|jpeg|webp)$/i', $uploadedName)) ? $uploadedName : '';
+      $upGlobal = handleSessionLogoUpload($session, $_FILES["UploadLogo"], $customName);
+      if ($upGlobal['ok']) {
+        $finalLogoName = $upGlobal['filename'];
+        if (function_exists('ngwRecordActivity')) {
+          ngwRecordActivity('logo_uploaded', array('router' => (string)$session, 'target' => $finalLogoName));
         }
+        $galat = '<div class="box bg-success"><i class="fa fa-check-circle"></i> ' . ($isBnEarly ? ('সফল! লোগো <b>' . htmlspecialchars($finalLogoName) . '</b> নামে সেভ হয়েছে।') : ('Success! Logo saved as <b>' . htmlspecialchars($finalLogoName) . '</b>.')) . '</div>';
       } else {
-        // Super Admin may upload a specifically named logo-{session}.png or default to active session
-        if (preg_match('/^logo-[a-zA-Z0-9_\-]+\.png$/i', $uploadedName)) {
-          $finalLogoName = $uploadedName;
-        } else {
-          $finalLogoName = "logo-" . ($cleanSession !== '' ? $cleanSession : 'default') . ".png";
-        }
-        $uploadOk = 1;
-      }
-      $logo_file = $logo_dir . $finalLogoName;
-
-      if ($uploadOk != 0) {
-        $check = @getimagesize($_FILES["UploadLogo"]["tmp_name"]);
-        if ($check === false) {
-          $galat = '<div class="box bg-danger"><i class="fa fa-ban"></i> ' . ($isBnEarly ? 'সতর্কতা!<br> ফাইলটি সঠিক ছবি নয়।' : 'Alert!<br> File is not a valid image.') . '</div>';
-          $uploadOk = 0;
-        }
-      }
-
-      if ($_FILES["UploadLogo"]["size"] > 2000000) {
-        $galat = '<div class="box bg-danger"><i class="fa fa-ban"></i> ' . ($isBnEarly ? 'সতর্কতা!<br> ফাইলটি অনেক বড় (সর্বোচ্চ ২ MB)।' : 'Alert!<br> File is too large (Max 2 MB).') . '</div>';
-        $uploadOk = 0;
-      }
-
-      if ($uploadOk != 0) {
-        // Automatically delete any older logos for this session across both ./img and ./images
-        $cleanSession = preg_replace('/[^a-zA-Z0-9_\-]/', '', $session);
-        if ($cleanSession !== '') {
-          foreach (array('./img/', './images/') as $imgDir) {
-            if (is_dir($imgDir)) {
-              foreach (glob($imgDir . 'logo-' . $cleanSession . '.*') as $oldLogo) {
-                if (is_file($oldLogo)) {
-                  @unlink($oldLogo);
-                }
-              }
-            }
-          }
-        }
-        if (@move_uploaded_file($_FILES["UploadLogo"]["tmp_name"], $logo_file)) {
-          if (is_dir('./images')) {
-            @copy($logo_file, './images/' . $finalLogoName);
-          }
-          if (function_exists('ngwRecordActivity')) {
-            ngwRecordActivity('logo_uploaded', array('router' => (string)$session, 'target' => $finalLogoName));
-          }
-          $galat = '<div class="box bg-success"><i class="fa fa-check-circle"></i> ' . ($isBnEarly ? ('সফল! লোগো <b>' . htmlspecialchars($finalLogoName) . '</b> নামে সেভ হয়েছে।') : ('Success! Logo saved as <b>' . htmlspecialchars($finalLogoName) . '</b>.')) . '</div>';
-        } else {
-          $galat = '<div class="box bg-danger"><i class="fa fa-ban"></i> ' . ($isBnEarly ? 'সতর্কতা!<br> ফাইল আপলোড করতে ত্রুটি হয়েছে।' : 'Alert!<br> There was an error uploading your file.') . '</div>';
-        }
+        $galat = '<div class="box bg-danger"><i class="fa fa-ban"></i> ' . ($isBnEarly ? 'সতর্কতা!<br> ' : 'Alert!<br> ') . htmlspecialchars($upGlobal['error']) . '</div>';
       }
     }
   }
@@ -237,15 +186,34 @@ if (!isset($_SESSION["mikhmon"])) {
           <?php } else { ?>
             <div class="pd-10"><?= $_format_file_name ?> : <code>logo-<?= htmlspecialchars($session); ?>.png</code></div>
           <?php } ?>
-          <div class="input-group">
-            <div class="input-group-6 col-box-8">
-                <input style="cursor: pointer;" type="file" class="group-item group-item-l" name="UploadLogo" accept="image/png,image/jpeg,image/webp" required="1">
-            </div>
-            <div class="input-group-3 col-box-4">
-                <button style="cursor: pointer; font-size: 14px; padding:6px 12px; width:100%;" class="btn bg-primary" type="submit" title="Upload logo" name="submit"><i class="fa fa-upload"></i> <?= $_upload ?></button>
-            </div>
+          <div class="ngw-tpl-logo-actions" style="max-width:460px;">
+            <input type="file" id="ngwUplogoFileInput" class="ngw-tpl-file-hidden" name="UploadLogo" accept="image/png,image/jpeg,image/webp" required="1">
+            <label for="ngwUplogoFileInput" class="btn bg-secondary ngw-tpl-btn ngw-tpl-choose-btn" style="cursor:pointer; margin:0;">
+              <i class="fa fa-folder-open"></i> <span id="ngwUplogoFileLabel"><?= $isBn ? 'লোগো বাছুন' : 'Choose Logo'; ?></span>
+            </label>
+            <button class="btn bg-primary ngw-tpl-btn" id="ngwUplogoSubmitBtn" type="submit" title="Upload logo" name="submit" disabled>
+              <i class="fa fa-upload"></i> <?= $_upload ?>
+            </button>
           </div>
       </form>
+      <script>
+      (function(){
+        var fi = document.getElementById('ngwUplogoFileInput');
+        var fl = document.getElementById('ngwUplogoFileLabel');
+        var sb = document.getElementById('ngwUplogoSubmitBtn');
+        if (!fi) return;
+        fi.addEventListener('change', function(){
+          var f = fi.files && fi.files[0];
+          if (f) {
+            if (fl) fl.textContent = f.name.length > 22 ? (f.name.slice(0, 19) + '...') : f.name;
+            if (sb) sb.disabled = false;
+          } else {
+            if (fl) fl.textContent = <?= json_encode($isBn ? 'লোগো বাছুন' : 'Choose Logo'); ?>;
+            if (sb) sb.disabled = true;
+          }
+        });
+      })();
+      </script>
     </div>
 
       <div class="mr-t-10">
@@ -307,11 +275,7 @@ if (!isset($_SESSION["mikhmon"])) {
           if ($dh = opendir($dir)) {
             while (($file = readdir($dh)) !== false) {
               if ($file != "." && $file != "..") {
-                if (substr($file, 0, 5) != "logo-" ||
-                  substr($file, -5) == ".html" ||
-                  substr($file, -4) == ".php" ||
-                  substr($file, -4) == ".jpg" ||
-                  substr($file, -4) == ".bak") {
+                if (!preg_match('/^logo-[a-zA-Z0-9_\-]+\.(png|jpg|jpeg|webp)$/i', $file)) {
                 } else {
                   if (!$isSuperAdminUser) {
                     $logoSessName = preg_replace('/^logo-(.+)\.[a-zA-Z0-9]+$/', '$1', $file);

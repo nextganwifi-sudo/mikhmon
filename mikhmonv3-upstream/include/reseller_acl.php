@@ -1046,17 +1046,45 @@ function getAdminCustomLogoRelativePath($adminId) {
 }
 
 /**
- * Validate and store an Admin-specific logo upload safely inside uploads/admin-logos/{admin_id}/
+ * Safely delete old logo files matching $pattern inside $dir (strictly confined via realpath),
+ * keeping $keepBasename if specified.
  */
-function handleAdminLogoUpload($adminId, $fileInput) {
-    $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$adminId);
-    if ($safeId === '') {
-        return array('ok' => false, 'error' => 'Invalid admin ID.');
+function ngwCleanupLogoFilesInDir($dir, $keepBasename = '', $pattern = 'logo.*') {
+    if (!is_dir($dir)) {
+        return;
     }
-    if (!isset($fileInput['tmp_name']) || !is_uploaded_file($fileInput['tmp_name'])) {
+    $realDir = @realpath($dir);
+    if ($realDir === false) {
+        return;
+    }
+    $realDir = rtrim($realDir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
+    $keepLower = strtolower((string)$keepBasename);
+    foreach ((array)@glob(rtrim($dir, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . $pattern) as $candidate) {
+        if (!is_file($candidate)) {
+            continue;
+        }
+        $realFile = @realpath($candidate);
+        if ($realFile === false || strpos($realFile, $realDir) !== 0) {
+            continue;
+        }
+        if ($keepLower !== '' && strtolower(basename($realFile)) === $keepLower) {
+            continue;
+        }
+        @unlink($realFile);
+    }
+}
+
+/**
+ * Validate uploaded logo image (PNG/JPEG/WebP, max 2 MB, 10x10..2400x2400) and return resolved extension.
+ */
+function ngwValidateLogoUploadFile($fileInput) {
+    if (!is_array($fileInput) || !isset($fileInput['tmp_name']) || !is_uploaded_file($fileInput['tmp_name'])) {
         return array('ok' => false, 'error' => 'No valid uploaded file received.');
     }
-    if ($fileInput['size'] > 2 * 1024 * 1024) {
+    if (!isset($fileInput['size']) || (int)$fileInput['size'] <= 0) {
+        return array('ok' => false, 'error' => 'Uploaded file is empty.');
+    }
+    if ((int)$fileInput['size'] > 2 * 1024 * 1024) {
         return array('ok' => false, 'error' => 'Logo file exceeds maximum size of 2 MB.');
     }
     $imgInfo = @getimagesize($fileInput['tmp_name']);
@@ -1079,44 +1107,148 @@ function handleAdminLogoUpload($adminId, $fileInput) {
     if (!isset($allowedTypes[$imgType])) {
         return array('ok' => false, 'error' => 'Only PNG, JPEG, and WebP images are supported.');
     }
-    $ext = $allowedTypes[$imgType];
+    return array('ok' => true, 'ext' => $allowedTypes[$imgType]);
+}
+
+/**
+ * Check whether the current caller may manage the given Admin's isolated logo.
+ */
+function canManageAdminLogoScope($adminId) {
+    $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$adminId);
+    if ($safeId === '' || !isMikhmonAdmin()) {
+        return false;
+    }
+    if (isMikhmonAdminStore()) {
+        return true;
+    }
+    return getCurrentAdminTemplateId() === $safeId;
+}
+
+/**
+ * Validate and store an Admin-specific logo upload safely inside uploads/admin-logos/{admin_id}/
+ * Deletes older logos (including legacy template logo files) only after the new file is saved.
+ */
+function handleAdminLogoUpload($adminId, $fileInput) {
+    $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$adminId);
+    if ($safeId === '') {
+        return array('ok' => false, 'error' => 'Invalid admin ID.');
+    }
+    if (!canManageAdminLogoScope($safeId)) {
+        return array('ok' => false, 'error' => 'Access denied: You can only manage your own logo.');
+    }
+    $val = ngwValidateLogoUploadFile($fileInput);
+    if (!$val['ok']) {
+        return $val;
+    }
+    $ext = $val['ext'];
     ensureResellerRuntimeDirectories();
     $baseRoot = dirname(__DIR__);
     $targetDir = $baseRoot . '/uploads/admin-logos/' . $safeId;
     if (!is_dir($targetDir)) {
         @mkdir($targetDir, 0755, true);
     }
-    foreach ((array)@glob($targetDir . '/logo.*') as $oldFile) {
-        if (is_file($oldFile)) {
-            @unlink($oldFile);
-        }
-    }
     $safeFilename = 'logo.' . $ext;
     $destPath = $targetDir . '/' . $safeFilename;
     if (!@move_uploaded_file($fileInput['tmp_name'], $destPath)) {
         return array('ok' => false, 'error' => 'Failed to save uploaded logo on server.');
     }
+    @chmod($destPath, 0644);
+    // Remove every previous logo file for this admin after successful replacement
+    ngwCleanupLogoFilesInDir($targetDir, $safeFilename, 'logo.*');
+    ngwCleanupLogoFilesInDir($baseRoot . '/uploads/admin-templates/' . $safeId, '', 'logo.*');
     return array('ok' => true, 'filename' => $safeFilename);
 }
 
 /**
- * Remove an Admin's custom uploaded logo and revert to session/default logo fallback
+ * Remove an Admin's custom uploaded logo (and any legacy template logo) and revert to default fallback.
  */
 function removeAdminCustomLogo($adminId) {
     $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$adminId);
-    if ($safeId === '') {
+    if ($safeId === '' || !canManageAdminLogoScope($safeId)) {
         return false;
     }
     $baseRoot = dirname(__DIR__);
-    $targetDir = $baseRoot . '/uploads/admin-logos/' . $safeId;
-    if (is_dir($targetDir)) {
-        foreach ((array)@glob($targetDir . '/logo.*') as $oldFile) {
-            if (is_file($oldFile)) {
-                @unlink($oldFile);
-            }
-        }
-    }
+    ngwCleanupLogoFilesInDir($baseRoot . '/uploads/admin-logos/' . $safeId, '', 'logo.*');
+    ngwCleanupLogoFilesInDir($baseRoot . '/uploads/admin-templates/' . $safeId, '', 'logo.*');
     return true;
+}
+
+/**
+ * Validate and store a router session or global logo in img/ (mirrored to images/),
+ * deleting any older logo files for the same session only after the new upload succeeds.
+ */
+function handleSessionLogoUpload($session, $fileInput, $customFilename = '') {
+    if (!isMikhmonAdmin()) {
+        return array('ok' => false, 'error' => 'Access denied.');
+    }
+    $isSuper = isMikhmonAdminStore();
+    $cleanSession = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$session);
+    if (!$isSuper) {
+        if ($cleanSession === '' || !canAccessRouterSession($session)) {
+            return array('ok' => false, 'error' => 'Access denied: You do not have permission to update this router logo.');
+        }
+        $customFilename = '';
+    }
+    $val = ngwValidateLogoUploadFile($fileInput);
+    if (!$val['ok']) {
+        return $val;
+    }
+    $ext = $val['ext'];
+    $baseRoot = dirname(__DIR__);
+    $imgDir = $baseRoot . '/img';
+    $imagesDir = $baseRoot . '/images';
+    if (!is_dir($imgDir)) {
+        @mkdir($imgDir, 0755, true);
+    }
+    if ($isSuper && $customFilename !== '' && preg_match('/^logo-([a-zA-Z0-9_\-]+)\.(png|jpg|jpeg|webp)$/i', basename($customFilename), $m)) {
+        $targetPrefix = 'logo-' . $m[1];
+        $safeFilename = $targetPrefix . '.' . $ext;
+        $cleanupPattern = $targetPrefix . '.*';
+    } elseif ($cleanSession !== '') {
+        $safeFilename = 'logo-' . $cleanSession . '.' . $ext;
+        $cleanupPattern = 'logo-' . $cleanSession . '.*';
+    } else {
+        $safeFilename = 'logo.' . $ext;
+        $cleanupPattern = 'logo.*';
+    }
+    $destPath = $imgDir . '/' . $safeFilename;
+    if (!@move_uploaded_file($fileInput['tmp_name'], $destPath)) {
+        return array('ok' => false, 'error' => 'Failed to save uploaded logo on server.');
+    }
+    @chmod($destPath, 0644);
+    ngwCleanupLogoFilesInDir($imgDir, $safeFilename, $cleanupPattern);
+    if (is_dir($imagesDir)) {
+        @copy($destPath, $imagesDir . '/' . $safeFilename);
+        ngwCleanupLogoFilesInDir($imagesDir, $safeFilename, $cleanupPattern);
+    }
+    return array('ok' => true, 'filename' => $safeFilename);
+}
+
+/**
+ * Remove custom session logo files (all supported extensions) across img/ and images/.
+ */
+function removeSessionCustomLogo($session) {
+    $cleanSession = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$session);
+    if ($cleanSession === '' || !isMikhmonAdmin()) {
+        return false;
+    }
+    if (!isMikhmonAdminStore() && !canAccessRouterSession($session)) {
+        return false;
+    }
+    $baseRoot = dirname(__DIR__);
+    $pattern = 'logo-' . $cleanSession . '.*';
+    $removed = false;
+    foreach (array($baseRoot . '/img', $baseRoot . '/images') as $dir) {
+        if (!is_dir($dir)) {
+            continue;
+        }
+        $before = glob($dir . '/' . $pattern);
+        if (!empty($before)) {
+            $removed = true;
+        }
+        ngwCleanupLogoFilesInDir($dir, '', $pattern);
+    }
+    return $removed;
 }
 
 /**
@@ -2928,7 +3060,14 @@ function hasResellerPermission($permKey) {
  */
 function resolveActiveVoucherLogo($session, $relativePrefix = '../', $withCacheBust = true, $overrideResellerId = null, $overrideAdminId = null) {
     $baseRoot = dirname(__DIR__);
-    $cacheSuffix = $withCacheBust ? ('?t=' . str_replace(' ', '_', date('Y-m-d H:i:s'))) : '';
+    $formatUrl = function($relPath, $absPath) use ($relativePrefix, $withCacheBust) {
+        $suffix = '';
+        if ($withCacheBust) {
+            $mt = @filemtime($absPath);
+            $suffix = '?t=' . ($mt ? (string)$mt : str_replace(' ', '_', date('Y-m-d H:i:s')));
+        }
+        return $relativePrefix . $relPath . $suffix;
+    };
 
     $reseller = getCurrentResellerRecord();
     if ($reseller === null && isMikhmonAdmin() && !empty($overrideResellerId)) {
@@ -2943,13 +3082,13 @@ function resolveActiveVoucherLogo($session, $relativePrefix = '../', $withCacheB
         if ($safeId !== '' && $logoFile !== '') {
             $absAssigned = $baseRoot . '/uploads/reseller-logos/' . $safeId . '/' . $logoFile;
             if (is_file($absAssigned) && @getimagesize($absAssigned) !== false) {
-                return $relativePrefix . 'uploads/reseller-logos/' . $safeId . '/' . $logoFile . $cacheSuffix;
+                return $formatUrl('uploads/reseller-logos/' . $safeId . '/' . $logoFile, $absAssigned);
             }
         }
         if ($safeId !== '') {
             $absTplLogo = $baseRoot . '/uploads/reseller-templates/' . $safeId . '/logo.png';
             if (is_file($absTplLogo) && @getimagesize($absTplLogo) !== false) {
-                return $relativePrefix . 'uploads/reseller-templates/' . $safeId . '/logo.png' . $cacheSuffix;
+                return $formatUrl('uploads/reseller-templates/' . $safeId . '/logo.png', $absTplLogo);
             }
         }
     }
@@ -2971,17 +3110,31 @@ function resolveActiveVoucherLogo($session, $relativePrefix = '../', $withCacheB
         if ($effectiveAdminId !== '') {
             $admLogoRel = getAdminCustomLogoRelativePath($effectiveAdminId);
             if ($admLogoRel !== '') {
-                return $relativePrefix . $admLogoRel . $cacheSuffix;
+                return $formatUrl($admLogoRel, $baseRoot . '/' . $admLogoRel);
             }
         }
     }
 
-    $safeSession = basename((string)$session);
-    if ($safeSession !== '' && is_file($baseRoot . '/img/logo-' . $safeSession . '.png')) {
-        return $relativePrefix . 'img/logo-' . $safeSession . '.png' . $cacheSuffix;
+    $safeSession = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$session);
+    if ($safeSession !== '') {
+        foreach (array('png', 'jpg', 'jpeg', 'webp') as $ext) {
+            $sessLogoRel = 'img/logo-' . $safeSession . '.' . $ext;
+            $sessLogoAbs = $baseRoot . '/' . $sessLogoRel;
+            if (is_file($sessLogoAbs) && @getimagesize($sessLogoAbs) !== false) {
+                return $formatUrl($sessLogoRel, $sessLogoAbs);
+            }
+        }
     }
 
-    return $relativePrefix . 'img/logo.png' . $cacheSuffix;
+    foreach (array('png', 'jpg', 'jpeg', 'webp') as $ext) {
+        $defRel = 'img/logo.' . $ext;
+        $defAbs = $baseRoot . '/' . $defRel;
+        if (is_file($defAbs)) {
+            return $formatUrl($defRel, $defAbs);
+        }
+    }
+
+    return $relativePrefix . 'img/logo.png' . ($withCacheBust ? ('?t=' . time()) : '');
 }
 
 /**
@@ -3063,92 +3216,85 @@ function handleResellerLogoUpload($resellerId, $fileInput) {
     if ($safeId === '') {
         return array('ok' => false, 'error' => 'Invalid reseller ID.');
     }
-    if (isMikhmonAdmin() && !isMikhmonAdminStore()) {
-        $candRes = findResellerByIdOrUsername($safeId);
-        if (!$candRes || !canCurrentAdminAccessReseller($candRes)) {
-            return array('ok' => false, 'error' => 'Access denied: You can only manage your own resellers.');
+    if (isMikhmonAdmin()) {
+        if (!isMikhmonAdminStore()) {
+            $candRes = findResellerByIdOrUsername($safeId);
+            if (!$candRes || !canCurrentAdminAccessReseller($candRes)) {
+                return array('ok' => false, 'error' => 'Access denied: You can only manage your own resellers.');
+            }
+        }
+    } else {
+        $currRes = getCurrentResellerRecord();
+        if (!$currRes || (string)$currRes['id'] !== $safeId) {
+            return array('ok' => false, 'error' => 'Access denied: You can only manage your own logo.');
         }
     }
-    if (!isset($fileInput['tmp_name']) || !is_uploaded_file($fileInput['tmp_name'])) {
-        return array('ok' => false, 'error' => 'No valid uploaded file received.');
+    $val = ngwValidateLogoUploadFile($fileInput);
+    if (!$val['ok']) {
+        return $val;
     }
-    if ($fileInput['size'] > 2 * 1024 * 1024) {
-        return array('ok' => false, 'error' => 'Logo file exceeds maximum size of 2 MB.');
-    }
-
-    $imgInfo = @getimagesize($fileInput['tmp_name']);
-    if ($imgInfo === false) {
-        return array('ok' => false, 'error' => 'Uploaded file is not a valid image.');
-    }
-    $width = (int)$imgInfo[0];
-    $height = (int)$imgInfo[1];
-    $imgType = (int)$imgInfo[2];
-
-    if ($width < 10 || $height < 10 || $width > 2400 || $height > 2400) {
-        return array('ok' => false, 'error' => 'Image dimensions must be between 10x10 and 2400x2400 pixels.');
-    }
-
-    $allowedTypes = array(
-        IMAGETYPE_PNG  => 'png',
-        IMAGETYPE_JPEG => 'jpg',
-    );
-    if (defined('IMAGETYPE_WEBP')) {
-        $allowedTypes[IMAGETYPE_WEBP] = 'webp';
-    }
-    if (!isset($allowedTypes[$imgType])) {
-        return array('ok' => false, 'error' => 'Only PNG, JPEG, and WebP images are supported.');
-    }
-
-    $ext = $allowedTypes[$imgType];
+    $ext = $val['ext'];
     ensureResellerRuntimeDirectories();
     $baseRoot = dirname(__DIR__);
     $targetDir = $baseRoot . '/uploads/reseller-logos/' . $safeId;
     if (!is_dir($targetDir)) {
         @mkdir($targetDir, 0755, true);
     }
-    // Remove previous logo files for this reseller
-    foreach (glob($targetDir . '/logo.*') as $oldFile) {
-        if (is_file($oldFile)) {
-            @unlink($oldFile);
-        }
-    }
+    $existingRec = findResellerByIdOrUsername($safeId);
+    $prevStoredName = ($existingRec && !empty($existingRec['logo_filename'])) ? basename((string)$existingRec['logo_filename']) : '';
     $safeFilename = 'logo.' . $ext;
     $destPath = $targetDir . '/' . $safeFilename;
     if (!@move_uploaded_file($fileInput['tmp_name'], $destPath)) {
         return array('ok' => false, 'error' => 'Failed to save uploaded logo on server.');
     }
+    @chmod($destPath, 0644);
+    // Clean up previous logo files (including any differently-named previous logo & legacy template logo) only after save succeeds
+    ngwCleanupLogoFilesInDir($targetDir, $safeFilename, 'logo.*');
+    if ($prevStoredName !== '' && strtolower($prevStoredName) !== strtolower($safeFilename)) {
+        ngwCleanupLogoFilesInDir($targetDir, $safeFilename, $prevStoredName);
+    }
+    ngwCleanupLogoFilesInDir($baseRoot . '/uploads/reseller-templates/' . $safeId, '', 'logo.*');
     return array('ok' => true, 'filename' => $safeFilename);
 }
 
 /**
- * Remove a reseller's custom uploaded logo and revert to default logo fallback
+ * Remove a reseller's custom uploaded logo (and any legacy template logo) and revert to default logo fallback
  */
 function removeResellerCustomLogo($resellerId) {
     $safeId = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)$resellerId);
     if ($safeId === '') {
         return false;
     }
-    if (isMikhmonAdmin() && !isMikhmonAdminStore()) {
-        $candRes = findResellerByIdOrUsername($safeId);
-        if (!$candRes || !canCurrentAdminAccessReseller($candRes)) {
+    if (isMikhmonAdmin()) {
+        if (!isMikhmonAdminStore()) {
+            $candRes = findResellerByIdOrUsername($safeId);
+            if (!$candRes || !canCurrentAdminAccessReseller($candRes)) {
+                return false;
+            }
+        }
+    } else {
+        $currRes = getCurrentResellerRecord();
+        if (!$currRes || (string)$currRes['id'] !== $safeId) {
             return false;
         }
     }
     $baseRoot = dirname(__DIR__);
     $targetDir = $baseRoot . '/uploads/reseller-logos/' . $safeId;
-    if (is_dir($targetDir)) {
-        foreach (glob($targetDir . '/logo.*') as $oldFile) {
-            if (is_file($oldFile)) {
-                @unlink($oldFile);
-            }
-        }
-    }
     $resellers = loadResellers();
+    $prevStoredName = '';
     foreach ($resellers as $idx => $r) {
         if ((string)$r['id'] === $safeId) {
+            if (!empty($r['logo_filename'])) {
+                $prevStoredName = basename((string)$r['logo_filename']);
+            }
             $resellers[$idx]['logo_filename'] = '';
         }
     }
+    ngwCleanupLogoFilesInDir($targetDir, '', 'logo.*');
+    if ($prevStoredName !== '') {
+        ngwCleanupLogoFilesInDir($targetDir, '', $prevStoredName);
+    }
+    ngwCleanupLogoFilesInDir($baseRoot . '/uploads/reseller-templates/' . $safeId, '', 'logo.*');
     return saveResellers($resellers);
 }
 
