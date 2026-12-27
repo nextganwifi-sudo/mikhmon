@@ -72,10 +72,10 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 		<link rel="stylesheet" href="css/nextgan-responsive.css?v=20261226b">
 		<?php if ($ngwIsModernFamily) { ?>
 		<!-- NextGan Modern Studio / Nova Command UI -->
-		<link rel="stylesheet" href="css/nextgan-modern-ui.css?v=20261226c">
+		<link rel="stylesheet" href="css/nextgan-modern-ui.css?v=20261227a">
 		<?php } elseif ($ngwIsAuroraUi) { ?>
 		<!-- NextGan Crystal Glass OS (4th UI) -->
-		<link rel="stylesheet" href="css/nextgan-aurora-ui.css?v=20261226c">
+		<link rel="stylesheet" href="css/nextgan-aurora-ui.css?v=20261227a">
 		<?php } ?>
 		<!-- Global Page Transition Loader & Double-Click Guard (All 4 UIs) -->
 		<link rel="stylesheet" href="css/ngw-nav-loader.css?v=20261215a">

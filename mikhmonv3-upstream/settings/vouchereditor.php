@@ -473,6 +473,8 @@ if ($targetResId !== '') {
   --tpl-text: #f0f3f5;
   --tpl-muted: #9aa5b1;
   --tpl-accent: #20a8d8;
+  --tpl-active-bg: #0969da;
+  --tpl-active-fg: #ffffff;
   --tpl-danger: #f86c6b;
   --tpl-success: #4dbd74;
   width: 100%;
@@ -489,6 +491,8 @@ body[data-ngw-theme="pink"] .ngw-tpl-wrap {
   --tpl-text: #1f2328;
   --tpl-muted: #59636e;
   --tpl-accent: #0969da;
+  --tpl-active-bg: #0969da;
+  --tpl-active-fg: #ffffff;
   --tpl-danger: #cf222e;
   --tpl-success: #1a7f37;
 }
@@ -529,6 +533,8 @@ body[data-ngw-theme="pink"] .ngw-tpl-wrap {
   border-radius: 5px;
   color: #fff;
   line-height: 1.4;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .ngw-tpl-scope-chip.is-reseller { background: #1f6feb; }
 .ngw-tpl-scope-chip.is-admin { background: #6d28d9; }
@@ -572,7 +578,8 @@ body[data-ngw-theme="pink"] .ngw-tpl-wrap {
 }
 .ngw-tpl-scope-select {
   height: 30px;
-  padding: 0 8px;
+  padding: 0 26px 0 9px;
+  line-height: 28px;
   font-size: 12px;
   border-radius: 6px;
   border: 1px solid var(--tpl-border);
@@ -614,8 +621,8 @@ body[data-ngw-theme="pink"] .ngw-tpl-wrap {
   background: rgba(32, 168, 216, 0.12);
 }
 .ngw-tpl-seg a.active {
-  background: var(--tpl-accent);
-  color: #fff !important;
+  background: var(--tpl-active-bg, var(--tpl-accent));
+  color: var(--tpl-active-fg, #fff) !important;
 }
 
 .ngw-tpl-wrap .CodeMirror {
@@ -635,8 +642,8 @@ body[data-ngw-theme="pink"] .ngw-tpl-wrap {
 
 /* Integrated Voucher Logo Manager */
 .tpl-logo-preview-box {
-  background: var(--tpl-surface-2);
-  border: 1.5px dashed var(--tpl-border);
+  background: #f4f7fb;
+  border: 1.5px dashed #cbd5e1;
   border-radius: 8px;
   padding: 10px;
   text-align: center;
@@ -664,13 +671,13 @@ body[data-ngw-theme="pink"] .ngw-tpl-wrap {
 .ngw-tpl-logo-status {
   font-size: 10.5px;
   font-weight: 600;
-  color: var(--tpl-muted);
+  color: #475569;
 }
 .ngw-tpl-logo-status.is-custom {
-  color: var(--tpl-accent);
+  color: #0969da;
 }
 .ngw-tpl-logo-status.is-new {
-  color: var(--tpl-success);
+  color: #15803d;
 }
 .ngw-tpl-file-hidden {
   position: absolute;
@@ -747,6 +754,14 @@ body[data-ngw-theme="pink"] .ngw-tpl-wrap {
   }
 }
 @media screen and (max-width: 640px) {
+  .ngw-tpl-head-row h3 {
+    font-size: 13px;
+    gap: 6px;
+  }
+  .ngw-tpl-scope-chip {
+    font-size: 10px;
+    padding: 2px 6px;
+  }
   .ngw-tpl-toolbar {
     align-items: stretch;
   }
