@@ -170,12 +170,12 @@ function collectProtectedDataFiles($rootDir) {
         }
     }
 
-    // Session & Global Logos inside img/ and images/
+    // Custom per-session logos inside img/ and images/ (keep system default logo.png updatable)
     foreach (array('img', 'images') as $imgFolder) {
         $dirPath = $rootDir . '/' . $imgFolder;
         if (is_dir($dirPath)) {
-            foreach (glob($dirPath . '/logo*.png') as $logoFile) {
-                if (is_file($logoFile)) {
+            foreach (glob($dirPath . '/logo-*') as $logoFile) {
+                if (is_file($logoFile) && preg_match('#^logo-.*\.(png|jpg|jpeg|webp)$#i', basename($logoFile))) {
                     $rel = $imgFolder . '/' . basename($logoFile);
                     $protectedFiles[$rel] = @file_get_contents($logoFile);
                 }
