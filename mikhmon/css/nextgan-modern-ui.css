@@ -3924,3 +3924,98 @@ html body[data-ngw-ui="modern"][data-ngw-variant="compact"] .ngw-about-wrap .ngw
   line-height: 1.55;
 }
 
+/* Table Pagination Bar (Modern Studio & Nova Command) */
+html body[data-ngw-ui="modern"] .ngw-pager-bar {
+  background: var(--ngw-surface-2);
+  border-color: var(--ngw-border);
+  color: var(--ngw-text);
+  border-radius: 10px;
+}
+html body[data-ngw-ui="modern"] .ngw-pager-size-select {
+  background: var(--ngw-input-bg, var(--ngw-surface));
+  color: var(--ngw-text);
+  border-color: var(--ngw-border-strong, var(--ngw-border));
+}
+html body[data-ngw-ui="modern"] .ngw-pager-btn {
+  background: var(--ngw-surface);
+  color: var(--ngw-text);
+  border-color: var(--ngw-border-strong, var(--ngw-border));
+}
+html body[data-ngw-ui="modern"] .ngw-pager-btn:hover:not(:disabled) {
+  background: var(--ngw-accent);
+  border-color: var(--ngw-accent);
+  color: #ffffff;
+}
+
+/* Unified Voucher Generation Progress Panel (Modern & Nova) */
+html body[data-ngw-ui="modern"] .ngw-gen-panel {
+  background: var(--ngw-surface-2);
+  border-color: var(--ngw-border);
+  border-radius: 10px;
+}
+
+/* Draggable Reseller Modal & Floating Menu Parity (Modern & Nova) */
+html body[data-ngw-ui="modern"] .ngw-modal-backdrop .ngw-modal-box {
+  background: var(--ngw-card-bg);
+  color: var(--ngw-text);
+  border: 1px solid var(--ngw-dropdown-border, var(--ngw-border));
+  border-radius: var(--ngw-radius-lg, 14px);
+  box-shadow: var(--ngw-dropdown-shadow, 0 18px 48px rgba(0, 0, 0, 0.4));
+}
+html body[data-ngw-ui="modern"] .ngw-modal-backdrop .ngw-modal-drag-handle:hover {
+  background: var(--ngw-surface-hover, rgba(148, 163, 184, 0.1));
+}
+html body[data-ngw-ui="modern"] .ngw-action-menu-floating a {
+  color: var(--ngw-text) !important;
+  border-radius: 7px;
+}
+html body[data-ngw-ui="modern"] .ngw-action-menu-floating a:hover {
+  background: var(--ngw-accent) !important;
+  color: #ffffff !important;
+}
+
+/* Custom Permissions Dedicated Popup (Modern & Nova) */
+html body[data-ngw-ui="modern"] .ngw-cperm-dialog {
+  background: var(--ngw-card-bg);
+  color: var(--ngw-text);
+  border: 1px solid var(--ngw-dropdown-border, var(--ngw-border));
+  border-radius: var(--ngw-radius-lg, 14px);
+  box-shadow: var(--ngw-dropdown-shadow, 0 24px 60px rgba(0, 0, 0, 0.48));
+}
+html body[data-ngw-ui="modern"] .ngw-cperm-dialog .ngw-rpicker-header,
+html body[data-ngw-ui="modern"] .ngw-cperm-dialog .ngw-rpicker-controls,
+html body[data-ngw-ui="modern"] .ngw-cperm-dialog .ngw-rpicker-footer {
+  background: var(--ngw-surface-2);
+  border-color: var(--ngw-border);
+}
+html body[data-ngw-ui="modern"] .ngw-cperm-dialog .ngw-rpicker-search-input,
+html body[data-ngw-ui="modern"] .ngw-cperm-dialog .ngw-rpicker-bulk-btn {
+  background: var(--ngw-surface);
+  color: var(--ngw-text);
+  border-color: var(--ngw-border-strong, var(--ngw-border));
+}
+html body[data-ngw-ui="modern"] .ngw-cperm-trigger-row .ngw-router-dd-btn {
+  border-color: var(--ngw-accent);
+  background: var(--ngw-accent-soft, rgba(59, 130, 246, 0.1));
+  color: var(--ngw-text);
+}
+html body[data-ngw-ui="modern"] .ngw-cperm-count-badge {
+  background: var(--ngw-accent-soft, rgba(59, 130, 246, 0.18));
+  color: var(--ngw-accent-text, var(--ngw-accent));
+}
+
+/* Voucher Profiles Cards (hotspot/userbyprofile.php) */
+body[data-ngw-ui="modern"] .ngw-vbp-card .ngw-vbp-title {
+  color: var(--ngw-text) !important;
+  font-weight: 700;
+}
+body[data-ngw-ui="modern"] .ngw-vbp-card .ngw-vbp-stats {
+  color: var(--ngw-text-secondary) !important;
+  font-weight: 600;
+  opacity: 1;
+}
+body[data-ngw-ui="modern"] .ngw-vbp-card .ngw-vbp-open {
+  color: var(--tile-accent, var(--ngw-accent-text)) !important;
+  margin-top: 2px;
+}
+

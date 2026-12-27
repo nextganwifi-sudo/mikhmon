@@ -3138,6 +3138,41 @@ function resolveActiveVoucherLogo($session, $relativePrefix = '../', $withCacheB
 }
 
 /**
+ * Super Admin–only 2-design selector ('classic' = template.php, 'colorful' = template-colorful.php).
+ * Never affects resellers or regular admins.
+ */
+function getSuperAdminActiveVoucherDesign() {
+    $baseRoot = dirname(__DIR__);
+    $cfgPath = $baseRoot . '/voucher/superadmin-design.json';
+    $colorfulTpl = $baseRoot . '/voucher/template-colorful.php';
+    if (!is_file($colorfulTpl) || !is_readable($colorfulTpl)) {
+        return 'classic';
+    }
+    if (is_file($cfgPath) && is_readable($cfgPath)) {
+        $raw = @file_get_contents($cfgPath);
+        $decoded = is_string($raw) ? @json_decode($raw, true) : null;
+        if (is_array($decoded) && isset($decoded['active']) && $decoded['active'] === 'colorful') {
+            return 'colorful';
+        }
+    }
+    return 'classic';
+}
+
+function setSuperAdminActiveVoucherDesign($design) {
+    if (!isMikhmonAdminStore()) {
+        return false;
+    }
+    $clean = ($design === 'colorful') ? 'colorful' : 'classic';
+    $baseRoot = dirname(__DIR__);
+    if ($clean === 'colorful' && !is_file($baseRoot . '/voucher/template-colorful.php')) {
+        return false;
+    }
+    $cfgPath = $baseRoot . '/voucher/superadmin-design.json';
+    $payload = json_encode(array('active' => $clean), JSON_PRETTY_PRINT);
+    return ($payload !== false && @file_put_contents($cfgPath, $payload . "\n", LOCK_EX) !== false);
+}
+
+/**
  * Resolve voucher template filesystem path for voucher/print.php and voucher/vpreview.php
  * Ensures Resellers, Regular Admins, and Super Admin each load their own isolated templates without overlap.
  */
@@ -3203,7 +3238,14 @@ function resolveActiveVoucherTemplatePath($requestedVariant = 'default', $overri
         }
     }
 
+    // Super Admin Global scope ONLY: supports 2 coexisting standard designs ('classic' & 'colorful')
     $fallbackVariant = ($requestedVariant === 'assigned') ? 'default' : $requestedVariant;
+    if ($fallbackVariant === 'colorful' || ($fallbackVariant === 'default' && getSuperAdminActiveVoucherDesign() === 'colorful')) {
+        $colorfulPath = $baseRoot . '/voucher/template-colorful.php';
+        if (is_file($colorfulPath) && is_readable($colorfulPath)) {
+            return $colorfulPath;
+        }
+    }
     $fallbackFile = isset($variantMap[$fallbackVariant]) ? $variantMap[$fallbackVariant] : 'template.php';
     return $baseRoot . '/voucher/' . $fallbackFile;
 }

@@ -10,7 +10,7 @@
   <tbody>
 <!-- Logo Hotspotname -->
     <tr>
-      <td style="text-align: left; font-size: 14px; font-weight:bold; border-bottom: 1px black solid;"><img src="<?= $logo; ?>" alt="logo" style="height:30px;border:0;">  <?= $hotspotname; ?>  <span id="num"><?= " [$num]"; ?></span></td>
+      <td style="text-align: left; font-size: 14px; font-weight:bold; border-bottom: 1px black solid; padding-bottom: 3px;"><img src="<?= $logo; ?>" alt="logo" style="height:26px; width:auto; max-width:118px; vertical-align:middle; border:0;">  <span style="vertical-align:middle;"><?= $hotspotname; ?></span>  <span id="num" style="vertical-align:middle;"><?= " [$num]"; ?></span></td>
     </tr>
 <!-- /  -->
     <tr>

@@ -394,6 +394,9 @@ function ngwSmartBack(fallbackUrl) {
 })();
 
 function sortTable(e, t, n) {
+  if (window.ngwTablePager && window.ngwTablePager.handles(e)) {
+    if (window.ngwTablePager.sort(e, t, n)) return;
+  }
   var l,
     o = e.tBodies[0],
     i = Array.prototype.slice.call(o.rows, 0);

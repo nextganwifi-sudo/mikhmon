@@ -15,6 +15,9 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+if (session_status() !== PHP_SESSION_ACTIVE && !isset($_SESSION)) {
+    @session_start();
+}
 // hide all error
 error_reporting(0);
 if (!isset($_SESSION["mikhmon"])) {
@@ -29,11 +32,9 @@ if (!isset($_SESSION["mikhmon"])) {
     $getprofile = $API->comm("/ip/hotspot/user/profile/print", array(
       "?name" => "$userprofile",
     ));
-    $userprofile = (is_array($getprofile) && isset($getprofile[0]['.id'])) ? $getprofile[0]['.id'] : '';
+    $userprofile = $getprofile[0]['.id'];
     if ($userprofile == "") {
       echo "<b>User Profile not found</b>";
-      echo "<script>window.location='./?hotspot=user-profiles&session=" . rawurlencode((string)$session) . "'</script>";
-      exit;
     }
   }
 
@@ -42,25 +43,19 @@ if (!isset($_SESSION["mikhmon"])) {
   $getprofile = $API->comm("/ip/hotspot/user/profile/print", array(
     "?.id" => "$userprofile"
   ));
-  $profiledetalis = (is_array($getprofile) && isset($getprofile[0]) && is_array($getprofile[0])) ? $getprofile[0] : array();
-  $pid = isset($profiledetalis['.id']) ? (string)$profiledetalis['.id'] : '';
-  $pname = isset($profiledetalis['name']) ? (string)$profiledetalis['name'] : '';
-  if ($pid === '' || $pname === '') {
-    echo "<b>User Profile not found</b>";
-    echo "<script>window.location='./?hotspot=user-profiles&session=" . rawurlencode((string)$session) . "'</script>";
-    exit;
-  }
-  $psharedu = isset($profiledetalis['shared-users']) ? (string)$profiledetalis['shared-users'] : '1';
-  $pratelimit = isset($profiledetalis['rate-limit']) ? (string)$profiledetalis['rate-limit'] : '';
-  $ponlogin = isset($profiledetalis['on-login']) ? (string)$profiledetalis['on-login'] : '';
-  $ppool = isset($profiledetalis['address-pool']) ? (string)$profiledetalis['address-pool'] : '';
-  $sparent = isset($profiledetalis['parent-queue']) ? (string)$profiledetalis['parent-queue'] : '';
+  $profiledetalis = $getprofile[0];
+  $pid = $profiledetalis['.id'];
+  $pname = $profiledetalis['name'];
+  $psharedu = $profiledetalis['shared-users'];
+  $pratelimit = $profiledetalis['rate-limit'];
+  $ponlogin = $profiledetalis['on-login'];
+  $ppool = $profiledetalis['address-pool'];
+  $sparent = $profiledetalis['parent-queue'];
 
   if(empty($ppool)){$ppool = "none";}
   if(empty($sparent)){$sparent = "none";}
 
-  $ponParts = explode(",", $ponlogin);
-  $getexpmode = isset($ponParts[1]) ? $ponParts[1] : '';
+  $getexpmode = explode(",", $ponlogin)[1];
 
   if ($getexpmode == "rem") {
     $getexpmodet = ($langid === 'bn') ? "রিমুভ (Remove)" : "Remove";
@@ -75,23 +70,29 @@ if (!isset($_SESSION["mikhmon"])) {
     $getexpmodet = ($langid === 'bn') ? "কোনোটিই নয় (None)" : "None";
   }
 
-  $getprice = isset($ponParts[2]) ? $ponParts[2] : '';
+  $getprice = explode(",", $ponlogin)[2];
   if ($getprice == "0") {
     $getprice = "";
+  } else {
+    $getprice = $getprice;
   }
 
-  $getsprice = isset($ponParts[4]) ? $ponParts[4] : '';
+  $getsprice = explode(",", $ponlogin)[4];
   if ($getsprice == "0") {
     $getsprice = "";
+  } else {
+    $getsprice = $getsprice;
   }
 
-  $getvalid = isset($ponParts[3]) ? $ponParts[3] : '';
+  $getvalid = explode(",", $ponlogin)[3];
 
-  $getgracep = isset($ponParts[4]) ? $ponParts[4] : '';
+  $getgracep = explode(",", $ponlogin)[4];
 
-  $getlocku = isset($ponParts[6]) ? $ponParts[6] : '';
+  $getlocku = explode(",", $ponlogin)[6];
   if ($getlocku == "") {
     $getlocku = "Disable";
+  } else {
+    $getlocku = $getlocku;
   }
 
   $getallqueue = $API->comm("/queue/simple/print", array(
@@ -101,10 +102,10 @@ if (!isset($_SESSION["mikhmon"])) {
   $getmonexpired = $API->comm("/system/scheduler/print", array(
     "?name" => "$pname",
   ));
-  $monexpired = (is_array($getmonexpired) && isset($getmonexpired[0]) && is_array($getmonexpired[0])) ? $getmonexpired[0] : array();
-  $monid = isset($monexpired['.id']) ? (string)$monexpired['.id'] : '';
-	$pmon = isset($monexpired['name']) ? (string)$monexpired['name'] : '';
-	$chkpmon = isset($monexpired['disabled']) ? (string)$monexpired['disabled'] : '';
+  $monexpired = $getmonexpired[0];
+  $monid = $monexpired['.id'];
+	$pmon = $monexpired['name'];
+	$chkpmon = $monexpired['disabled'];
 	if(empty($pmon) || $chkpmon == "true"){$moncolor = "text-orange";}else{$moncolor = "text-green";}
 
   if (isset($_POST['name'])) {
@@ -147,7 +148,7 @@ if (!isset($_SESSION["mikhmon"])) {
     include_once('./include/ros_version.php');
     include_once('./include/reseller_acl.php');
     if (!hasResellerPermission('edit_profile')) {
-      echo "<script>alert('Access Denied: Reseller does not have permission to edit Hotspot profiles.');window.location='./?hotspot=user-profiles&session=" . rawurlencode((string)$session) . "'</script>";
+      echo "<script>alert('Access Denied: Reseller does not have permission to edit Hotspot profiles.');window.location='./?hotspot=user-profiles&session=" . $session . "'</script>";
       exit;
     }
 
@@ -193,7 +194,7 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
       );
 if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-date"] = $randstartdate; }
         $API->comm("/system/scheduler/set", $schedulerParams);
-    }}elseif (!empty($monid)){
+    }}else{
       $API->comm("/system/scheduler/remove", array(
         ".id" => "$monid"));
     }
@@ -206,8 +207,7 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
       ));
     }
 
-    echo "<script>window.location='./?user-profile=" . rawurlencode((string)$pid) . "&session=" . rawurlencode((string)$session) . "'</script>";
-    exit;
+    echo "<script>window.location='./?user-profile=" . $pid . "&session=" . $session . "'</script>";
   }
 }
 ?>
@@ -220,39 +220,38 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
 <div class="card-body">
 <form autocomplete="off" method="post" action="">
   <div>
-    <a class="btn bg-warning" href="./?hotspot=user-profiles&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>"> <i class="fa fa-close"></i> <?= $_close?></a>
+    <a class="btn bg-warning" href="./?hotspot=user-profiles&session=<?= $session; ?>"> <i class="fa fa-close"></i> <?= $_close?></a>
     <button type="submit" name="save" class="btn bg-primary" ><i class="fa fa-save"></i> <?= $_save ?></button>
   </div>
 <table class="table">
   <tr>
-    <td><?= $_name ?> <i class="fa fa-ci fa-circle <?= $moncolor ?>"></i></td><td><input class="form-control" type="text" onchange="remSpace();" autocomplete="off" name="name" value="<?= htmlspecialchars($pname, ENT_QUOTES, 'UTF-8'); ?>" required="1" autofocus></td>
+    <td><?= $_name ?> <i class="fa fa-ci fa-circle <?= $moncolor ?>"></i></td><td><input class="form-control" type="text" onchange="remSpace();" autocomplete="off" name="name" value="<?= $pname; ?>" required="1" autofocus></td>
   </tr>
   <tr>
     <td class="align-middle"><?= ($langid === 'bn') ? 'অ্যাড্রেস পুল (Address Pool)' : 'Address Pool'; ?></td>
     <td>
     <select class="form-control " name="ppool">
-      <option><?= htmlspecialchars($ppool, ENT_QUOTES, 'UTF-8'); ?></option>
+      <option><?= $ppool; ?></option>
       <option>none</option>
         <?php $TotalReg = is_array($getpool) ? count($getpool) : 0;
         for ($i = 0; $i < $TotalReg; $i++) {
-          if (isset($getpool[$i]['name'])) {
-            echo "<option>" . htmlspecialchars((string)$getpool[$i]['name'], ENT_QUOTES, 'UTF-8') . "</option>";
-          }
+
+          echo "<option>" . $getpool[$i]['name'] . "</option>";
         }
         ?>
     </select>
     </td>
   </tr>
   <tr>
-    <td><?= ($langid === 'bn') ? 'শেয়ার্ড ইউজার (Shared Users)' : 'Shared Users'; ?></td><td><input class="form-control" type="text" size="4" autocomplete="off" name="sharedusers" value="<?= htmlspecialchars($psharedu, ENT_QUOTES, 'UTF-8'); ?>" required="1"></td>
+    <td><?= ($langid === 'bn') ? 'শেয়ার্ড ইউজার (Shared Users)' : 'Shared Users'; ?></td><td><input class="form-control" type="text" size="4" autocomplete="off" name="sharedusers" value="<?= $psharedu; ?>" required="1"></td>
   </tr>
   <tr>
-    <td><?= ($langid === 'bn') ? 'রেট লিমিট [আপ/ডাউন]' : 'Rate limit [up/down]'; ?></td><td><input class="form-control" type="text" name="ratelimit" autocomplete="off" value="<?= htmlspecialchars($pratelimit, ENT_QUOTES, 'UTF-8'); ?>" placeholder="<?= ($langid === 'bn') ? 'উদাহরণ : 512k/1M' : 'Example : 512k/1M'; ?>" ></td>
+    <td><?= ($langid === 'bn') ? 'রেট লিমিট [আপ/ডাউন]' : 'Rate limit [up/down]'; ?></td><td><input class="form-control" type="text" name="ratelimit" autocomplete="off" value="<?= $pratelimit; ?>" placeholder="<?= ($langid === 'bn') ? 'উদাহরণ : 512k/1M' : 'Example : 512k/1M'; ?>" ></td>
   </tr>
   <tr>
     <td><?= $_expired_mode ?></td><td>
       <select class="form-control" onchange="RequiredV();" id="expmode" name="expmode" required="1">
-        <option value="<?= htmlspecialchars($getexpmode, ENT_QUOTES, 'UTF-8'); ?>"><?= htmlspecialchars($getexpmodet, ENT_QUOTES, 'UTF-8'); ?></option>
+        <option value="<?= $getexpmode; ?>"><?= $getexpmodet; ?></option>
         <option value="0"><?= ($langid === 'bn') ? 'কোনোটিই নয় (None)' : 'None'; ?></option>
         <option value="rem"><?= ($langid === 'bn') ? 'রিমুভ (Remove)' : 'Remove'; ?></option>
         <option value="ntf"><?= ($langid === 'bn') ? 'নোটিশ (Notice)' : 'Notice'; ?></option>
@@ -262,18 +261,18 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
     </td>
   </tr>
   <tr id="validity" <?php if ($getexpmode == "0") {echo 'style="display:none;"';}?>>
-    <td><?= $_validity ?></td><td><input class="form-control" type="text" id="validi" size="4" autocomplete="off" name="validity" value="<?= htmlspecialchars($getvalid, ENT_QUOTES, 'UTF-8'); ?>" required="1"></td>
+    <td><?= $_validity ?></td><td><input class="form-control" type="text" id="validi" size="4" autocomplete="off" name="validity" value="<?= $getvalid; ?>" required="1"></td>
   </tr>
   <tr>
-    <td><?= $_price." ". $currency; ?></td><td><input class="form-control" type="text" min="0" name="price" value="<?= htmlspecialchars($getprice, ENT_QUOTES, 'UTF-8'); ?>" ></td>
+    <td><?= $_price." ". $currency; ?></td><td><input class="form-control" type="text" min="0" name="price" value="<?= $getprice; ?>" ></td>
   </tr>
   <tr>
-    <td class="align-middle"><?= $_selling_price.' '.$currency; ?></td><td><input class="form-control" type="text" size="10" min="0" name="sprice" value="<?= htmlspecialchars($getsprice, ENT_QUOTES, 'UTF-8'); ?>" ></td>
+    <td class="align-middle"><?= $_selling_price.' '.$currency; ?></td><td><input class="form-control" type="text" size="10" min="0" name="sprice" value="<?= $getsprice; ?>" ></td>
   </tr>
   <tr>
     <td><?= $_lock_user ?></td><td>
       <select class="form-control" id="lockunlock" name="lockunlock" required="1">
-        <option value="<?= htmlspecialchars($getlocku, ENT_QUOTES, 'UTF-8'); ?>"><?= ($langid === 'bn') ? (($getlocku === 'Enable') ? 'চালু (Enable)' : 'বন্ধ (Disable)') : htmlspecialchars($getlocku, ENT_QUOTES, 'UTF-8'); ?></option>
+        <option value="<?= $getlocku; ?>"><?= ($langid === 'bn') ? (($getlocku === 'Enable') ? 'চালু (Enable)' : 'বন্ধ (Disable)') : $getlocku; ?></option>
         <option value="Enable"><?= ($langid === 'bn') ? 'চালু (Enable)' : 'Enable'; ?></option>
         <option value="Disable"><?= ($langid === 'bn') ? 'বন্ধ (Disable)' : 'Disable'; ?></option>
       </select>
@@ -283,17 +282,16 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
     <td class="align-middle"><?= ($langid === 'bn') ? 'প্যারেন্ট কিউ (Parent Queue)' : 'Parent Queue'; ?></td>
     <td>
     <select class="form-control " name="parent">
-      <option><?= htmlspecialchars($sparent, ENT_QUOTES, 'UTF-8'); ?></option>
+      <option><?= $sparent; ?></option>
       <option>none</option>
         <?php $TotalReg = is_array($getallqueue) ? count($getallqueue) : 0;
         for ($i = 0; $i < $TotalReg; $i++) {
-          if (isset($getallqueue[$i]['name'])) {
-            echo "<option>" . htmlspecialchars((string)$getallqueue[$i]['name'], ENT_QUOTES, 'UTF-8') . "</option>";
-          }
+
+          echo "<option>" . $getallqueue[$i]['name'] . "</option>";
         }
         ?>
     </select>
-  </td>
+    </td>
   </tr>
 </table>
 </form>

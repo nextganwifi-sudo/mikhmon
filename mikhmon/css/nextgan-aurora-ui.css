@@ -4065,3 +4065,113 @@ html body[data-ngw-ui="aurora"][data-ngw-theme="pink"] .ngw-about-wrap {
   --ab-amber: #b45309;
 }
 
+/* Table Pagination Bar (Crystal Glass / Aurora) */
+html body[data-ngw-ui="aurora"] .ngw-pager-bar {
+  background: var(--gl-surface-soft, rgba(255, 255, 255, 0.08));
+  border: 1px solid var(--gl-border, rgba(255, 255, 255, 0.18));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: var(--gl-text);
+  border-radius: 13px;
+}
+html body[data-ngw-ui="aurora"] .ngw-pager-size-select {
+  background: var(--gl-surface-strong, rgba(15, 23, 42, 0.8));
+  color: var(--gl-text);
+  border-color: var(--gl-border-strong, var(--gl-border));
+  border-radius: 8px;
+}
+html body[data-ngw-ui="aurora"] .ngw-pager-btn {
+  background: var(--gl-btn-bg, rgba(255, 255, 255, 0.1));
+  color: var(--gl-text);
+  border-color: var(--gl-border, rgba(255, 255, 255, 0.2));
+  border-radius: 8px;
+}
+html body[data-ngw-ui="aurora"] .ngw-pager-btn:hover:not(:disabled) {
+  background: var(--gl-accent-bg);
+  border-color: var(--gl-accent-border);
+  color: var(--gl-accent-text);
+}
+
+/* Unified Voucher Generation Progress Panel (Crystal Glass / Aurora) */
+html body[data-ngw-ui="aurora"] .ngw-gen-panel {
+  background: var(--gl-surface-soft, rgba(255, 255, 255, 0.08));
+  border-color: var(--gl-border-strong, var(--gl-border));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-radius: 14px;
+}
+
+/* Floating Action Menu & Draggable Modal Handle (Crystal Glass / Aurora) */
+html body[data-ngw-ui="aurora"] .ngw-action-menu-floating {
+  background: var(--gl-surface-strong) !important;
+  backdrop-filter: blur(var(--gl-blur-heavy)) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(var(--gl-blur-heavy)) saturate(180%) !important;
+  border: 1px solid var(--gl-border-strong) !important;
+  border-radius: 14px !important;
+  color: var(--gl-text) !important;
+  z-index: 1600 !important;
+}
+html body[data-ngw-ui="aurora"] .ngw-action-menu-floating a {
+  color: var(--gl-text) !important;
+  border-radius: 9px !important;
+}
+html body[data-ngw-ui="aurora"] .ngw-action-menu-floating a:hover {
+  background: var(--gl-accent-bg) !important;
+  color: var(--gl-accent-text) !important;
+}
+html body[data-ngw-ui="aurora"] .ngw-modal-backdrop .ngw-modal-drag-handle:hover {
+  background: var(--gl-surface-soft, rgba(255, 255, 255, 0.08));
+}
+
+/* Custom Permissions Dedicated Popup (Crystal Glass / Aurora) */
+html body[data-ngw-ui="aurora"] .ngw-cperm-backdrop {
+  background: rgba(4, 8, 20, 0.62) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+}
+html body[data-ngw-ui="aurora"] .ngw-cperm-dialog {
+  background: var(--gl-surface-strong) !important;
+  backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  -webkit-backdrop-filter: blur(var(--gl-blur-heavy)) saturate(185%) !important;
+  border: 1px solid var(--gl-border-strong) !important;
+  border-radius: 22px !important;
+  box-shadow: var(--gl-shadow), inset 0 1px 0 var(--gl-specular) !important;
+  color: var(--gl-text) !important;
+}
+html body[data-ngw-ui="aurora"] .ngw-cperm-dialog .ngw-rpicker-header,
+html body[data-ngw-ui="aurora"] .ngw-cperm-dialog .ngw-rpicker-controls,
+html body[data-ngw-ui="aurora"] .ngw-cperm-dialog .ngw-rpicker-footer {
+  background: var(--gl-surface-soft) !important;
+  border-color: var(--gl-border) !important;
+}
+html body[data-ngw-ui="aurora"] .ngw-cperm-dialog .ngw-rpicker-search-input,
+html body[data-ngw-ui="aurora"] .ngw-cperm-dialog .ngw-rpicker-bulk-btn {
+  background: var(--gl-btn-bg) !important;
+  color: var(--gl-text) !important;
+  border-color: var(--gl-border) !important;
+}
+html body[data-ngw-ui="aurora"] .ngw-cperm-trigger-row .ngw-router-dd-btn {
+  background: var(--gl-accent-bg) !important;
+  border-color: var(--gl-accent-border) !important;
+  color: var(--gl-text) !important;
+}
+html body[data-ngw-ui="aurora"] .ngw-cperm-count-badge {
+  background: var(--gl-accent-bg) !important;
+  color: var(--gl-accent-text) !important;
+}
+
+/* Voucher Profiles Cards (hotspot/userbyprofile.php) */
+body[data-ngw-ui="aurora"] .ngw-vbp-card .ngw-vbp-title {
+  color: var(--gl-text) !important;
+  font-weight: 700;
+}
+body[data-ngw-ui="aurora"] .ngw-vbp-card .ngw-vbp-stats {
+  color: var(--gl-text) !important;
+  opacity: 0.9;
+}
+body[data-ngw-ui="aurora"] .ngw-vbp-card .ngw-vbp-open {
+  color: var(--gl-text) !important;
+  opacity: 0.95;
+  margin-top: 2px;
+}
+

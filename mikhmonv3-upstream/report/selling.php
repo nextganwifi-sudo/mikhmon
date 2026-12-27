@@ -311,7 +311,7 @@ $(document).ready(function(){
 			</script>
 		</div>
 		  <div class="overflow box-bordered" style="max-height: 70vh">
-			<table id="dataTable" class="table table-bordered table-hover text-nowrap">
+			<table id="dataTable" data-ngw-no-pager="1" class="table table-bordered table-hover text-nowrap">
 				<thead class="thead-light">
 				<tr>
 				  <th colspan=5 ><?= $_selling_report ?> <?= $filedownload . $fprefix; ?><b style="font-size:0;">,,,,</b></th>

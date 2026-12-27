@@ -1160,6 +1160,9 @@ echo '
 $(document).ready(function(){
   makeAllSortable();
   $("#filterTable").on("keyup", function() {
+    if (window.ngwTablePager && window.ngwTablePager.handles("dataTable")) {
+      return;
+    }
     var value = $(this).val().toLowerCase();
     $("#dataTable tbody tr").filter(function() {
       $(this).toggle($(this).text().toLowerCase().indexOf(value) > -1)

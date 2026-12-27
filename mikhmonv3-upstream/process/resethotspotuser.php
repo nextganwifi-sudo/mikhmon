@@ -41,21 +41,16 @@ $API->comm("/ip/hotspot/user/reset-counters", array(
 $getuname = $API->comm("/ip/hotspot/user/print", array(
 	"?.id" => "$resethotspotuser",
 ));
-$uname = (is_array($getuname) && isset($getuname[0]['name'])) ? (string)$getuname[0]['name'] : '';
+$uname = $getuname[0]['name'];
 
-$removesch = '';
-if ($uname !== '') {
-	$getsname = $API->comm("/system/scheduler/print", array(
-		"?name" => "$uname",
-	));
-	$removesch = (is_array($getsname) && isset($getsname[0]['.id'])) ? (string)$getsname[0]['.id'] : '';
-}
+$getsname = $API->comm("/system/scheduler/print", array(
+	"?name" => "$uname",
+));
+$removesch = $getsname[0]['.id'];
 
-if ($removesch !== '') {
-	$API->comm("/system/scheduler/remove", array(
-		".id" => "$removesch",
-	));
-}
+$API->comm("/system/scheduler/remove", array(
+	".id" => "$removesch",
+));
 
 if (function_exists('ngwRecordActivity')) {
 	ngwRecordActivity('hotspot_user_reset', array(
@@ -64,6 +59,6 @@ if (function_exists('ngwRecordActivity')) {
 	));
 }
 
-echo "<script>window.location='./?hotspot-user=" . rawurlencode((string)$resethotspotuser) . "&session=" . rawurlencode(isset($session) ? (string)$session : '') . "'</script>";
+echo "<script>window.location='./?hotspot-user=" . $resethotspotuser . "&session=" . $session . "'</script>";
 
 ?>

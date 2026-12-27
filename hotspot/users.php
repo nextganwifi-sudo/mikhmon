@@ -512,7 +512,7 @@ body[data-ngw-theme="pink"] .ngw-user-notice {
     }}
   </script>
   <?php
-  $showBatchPrintBtn = ($comm !== '' || ($profVal !== '' && $profVal !== 'all'));
+  $showBatchPrintBtn = (trim((string)$comm) !== '');
   if (hasResellerPermission('print_voucher') && $showBatchPrintBtn) { ?>
   <button class="btn bg-primary" title="Print" onclick="printV('qr','no');"><i class="fa fa-print"></i> <?= isset($_print) ? $_print : 'Print' ?></button>
   <?php } ?>
@@ -796,6 +796,28 @@ for ($i = 0; $i < $TotalReg; $i++) {
   function applyCombinedUserFilter() {
     var input = document.getElementById('filterTable');
     var q = input ? input.value.trim().toLowerCase() : '';
+    var tbl = document.getElementById('dataTable');
+    if (window.ngwTablePager && tbl) {
+      if (!window.ngwTablePager.handles(tbl)) {
+        window.ngwTablePager.init(tbl, {
+          bindDefaultFilter: false,
+          predicate: function(r) {
+            return !warnOnly || (r.getAttribute('data-ngw-warn') === '1');
+          },
+          onUpdate: function(st) {
+            var cntEl = document.getElementById('cuser');
+            if (cntEl) {
+              var activeFilter = warnOnly || (st.query !== '');
+              cntEl.textContent = activeFilter ? ('(' + st.matched + '/' + totalUsers + ')') : ('(' + totalUsers + ')');
+            }
+          }
+        });
+      }
+      window.ngwTablePager.setFilter(tbl, function(r) {
+        return !warnOnly || (r.getAttribute('data-ngw-warn') === '1');
+      }, q, true);
+      return;
+    }
     var rows = document.querySelectorAll('#dataTable tbody tr');
     var shown = 0;
     for (var i = 0; i < rows.length; i++) {
@@ -974,11 +996,28 @@ for ($i = 0; $i < $TotalReg; $i++) {
   }
 
   function bindFilterOverride() {
+    var inp = document.getElementById('filterTable');
+    var tbl = document.getElementById('dataTable');
+    if (window.ngwTablePager && tbl) {
+      window.ngwTablePager.init(tbl, {
+        bindDefaultFilter: false,
+        predicate: function(r) {
+          return !warnOnly || (r.getAttribute('data-ngw-warn') === '1');
+        },
+        query: inp ? inp.value.trim() : '',
+        onUpdate: function(st) {
+          var cntEl = document.getElementById('cuser');
+          if (cntEl) {
+            var activeFilter = warnOnly || (st.query !== '');
+            cntEl.textContent = activeFilter ? ('(' + st.matched + '/' + totalUsers + ')') : ('(' + totalUsers + ')');
+          }
+        }
+      });
+    }
     if (window.jQuery) {
-      window.jQuery('#filterTable').off('keyup').on('keyup input', applyCombinedUserFilter);
-    } else {
-      var inp = document.getElementById('filterTable');
-      if (inp) inp.addEventListener('input', applyCombinedUserFilter);
+      window.jQuery('#filterTable').off('keyup input').on('keyup input', applyCombinedUserFilter);
+    } else if (inp) {
+      inp.addEventListener('input', applyCombinedUserFilter);
     }
     if (warnOnly) {
       applyCombinedUserFilter();

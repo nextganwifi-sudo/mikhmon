@@ -15,6 +15,9 @@
  *  You should have received a copy of the GNU General Public License
  *  along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
+if (session_status() !== PHP_SESSION_ACTIVE && !isset($_SESSION)) {
+    @session_start();
+}
 // hide all error
 error_reporting(0);
 if (!isset($_SESSION["mikhmon"])) {
@@ -24,7 +27,7 @@ if (!isset($_SESSION["mikhmon"])) {
   include_once('./include/ros_version.php');
   include_once('./include/reseller_acl.php');
   if (!hasResellerPermission('add_profile')) {
-    echo "<script>alert('Access Denied: Reseller does not have permission to add Hotspot profiles.');window.location='./?hotspot=user-profiles&session=" . rawurlencode((string)$session) . "'</script>";
+    echo "<script>alert('Access Denied: Reseller does not have permission to add Hotspot profiles.');window.location='./?hotspot=user-profiles&session=" . $session . "'</script>";
     exit;
   }
 
@@ -112,7 +115,7 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
         );
 if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-date"] = $randstartdate; }
         $API->comm("/system/scheduler/set", $schedulerParams);
-      }}elseif (!empty($monid)){
+      }}else{
         $API->comm("/system/scheduler/remove", array(
           ".id" => "$monid"));
       }
@@ -120,7 +123,7 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
     $getprofile = $API->comm("/ip/hotspot/user/profile/print", array(
       "?name" => "$name",
     ));
-    $pid = (is_array($getprofile) && isset($getprofile[0]['.id'])) ? (string)$getprofile[0]['.id'] : '';
+    $pid = $getprofile[0]['.id'];
     if (function_exists('ngwRecordActivity')) {
       ngwRecordActivity('hotspot_profile_created', array(
         'router' => (string)$session,
@@ -128,12 +131,7 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
         'detail' => "Validity: {$validity}, Price: {$price}, Selling: {$sprice}",
       ));
     }
-    if ($pid !== '') {
-      echo "<script>window.location='./?user-profile=" . rawurlencode($pid) . "&session=" . rawurlencode((string)$session) . "'</script>";
-    } else {
-      echo "<script>window.location='./?hotspot=user-profiles&session=" . rawurlencode((string)$session) . "'</script>";
-    }
-    exit;
+    echo "<script>window.location='./?user-profile=" . $pid . "&session=" . $session . "'</script>";
   }
 }
 ?>
@@ -146,7 +144,7 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
   <div class="card-body">
 <form autocomplete="off" method="post" action="">
   <div>
-    <a class="btn bg-warning" href="./?hotspot=user-profiles&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>"> <i class="fa fa-close btn-mrg"></i> <?= $_close ?></a>
+    <a class="btn bg-warning" href="./?hotspot=user-profiles&session=<?= $session; ?>"> <i class="fa fa-close btn-mrg"></i> <?= $_close ?></a>
     <button type="submit" name="save" class="btn bg-primary btn-mrg" ><i class="fa fa-save btn-mrg"></i> <?= $_save ?></button>
   </div>
 <table class="table">
@@ -160,9 +158,8 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
       <option>none</option>
         <?php $TotalReg = is_array($getpool) ? count($getpool) : 0;
         for ($i = 0; $i < $TotalReg; $i++) {
-          if (isset($getpool[$i]['name'])) {
-            echo "<option>" . htmlspecialchars((string)$getpool[$i]['name'], ENT_QUOTES, 'UTF-8') . "</option>";
-          }
+
+          echo "<option>" . $getpool[$i]['name'] . "</option>";
         }
         ?>
     </select>
@@ -213,9 +210,8 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
       <option>none</option>
         <?php $TotalReg = is_array($getallqueue) ? count($getallqueue) : 0;
         for ($i = 0; $i < $TotalReg; $i++) {
-          if (isset($getallqueue[$i]['name'])) {
-            echo "<option>" . htmlspecialchars((string)$getallqueue[$i]['name'], ENT_QUOTES, 'UTF-8') . "</option>";
-          }
+
+          echo "<option>" . $getallqueue[$i]['name'] . "</option>";
         }
         ?>
     </select>
@@ -252,7 +248,7 @@ if ($routerOsMajor === 7 && $randstartdate !== "") { $schedulerParams["start-dat
 function remSpace() {
   var upName = document.getElementsByName("name")[0];
   var newUpName = upName.value.replace(/\s/g, "-");
-  //alert("<?php if (in_array($currency, $cekindo['indo'], true)) {
+  //alert("<?php if ($currency == in_array($currency, $cekindo['indo'])) {
             echo "Nama Profile tidak boleh berisi spasi";
           } else {
             echo "Profile name can't containing white space!";

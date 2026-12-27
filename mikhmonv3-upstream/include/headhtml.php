@@ -69,13 +69,13 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 		<!-- NextGen UI -->
 		<link rel="stylesheet" href="css/mikhmon-ui.<?= $theme; ?>.min.css">
 		<!-- Shared theme-aware responsive refinements for VPN and Reseller modules -->
-		<link rel="stylesheet" href="css/nextgan-responsive.css?v=20261214b">
+		<link rel="stylesheet" href="css/nextgan-responsive.css?v=20261226b">
 		<?php if ($ngwIsModernFamily) { ?>
 		<!-- NextGan Modern Studio / Nova Command UI -->
-		<link rel="stylesheet" href="css/nextgan-modern-ui.css?v=20261221c">
+		<link rel="stylesheet" href="css/nextgan-modern-ui.css?v=20261226c">
 		<?php } elseif ($ngwIsAuroraUi) { ?>
 		<!-- NextGan Crystal Glass OS (4th UI) -->
-		<link rel="stylesheet" href="css/nextgan-aurora-ui.css?v=20261221c">
+		<link rel="stylesheet" href="css/nextgan-aurora-ui.css?v=20261226c">
 		<?php } ?>
 		<!-- Global Page Transition Loader & Double-Click Guard (All 4 UIs) -->
 		<link rel="stylesheet" href="css/ngw-nav-loader.css?v=20261215a">
@@ -120,6 +120,8 @@ $ngwIsAuroraUi = ($ngwActiveUi === 'aurora');
 		<script defer src="/js/ngw-pwa.js?v=20261130a"></script>
 		<!-- Global Page Transition Loader & Double-Click Guard -->
 		<script defer src="js/ngw-nav-loader.js?v=20261215a"></script>
+		<!-- Global Lightweight Table Pager (50/100/200 rows + full-dataset search/sort across all 4 UIs) -->
+		<script defer src="js/ngw-table-pager.js?v=20261226a"></script>
 
 		
 	</head>

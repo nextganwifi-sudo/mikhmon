@@ -3,14 +3,18 @@
   var config = window.ngwVoucherBatch;
   var form = document.getElementById('voucher-generate-form');
   if (!config || !form) return;
+
+  var panel = document.getElementById('voucher-batch-panel');
   var status = document.getElementById('voucher-batch-status');
+  var iconEl = document.getElementById('voucher-batch-icon');
+  var textEl = document.getElementById('voucher-batch-text');
+  var pctEl = document.getElementById('voucher-batch-pct');
   var progress = document.getElementById('voucher-batch-progress');
   var resume = document.getElementById('voucher-batch-resume');
   var reloadBtn = document.getElementById('voucher-batch-reload');
   var generateBtn = document.getElementById('voucher-generate-btn') || form.querySelector('button[name="save"]');
-  var generatingBadge = document.getElementById('voucher-generating-badge');
-  var generatingBadgeText = document.getElementById('voucher-generating-badge-text');
   var headerLoader = document.getElementById('loader');
+
   var key = 'ngw-voucher-batch:' + config.router;
   var job = config.job;
   var busy = false;
@@ -26,41 +30,15 @@
     try { if (value) sessionStorage.setItem(key, value); else sessionStorage.removeItem(key); } catch (e) {}
   }
 
-  function setGenerateHidden(hide) {
+  function setGenerateBusy(isBusy) {
     if (!generateBtn) return;
-    if (hide) {
-      generateBtn.classList.add('ngw-gen-hidden');
-      generateBtn.hidden = true;
-      generateBtn.disabled = true;
-      generateBtn.setAttribute('aria-hidden', 'true');
-      generateBtn.tabIndex = -1;
-      try { generateBtn.style.setProperty('display', 'none', 'important'); } catch (e) { generateBtn.style.display = 'none'; }
+    generateBtn.disabled = !!isBusy;
+    if (isBusy) {
+      generateBtn.setAttribute('aria-busy', 'true');
+      generateBtn.classList.add('is-gen-disabled');
     } else {
-      generateBtn.classList.remove('ngw-gen-hidden');
-      generateBtn.hidden = false;
-      generateBtn.disabled = false;
-      generateBtn.removeAttribute('aria-hidden');
-      generateBtn.removeAttribute('tabindex');
-      try { generateBtn.style.removeProperty('display'); } catch (e) { generateBtn.style.display = ''; }
-    }
-  }
-
-  function setGeneratingBadge(show, text, doneIcon) {
-    if (headerLoader) headerLoader.style.display = show ? 'inline-block' : 'none';
-    if (!generatingBadge) return;
-    if (show) {
-      generatingBadge.classList.remove('ngw-gen-hidden');
-      generatingBadge.hidden = false;
-      try { generatingBadge.style.setProperty('display', 'inline-flex', 'important'); } catch (e) { generatingBadge.style.display = 'inline-flex'; }
-      var iconEl = generatingBadge.querySelector('i');
-      if (iconEl) {
-        iconEl.className = doneIcon ? 'fa fa-check' : 'fa fa-circle-o-notch fa-spin';
-      }
-      if (generatingBadgeText && text) generatingBadgeText.textContent = text;
-    } else {
-      generatingBadge.classList.add('ngw-gen-hidden');
-      generatingBadge.hidden = true;
-      try { generatingBadge.style.setProperty('display', 'none', 'important'); } catch (e) { generatingBadge.style.display = 'none'; }
+      generateBtn.removeAttribute('aria-busy');
+      generateBtn.classList.remove('is-gen-disabled');
     }
   }
 
@@ -77,10 +55,80 @@
     }
   }
 
+  function setPanelVisible(show) {
+    // Always keep header #loader hidden so only ONE unified progress/spinner shows
+    if (headerLoader) headerLoader.style.display = 'none';
+    if (!panel) return;
+    if (show) {
+      panel.classList.remove('ngw-gen-hidden');
+      panel.hidden = false;
+      try { panel.style.setProperty('display', 'block', 'important'); } catch (e) { panel.style.display = 'block'; }
+    } else {
+      panel.classList.add('ngw-gen-hidden');
+      panel.hidden = true;
+      try { panel.style.setProperty('display', 'none', 'important'); } catch (e) { panel.style.display = 'none'; }
+    }
+  }
+
+  function updateUnifiedStatus(mode, msg, showProgressBar) {
+    if (headerLoader) headerLoader.style.display = 'none';
+    setPanelVisible(true);
+
+    if (status) {
+      status.className = 'ngw-gen-status ngw-gen-status-' + mode;
+    }
+    if (iconEl) {
+      if (mode === 'success') {
+        iconEl.className = 'fa fa-circle-o-notch fa-spin';
+      } else if (mode === 'error') {
+        iconEl.className = 'fa fa-exclamation-triangle';
+      } else {
+        iconEl.className = 'fa fa-circle-o-notch fa-spin';
+      }
+    }
+    if (textEl) {
+      textEl.textContent = msg;
+    } else if (status) {
+      status.textContent = msg;
+    }
+
+    var safeTotal = total > 0 ? total : 0;
+    var pct = safeTotal > 0 ? Math.min(100, Math.max(0, Math.round((completed / safeTotal) * 100))) : 0;
+    if (pctEl) {
+      if (safeTotal > 0 && mode !== 'error') {
+        pctEl.textContent = pct + '%';
+        pctEl.style.display = 'inline-block';
+      } else if (mode === 'error' && completed > 0 && safeTotal > 0) {
+        pctEl.textContent = pct + '%';
+        pctEl.style.display = 'inline-block';
+      } else {
+        pctEl.textContent = '';
+        pctEl.style.display = 'none';
+      }
+    }
+
+    if (progress) {
+      if (showProgressBar === false) {
+        progress.style.display = 'none';
+      } else {
+        progress.style.display = 'block';
+        progress.max = safeTotal > 0 ? safeTotal : 100;
+        if (safeTotal > 0) {
+          progress.value = Math.min(safeTotal, Math.max(0, completed));
+        } else {
+          progress.removeAttribute('value');
+        }
+      }
+    }
+  }
+
   function lock(value) {
     Array.prototype.forEach.call(form.elements, function (element) {
-      if (element !== resume && element !== reloadBtn) element.disabled = value;
+      if (element !== resume && element !== reloadBtn) {
+        element.disabled = value;
+      }
     });
+    setGenerateBusy(value);
   }
 
   function onBeforeUnload(event) {
@@ -91,6 +139,15 @@
     }
   }
 
+  function safeFetch(url, options) {
+    if (typeof window.ngwPaceIgnore === 'function') {
+      return window.ngwPaceIgnore(function () {
+        return fetch(url, options);
+      });
+    }
+    return fetch(url, options);
+  }
+
   async function request(action) {
     var body = new FormData();
     if (action === 'start' && startData) startData.forEach(function (value, name) { body.append(name, value); });
@@ -98,13 +155,23 @@
     var controller = new AbortController();
     var timer = setTimeout(function () { controller.abort(); }, 35000);
     try {
-      var response = await fetch('./process/voucher_batch.php', {method: 'POST', credentials: 'same-origin', body: body, signal: controller.signal});
+      var response = await safeFetch('./process/voucher_batch.php', {
+        method: 'POST',
+        credentials: 'same-origin',
+        body: body,
+        signal: controller.signal
+      });
       var data;
-      try { data = await response.json(); } catch (e) { throw new Error(isBn ? 'সার্ভারের রেসপন্স বিচ্ছিন্ন হয়েছে। আপনার ব্যাচ সংরক্ষিত আছে।' : 'The server response was interrupted. Your batch is saved.'); }
+      try { data = await response.json(); } catch (e) {
+        throw new Error(isBn ? 'সার্ভারের রেসপন্স বিচ্ছিন্ন হয়েছে। আপনার ব্যাচ সংরক্ষিত আছে।' : 'The server response was interrupted. Your batch is saved.');
+      }
       if (typeof data.completed === 'number') completed = data.completed;
       if (typeof data.total === 'number') total = data.total;
       if (data.batch_created === true || completed > 0 || total > 0) batchCreatedOnServer = true;
-      progress.max = total || 1; progress.value = completed;
+      if (progress && total > 0) {
+        progress.max = total;
+        progress.value = Math.min(total, Math.max(0, completed));
+      }
       if (!response.ok || data.error) {
         var error = new Error(data.error || (isBn ? 'সার্ভার এই ধাপটি সম্পন্ন করতে পারেনি।' : 'The server could not complete this step.'));
         error.retryable = data.retryable !== false;
@@ -122,52 +189,64 @@
     if (busy || batchCompleted) return;
     busy = true;
     submissionLocked = true;
-    setGenerateHidden(true);
     setControlVisible(resume, false);
     setControlVisible(reloadBtn, false);
-    progress.style.display = 'block';
-    status.className = 'ngw-gen-status ngw-gen-status-running';
     lock(true);
     remember(job);
     window.addEventListener('beforeunload', onBeforeUnload);
     var retries = 0;
     try {
       while (true) {
-        var badgeLabel = isBn
-          ? ('ভাউচার জেনারেট হচ্ছে (' + completed + '/' + (total || '…') + ')')
-          : ('Generating (' + completed + '/' + (total || '…') + ')');
-        setGeneratingBadge(true, badgeLabel, false);
-        status.textContent = isBn
+        var liveMsg = isBn
           ? ('ভাউচার জেনারেট হচ্ছে: ' + completed + ' / ' + (total || '…') + '। অনুগ্রহ করে এই পেজটি খোলা রাখুন।')
           : ('Generating vouchers: ' + completed + ' / ' + (total || '…') + '. Keep this page open.');
+        updateUnifiedStatus('running', liveMsg, true);
         var data;
-        try { data = await request(action); retries = 0; }
-        catch (error) {
+        try {
+          data = await request(action);
+          retries = 0;
+          // Update immediately with server's latest confirmed progress before next step starts
+          if (!data.done) {
+            var nextMsg = isBn
+              ? ('ভাউচার জেনারেট হচ্ছে: ' + completed + ' / ' + (total || '…') + '। অনুগ্রহ করে এই পেজটি খোলা রাখুন।')
+              : ('Generating vouchers: ' + completed + ' / ' + (total || '…') + '. Keep this page open.');
+            updateUnifiedStatus('running', nextMsg, true);
+          }
+        } catch (error) {
           if (error.retryable === false || retries >= 2) throw error;
           retries++;
-          status.textContent = isBn
-            ? ('সংযোগ বিচ্ছিন্ন হয়েছে। একই ব্যাচ পুনরায় শুরু হচ্ছে (' + completed + ' টি নিশ্চিত)…')
-            : ('Connection interrupted. Resuming the same batch (' + completed + ' confirmed)…');
+          updateUnifiedStatus(
+            'running',
+            isBn
+              ? ('সংযোগ বিচ্ছিন্ন হয়েছে। একই ব্যাচ পুনরায় শুরু হচ্ছে (' + completed + ' / ' + (total || '…') + ')…')
+              : ('Connection interrupted. Resuming the same batch (' + completed + ' / ' + (total || '…') + ')…'),
+            true
+          );
           await new Promise(function (resolve) { setTimeout(resolve, 1500); });
           continue;
         }
         if (data.done) {
           batchCompleted = true;
+          completed = data.total;
+          total = data.total;
           remember(null);
           window.removeEventListener('beforeunload', onBeforeUnload);
-          setGeneratingBadge(true, isBn ? ('সম্পন্ন (' + data.total + '/' + data.total + ')') : ('Completed (' + data.total + '/' + data.total + ')'), true);
-          status.className = 'ngw-gen-status ngw-gen-status-success';
-          status.textContent = isBn
-            ? ('সফলভাবে ' + data.total + ' টি ভাউচার জেনারেট হয়েছে। পেজ লোড হচ্ছে…')
-            : ('Successfully generated ' + data.total + ' vouchers. Opening Generate page…');
+          // Keep the single unified spinner + 100% progress bar continuously visible until page reload finishes
+          updateUnifiedStatus(
+            'success',
+            isBn
+              ? ('সফলভাবে ' + data.total + ' টি ভাউচার জেনারেট হয়েছে। পেজ লোড হচ্ছে…')
+              : ('Successfully generated ' + data.total + ' vouchers. Reloading page…'),
+            true
+          );
           window.location.replace(data.redirect);
           return;
         }
-        action = 'step'; startData = null;
+        action = 'step';
+        startData = null;
       }
     } catch (error) {
       window.removeEventListener('beforeunload', onBeforeUnload);
-      setGeneratingBadge(false);
       if (action === 'status' && error.missingJob) {
         remember(null);
         job = config.job;
@@ -175,10 +254,7 @@
         submissionLocked = false;
         form.removeAttribute('data-ngw-submitted');
         lock(false);
-        setGenerateHidden(false);
-        progress.style.display = 'none';
-        status.className = '';
-        status.textContent = '';
+        setPanelVisible(false);
         return;
       }
       if (error.retryable === false && !batchCreatedOnServer && completed === 0 && !error.duplicatePrevented) {
@@ -186,28 +262,36 @@
         submissionLocked = false;
         form.removeAttribute('data-ngw-submitted');
         lock(false);
-        setGenerateHidden(false);
-        progress.style.display = 'none';
-        status.className = 'ngw-gen-status ngw-gen-status-error';
-        status.textContent = error.message;
+        updateUnifiedStatus('error', error.message, false);
         return;
       }
-      status.className = 'ngw-gen-status ngw-gen-status-error';
       if (error.duplicatePrevented) {
         remember(null);
-        status.textContent = isBn
-          ? 'ডুপ্লিকেট এড়াতে একই ব্যাচ দ্বিতীয়বার শুরু করা হয়নি। চলমান ব্যাচ শেষ হওয়া পর্যন্ত অপেক্ষা করুন অথবা পেজ রিলোড করুন।'
-          : error.message;
+        updateUnifiedStatus(
+          'error',
+          isBn
+            ? 'ডুপ্লিকেট এড়াতে একই ব্যাচ দ্বিতীয়বার শুরু করা হয়নি। চলমান ব্যাচ শেষ হওয়া পর্যন্ত অপেক্ষা করুন অথবা পেজ রিলোড করুন।'
+            : error.message,
+          false
+        );
         setControlVisible(reloadBtn, true, 'inline-flex');
       } else if (error.retryable !== false) {
-        status.textContent = completed + ' / ' + (total || '?') + (isBn ? ' টি নিশ্চিত। ' : ' confirmed. ') + error.message;
+        updateUnifiedStatus(
+          'error',
+          completed + ' / ' + (total || '?') + (isBn ? ' টি নিশ্চিত। ' : ' confirmed. ') + error.message,
+          completed > 0
+        );
         setControlVisible(resume, true, 'inline-flex');
         resume.onclick = function () { run(startData ? 'start' : 'step'); };
       } else {
         remember(null);
-        status.textContent = completed + ' / ' + (total || '?') + (isBn ? ' টি নিশ্চিত। ' : ' confirmed. ') + error.message + (isBn
-          ? ' হটস্পট ইউজার লিস্ট চেক করুন এবং নতুন ব্যাচ শুরু করার আগে পেজটি রিলোড করুন।'
-          : ' Check Hotspot Users, then reload this page before starting another batch.');
+        updateUnifiedStatus(
+          'error',
+          completed + ' / ' + (total || '?') + (isBn ? ' টি নিশ্চিত। ' : ' confirmed. ') + error.message + (isBn
+            ? ' হটস্পট ইউজার লিস্ট চেক করুন এবং নতুন ব্যাচ শুরু করার আগে পেজটি রিলোড করুন।'
+            : ' Check Hotspot Users, then reload this page before starting another batch.'),
+          completed > 0
+        );
         setControlVisible(reloadBtn, true, 'inline-flex');
       }
     } finally {
@@ -238,14 +322,11 @@
     startData = new FormData(form);
     total = Number(startData.get('qty'));
     completed = 0;
-    setGenerateHidden(true);
-    setGeneratingBadge(true, isBn ? 'ভাউচার জেনারেট হচ্ছে...' : 'Generating vouchers...', false);
     run('start');
   });
 
   window.addEventListener('pageshow', function (event) {
     if (event.persisted && (submissionLocked || batchCompleted || form.getAttribute('data-ngw-submitted') === '1')) {
-      setGenerateHidden(true);
       lock(true);
       window.location.reload();
     }
@@ -255,7 +336,6 @@
     var saved = sessionStorage.getItem(key);
     if (saved && /^[a-f0-9]{32}$/.test(saved)) {
       job = saved;
-      setGenerateHidden(true);
       run('status');
     }
   } catch (e) {}

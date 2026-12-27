@@ -202,7 +202,7 @@ if (!empty($_SESSION['timezone'])) {
 	<h3><i class="fa fa-user-plus"></i> <?= $_generate_user ?> <small id="loader" style="display: none;" ><i><i class='fa fa-circle-o-notch fa-spin'></i> <?= $_processing ?> </i></small></h3> 
 	</div>
 	<div class="card-body">
-<form id="voucher-generate-form" autocomplete="off" method="post" action="./?hotspot-user=generate&amp;session=<?= htmlspecialchars(rawurlencode($session), ENT_QUOTES, 'UTF-8') ?>">
+<form id="voucher-generate-form" data-no-loader autocomplete="off" method="post" action="./?hotspot-user=generate&amp;session=<?= htmlspecialchars(rawurlencode($session), ENT_QUOTES, 'UTF-8') ?>">
 	<div>
 		<?php if (!empty($_SESSION['ubp'])) {
 		echo "    <a class='btn bg-warning' href='./?hotspot=users&profile=" . rawurlencode((string)$_SESSION['ubp']) . "&session=" . rawurlencode((string)$session) . "'> <i class='fa fa-close'></i> ".$_close."</a>";
@@ -216,10 +216,17 @@ if (!empty($_SESSION['timezone'])) {
 	?>
 	<a class="btn bg-pink" title="<?= htmlspecialchars('Open User List by Profile ' . $ngwGenProfTarget, ENT_QUOTES, 'UTF-8'); ?>" href="./?hotspot=users&amp;profile=<?= htmlspecialchars(rawurlencode($ngwGenProfTarget), ENT_QUOTES, 'UTF-8'); ?>&amp;session=<?= htmlspecialchars(rawurlencode((string)$session), ENT_QUOTES, 'UTF-8'); ?>"> <i class="fa fa-users"></i> <?= $_user_list ?></a>
     <button type="submit" id="voucher-generate-btn" name="save" class="btn bg-primary" title="Generate User"> <i class="fa fa-save"></i> <?= $_generate ?></button>
-    <span id="voucher-generating-badge" class="btn bg-info ngw-gen-hidden" role="status" aria-live="polite" hidden style="display:none;"><i class="fa fa-circle-o-notch fa-spin"></i> <span id="voucher-generating-badge-text"><?= ($langid === 'bn') ? 'ভাউচার জেনারেট হচ্ছে...' : 'Generating vouchers...'; ?></span></span>
 </div>
-<div id="voucher-batch-status" role="status" aria-live="polite" style="margin:12px 0;"></div>
-<progress id="voucher-batch-progress" class="ngw-gen-progress" value="0" max="100" style="display:none;width:100%;"></progress>
+<div id="voucher-batch-panel" class="ngw-gen-panel ngw-gen-hidden" hidden style="display:none;">
+  <div id="voucher-batch-status" class="ngw-gen-status" role="status" aria-live="polite">
+    <span class="ngw-gen-status-main">
+      <i id="voucher-batch-icon" class="fa fa-circle-o-notch fa-spin" aria-hidden="true"></i>
+      <span id="voucher-batch-text"></span>
+    </span>
+    <span id="voucher-batch-pct" class="ngw-gen-status-pct"></span>
+  </div>
+  <progress id="voucher-batch-progress" class="ngw-gen-progress" value="0" max="100"></progress>
+</div>
 <div id="voucher-batch-actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
   <button type="button" id="voucher-batch-resume" class="btn bg-warning ngw-gen-hidden" hidden style="display:none;"><i class="fa fa-refresh"></i> <?= ($langid === 'bn') ? 'ব্যাচ জেনারেশন পুনরায় শুরু করুন' : 'Resume this batch'; ?></button>
   <a id="voucher-batch-reload" href="./?hotspot-user=generate&amp;session=<?= htmlspecialchars(rawurlencode($session), ENT_QUOTES, 'UTF-8') ?>" class="btn bg-secondary ngw-gen-hidden" hidden style="display:none;"><i class="fa fa-repeat"></i> <?= ($langid === 'bn') ? 'পেজ রিলোড করুন' : 'Reload Page'; ?></a>
@@ -395,4 +402,4 @@ function GetVP(){
 <script>
 window.ngwVoucherBatch = <?= json_encode(array('router'=>(string)$session, 'csrf'=>$_SESSION['voucher_batch_csrf'], 'job'=>$voucherBatchId, 'lang'=>isset($langid) ? $langid : 'en'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 </script>
-<script src="./js/voucher-batch.js?v=20261204c"></script>
+<script src="./js/voucher-batch.js?v=20261226a"></script>

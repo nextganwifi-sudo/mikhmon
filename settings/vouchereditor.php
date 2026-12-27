@@ -120,6 +120,8 @@ $editorRouteBase = (isset($_GET['hotspot']) && $_GET['hotspot'] === 'template-ed
 	? './?hotspot=template-editor'
 	: './admin.php?id=editor';
 
+$isSuperAdminGlobal = ($isSuperAdminUser && $targetResId === '' && $targetAdminId === '');
+
 if ($telplate == "thermal") {
 	$telplatet = "template-thermal";
 	$defaultSource = "default-thermal";
@@ -130,6 +132,12 @@ if ($telplate == "thermal") {
 	$defaultSource = "default-small";
 	$popup = "./voucher/vpreview.php?usermode=up&small=yes&qr=no&variant=small&session=" . urlencode($session) . $resQuerySuffix;
 	$popupQR = "./voucher/vpreview.php?usermode=up&small=yes&qr=yes&variant=small&session=" . urlencode($session) . $resQuerySuffix;
+} elseif ($telplate == "colorful" && $isSuperAdminGlobal) {
+	$telplate = "colorful";
+	$telplatet = "template-colorful";
+	$defaultSource = "nextgan-card-draft";
+	$popup = "./voucher/vpreview.php?usermode=up&qr=no&variant=colorful&session=" . urlencode($session);
+	$popupQR = "./voucher/vpreview.php?usermode=up&qr=yes&variant=colorful&session=" . urlencode($session);
 } else {
 	$telplate = "default";
 	$telplatet = "template";
@@ -212,6 +220,9 @@ if (isset($_POST['reset_to_default'])) {
 		// Super Admin Global scope reset
 		if (!$isSuperAdminUser || !hasResellerPermission('manage_global_templates')) {
 			$editorErr = 'Access Denied: Only Super Administrator can reset global templates.';
+		} elseif ($telplate === 'colorful') {
+			@copy('./voucher/nextgan-card-draft.php', './voucher/template-colorful.php');
+			$editorMsg = 'Super Admin Colorful template reset to default!';
 		} else {
 			@copy('./voucher/default.php', './voucher/template.php');
 			@copy('./voucher/default-thermal.php', './voucher/template-thermal.php');
@@ -380,7 +391,16 @@ elseif (isset($_POST['save'])) {
 			if ($handle) {
 				fwrite($handle, $data);
 				fclose($handle);
-				$editorMsg = 'Super Admin global template (' . htmlspecialchars($telplatet) . '.php) saved.';
+				if ($isSuperAdminGlobal && function_exists('setSuperAdminActiveVoucherDesign')) {
+					if ($telplate === 'colorful') {
+						setSuperAdminActiveVoucherDesign('colorful');
+					} elseif ($telplate === 'default') {
+						setSuperAdminActiveVoucherDesign('classic');
+					}
+				}
+				$editorMsg = ($telplate === 'colorful')
+					? ($isBn ? 'সুপার অ্যাডমিন Colorful টেমপ্লেট সেভ ও সক্রিয় হয়েছে।' : 'Super Admin Colorful template saved and activated.')
+					: ('Super Admin global template (' . htmlspecialchars($telplatet) . '.php) saved.');
 				if (function_exists('ngwRecordActivity')) {
 					ngwRecordActivity('template_saved', array('target' => 'Global: ' . $telplatet . '.php'));
 				}
@@ -871,6 +891,9 @@ body[data-ngw-theme="pink"] .ngw-tpl-wrap {
 
                 <div class="ngw-tpl-seg" role="tablist" aria-label="<?= $isBn ? 'ভাউচার ধরন' : 'Template Variant'; ?>">
                   <a href="<?= htmlspecialchars($editorRouteBase . '&template=default&session=' . urlencode($session) . $resQuerySuffix, ENT_QUOTES, 'UTF-8'); ?>" class="<?= $telplate === 'default' ? 'active' : ''; ?>" role="tab" aria-selected="<?= $telplate === 'default' ? 'true' : 'false'; ?>"><?= $isBn ? 'ডিফল্ট' : 'Default'; ?></a>
+                  <?php if ($isSuperAdminGlobal) { ?>
+                  <a href="<?= htmlspecialchars($editorRouteBase . '&template=colorful&session=' . urlencode($session), ENT_QUOTES, 'UTF-8'); ?>" class="<?= $telplate === 'colorful' ? 'active' : ''; ?>" role="tab" aria-selected="<?= $telplate === 'colorful' ? 'true' : 'false'; ?>"><?= $isBn ? 'কালারফুল' : 'Colorful'; ?></a>
+                  <?php } ?>
                   <a href="<?= htmlspecialchars($editorRouteBase . '&template=thermal&session=' . urlencode($session) . $resQuerySuffix, ENT_QUOTES, 'UTF-8'); ?>" class="<?= $telplate === 'thermal' ? 'active' : ''; ?>" role="tab" aria-selected="<?= $telplate === 'thermal' ? 'true' : 'false'; ?>"><?= $isBn ? 'থার্মাল' : 'Thermal'; ?></a>
                   <a href="<?= htmlspecialchars($editorRouteBase . '&template=small&session=' . urlencode($session) . $resQuerySuffix, ENT_QUOTES, 'UTF-8'); ?>" class="<?= $telplate === 'small' ? 'active' : ''; ?>" role="tab" aria-selected="<?= $telplate === 'small' ? 'true' : 'false'; ?>"><?= $isBn ? 'স্মল' : 'Small'; ?></a>
                 </div>

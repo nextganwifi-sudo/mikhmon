@@ -33,16 +33,8 @@ if (!isset($_SESSION["mikhmon"])) {
     http_response_code(403);
     exit('Access denied.');
   }
-  $sessionStr = isset($session) ? (string)$session : '';
-  $routerStr = isset($router) ? (string)$router : '';
-  $sessionHead = explode("-", $sessionStr)[0];
-  $routerHead = explode("-", $routerStr)[0];
-  $isNewRouterAction = ($id == "settings" && (
-    $sessionStr === 'new' ||
-    $routerHead === 'new' ||
-    ($sessionHead === 'new' && (empty($data) || !isset($data[$sessionStr])))
-  ));
-  if (!$isNewRouterAction && $sessionStr !== '' && !canAccessRouterSession($sessionStr)) {
+  $isNewRouterAction = ($id == "settings" && explode("-", (string)$router)[0] == "new");
+  if (!$isNewRouterAction && isset($session) && (string)$session !== '' && !canAccessRouterSession((string)$session)) {
     http_response_code(403);
     exit('Access denied.');
   }
@@ -282,9 +274,7 @@ if (!isset($_SESSION["mikhmon"])) {
           'user' => (string)$suserhost,
         ));
       }
-      if (session_status() !== PHP_SESSION_ACTIVE) {
-        @session_start();
-      }
+      @session_start();
       $_SESSION['connect'] = '';
       $_SESSION['router_settings_notice'] = (isset($langid) && $langid === 'bn')
         ? ($rawDisplaySes . ($shotspotname !== '' ? (' (' . $shotspotname . ')') : '') . ' এর জন্য রাউটার সেটিংস সফলভাবে সেভ হয়েছে।')

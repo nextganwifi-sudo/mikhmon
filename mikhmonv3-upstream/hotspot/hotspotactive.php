@@ -1051,13 +1051,41 @@ for ($i = 0; $i < $TotalReg; $i++) {
   var searchClr = document.getElementById('ngwActSearchClear');
   var totalActive = <?= (int)$counthotspotactive; ?>;
 
-  function applyActiveSearch() {
+  function applyActiveSearch(resetPage) {
     var rawQ = searchInp ? searchInp.value : '';
     window._ngwActSearchQuery = rawQ;
     if (searchClr) {
       searchClr.classList.toggle('is-shown', rawQ.trim() !== '');
     }
     var q = rawQ.trim().toLowerCase();
+    var tbl = document.querySelector('#reloadHotspotActive #tFilter') || document.getElementById('tFilter');
+    if (window.ngwTablePager && tbl) {
+      var onUpd = function(st) {
+        window._ngwActPage = st.page;
+        var emptyRow = document.getElementById('ngwActEmptySearchRow');
+        if (emptyRow) {
+          emptyRow.style.display = (st.query !== '' && st.matched === 0) ? '' : 'none';
+        }
+        var cntEl = document.getElementById('ngwActCount');
+        if (cntEl) {
+          var unit = (totalActive < 2) ? (isBn ? ' টি আইটেম' : ' item') : (isBn ? ' টি আইটেম' : ' items');
+          cntEl.textContent = (st.query !== '')
+            ? ('(' + st.matched + '/' + totalActive + unit + ')')
+            : ('(' + totalActive + unit + ')');
+        }
+      };
+      if (!window.ngwTablePager.handles(tbl)) {
+        window.ngwTablePager.refresh(tbl, {
+          multiToken: true,
+          query: q,
+          page: (resetPage === false && window._ngwActPage) ? window._ngwActPage : 1,
+          onUpdate: onUpd
+        });
+      } else {
+        window.ngwTablePager.setQuery(tbl, q, resetPage !== false);
+      }
+      return;
+    }
     var tokens = q ? q.split(/\s+/) : [];
     var rows = document.querySelectorAll('#reloadHotspotActive #tFilter tbody tr.ngw-act-row');
     var shown = 0;
@@ -1098,23 +1126,23 @@ for ($i = 0; $i < $TotalReg; $i++) {
         } catch (e) {}
       }
     }
-    searchInp.addEventListener('input', applyActiveSearch);
+    searchInp.addEventListener('input', function() { applyActiveSearch(true); });
     searchInp.addEventListener('focus', function() { window._ngwActSearchFocused = true; });
     searchInp.addEventListener('blur', function() { window._ngwActSearchFocused = false; });
     searchInp.addEventListener('keydown', function(e) {
       if (e.key === 'Escape' && searchInp.value !== '') {
         e.stopPropagation();
         searchInp.value = '';
-        applyActiveSearch();
+        applyActiveSearch(true);
       }
     });
-    applyActiveSearch();
+    applyActiveSearch(false);
   }
   if (searchClr) {
     searchClr.addEventListener('click', function() {
       if (searchInp) {
         searchInp.value = '';
-        applyActiveSearch();
+        applyActiveSearch(true);
         searchInp.focus();
       }
     });

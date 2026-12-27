@@ -462,7 +462,7 @@ $ngwUiConfig = array(
   <a href="javascript:void(0)" class="ngw-profile-trigger" aria-haspopup="true" aria-expanded="false" title="<?= htmlspecialchars($ngwProfileInfo['display_name'], ENT_QUOTES, 'UTF-8'); ?>">
     <span class="ngw-profile-trigger-avatar">
       <?php if (!empty($ngwProfileInfo['avatar_url'])) { ?>
-        <img src="<?= htmlspecialchars($ngwProfileInfo['avatar_url'], ENT_QUOTES, 'UTF-8'); ?>" alt="Avatar">
+        <img src="<?= htmlspecialchars($ngwProfileInfo['avatar_url'], ENT_QUOTES, 'UTF-8'); ?>" alt="Avatar" width="26" height="26" decoding="async" loading="eager">
       <?php } else { ?>
         <i class="fa fa-user-circle"></i>
       <?php } ?>
@@ -666,7 +666,7 @@ $(document).ready(function(){
   <a href="javascript:void(0)" class="ngw-profile-trigger" aria-haspopup="true" aria-expanded="false" title="<?= htmlspecialchars($ngwProfileInfo['display_name'], ENT_QUOTES, 'UTF-8'); ?>">
     <span class="ngw-profile-trigger-avatar">
       <?php if (!empty($ngwProfileInfo['avatar_url'])) { ?>
-        <img src="<?= htmlspecialchars($ngwProfileInfo['avatar_url'], ENT_QUOTES, 'UTF-8'); ?>" alt="Avatar">
+        <img src="<?= htmlspecialchars($ngwProfileInfo['avatar_url'], ENT_QUOTES, 'UTF-8'); ?>" alt="Avatar" width="26" height="26" decoding="async" loading="eager">
       <?php } else { ?>
         <i class="fa fa-user-circle"></i>
       <?php } ?>
@@ -1684,11 +1684,11 @@ body[data-ngw-ui="aurora"][data-ngw-theme="light"] #navbar.navbar a#brand.ngw-br
   border: 1px solid rgba(148, 163, 184, 0.7);
 }
 </style>
-<div id="ngw-profile-dropdown" class="ngw-profile-dropdown-card" role="menu" aria-label="Account Profile Menu">
+<div id="ngw-profile-dropdown" class="ngw-profile-dropdown-card" role="menu" aria-label="Account Profile Menu" style="display:none;">
   <div class="ngw-profile-dd-header">
     <div class="ngw-profile-dd-avatar">
       <?php if (!empty($ngwProfileInfo['avatar_url'])) { ?>
-        <img src="<?= htmlspecialchars($ngwProfileInfo['avatar_url'], ENT_QUOTES, 'UTF-8'); ?>" alt="Profile Avatar">
+        <img src="<?= htmlspecialchars($ngwProfileInfo['avatar_url'], ENT_QUOTES, 'UTF-8'); ?>" alt="Profile Avatar" width="46" height="46" decoding="async">
       <?php } else { ?>
         <i class="fa fa-user-circle"></i>
       <?php } ?>

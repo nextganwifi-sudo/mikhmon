@@ -6,7 +6,6 @@ coverage/
 *.log
 .env*
 !.env.example
-.php-runtime/
 public/assets/aistudio/
 *.zip
 backups/

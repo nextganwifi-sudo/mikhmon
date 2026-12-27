@@ -9,12 +9,20 @@ import fs from 'fs';
 import zlib from 'zlib';
 
 const PORT = Number(process.env.PORT) || 3000;
-const PHP_PORT = 9009;
-const MIKHMON_ROOT = path.resolve(process.cwd(), 'mikhmon');
+const PHP_PORT = Number(process.env.PHP_PORT) || 9009;
+const MIKHMON_ROOT = fs.existsSync(path.resolve(process.cwd(), 'mikhmon'))
+  ? path.resolve(process.cwd(), 'mikhmon')
+  : process.cwd();
 const UPSTREAM_MIRROR_ROOT = path.resolve(process.cwd(), 'mikhmonv3-upstream');
-const BUNDLED_PHP = path.resolve(process.cwd(), '.php-runtime', 'php-wrapper.sh');
+const BUNDLED_PHP_BIN = path.resolve(process.cwd(), '.php-runtime', 'php');
+const BUNDLED_PHP_WRAPPER = path.resolve(process.cwd(), '.php-runtime', 'php-wrapper.sh');
+const TMP_PHP_DIR = '/tmp/ngw-php-runtime';
+const TMP_PHP_BIN = path.join(TMP_PHP_DIR, 'php');
 
 function syncUpstreamMirrorAsync(): void {
+  if (!fs.existsSync(MIKHMON_ROOT) || fs.existsSync(path.join(UPSTREAM_MIRROR_ROOT, 'index.php'))) {
+    return;
+  }
   const child = spawn(
     'sh',
     ['-c', `mkdir -p "${UPSTREAM_MIRROR_ROOT}" && cp -r "${MIKHMON_ROOT}/." "${UPSTREAM_MIRROR_ROOT}/"`],
@@ -23,30 +31,96 @@ function syncUpstreamMirrorAsync(): void {
   child.on('error', () => {});
 }
 
+function ensureExecutablePhp(candidate: string): string | null {
+  try {
+    if (!fs.existsSync(candidate)) {
+      return null;
+    }
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK);
+      return candidate;
+    } catch {
+      try {
+        fs.chmodSync(candidate, 0o755);
+        fs.accessSync(candidate, fs.constants.X_OK);
+        return candidate;
+      } catch {
+        fs.mkdirSync(TMP_PHP_DIR, { recursive: true });
+        fs.copyFileSync(candidate, TMP_PHP_BIN);
+        fs.chmodSync(TMP_PHP_BIN, 0o755);
+        fs.accessSync(TMP_PHP_BIN, fs.constants.X_OK);
+        return TMP_PHP_BIN;
+      }
+    }
+  } catch {
+    return null;
+  }
+}
+
 function findExistingPhpBinary(): string | null {
-  if (fs.existsSync(BUNDLED_PHP)) {
-    return BUNDLED_PHP;
-  }
-  if (fs.existsSync('/usr/bin/php')) {
-    return '/usr/bin/php';
-  }
-  if (fs.existsSync('/usr/bin/php8.2')) {
-    return '/usr/bin/php8.2';
-  }
-  if (fs.existsSync('/usr/bin/php8.1')) {
-    return '/usr/bin/php8.1';
+  const candidates = [
+    BUNDLED_PHP_BIN,
+    BUNDLED_PHP_WRAPPER,
+    TMP_PHP_BIN,
+    '/usr/bin/php',
+    '/usr/bin/php8.3',
+    '/usr/bin/php8.2',
+    '/usr/bin/php8.1',
+    '/usr/local/bin/php',
+  ];
+  for (const candidate of candidates) {
+    const resolved = ensureExecutablePhp(candidate);
+    if (resolved) {
+      return resolved;
+    }
   }
   return null;
 }
 
-function installPhpAsync(): Promise<string> {
-  return new Promise((resolve) => {
-    const existing = findExistingPhpBinary();
-    if (existing) {
-      resolve(existing);
-      return;
+async function downloadStaticPhpToTmp(): Promise<string | null> {
+  try {
+    const arch = process.arch === 'arm64' ? 'aarch64' : 'x86_64';
+    const url = `https://dl.static-php.dev/static-php-cli/common/php-8.2.32-cli-linux-${arch}.tar.gz`;
+    fs.mkdirSync(TMP_PHP_DIR, { recursive: true });
+    const tgzPath = path.join(TMP_PHP_DIR, 'php.tar.gz');
+    const resp = await fetch(url, { signal: AbortSignal.timeout(30000) });
+    if (!resp.ok) {
+      return null;
     }
+    const buf = Buffer.from(await resp.arrayBuffer());
+    fs.writeFileSync(tgzPath, buf);
+    await new Promise<void>((resolve, reject) => {
+      const tar = spawn('tar', ['-xzf', tgzPath, '-C', TMP_PHP_DIR], { stdio: 'ignore' });
+      tar.on('error', reject);
+      tar.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`tar exited with ${code}`))));
+    });
+    try {
+      fs.unlinkSync(tgzPath);
+    } catch {}
+    return ensureExecutablePhp(TMP_PHP_BIN);
+  } catch (err) {
+    console.error('Static PHP download fallback failed:', err instanceof Error ? err.message : String(err));
+    return null;
+  }
+}
 
+async function installPhpAsync(): Promise<string | null> {
+  const existing = findExistingPhpBinary();
+  if (existing) {
+    return existing;
+  }
+
+  const staticPhp = await downloadStaticPhpToTmp();
+  if (staticPhp) {
+    return staticPhp;
+  }
+
+  const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
+  if (!isRoot) {
+    return null;
+  }
+
+  return new Promise((resolve) => {
     const installScript = `
       while pgrep -x apt-get >/dev/null 2>&1 || pgrep -x dpkg >/dev/null 2>&1; do
         sleep 1
@@ -59,9 +133,9 @@ function installPhpAsync(): Promise<string> {
         if ! ls /var/lib/apt/lists/*debian* >/dev/null 2>&1; then
           DEBIAN_FRONTEND=noninteractive apt-get update
         fi
-        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-          -o Dpkg::Options::="--force-confdef" \
-          -o Dpkg::Options::="--force-confold" \
+        DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \\
+          -o Dpkg::Options::="--force-confdef" \\
+          -o Dpkg::Options::="--force-confold" \\
           php-cli php-gd php-mbstring php-curl php-xml php-zip
       fi
     `;
@@ -71,17 +145,33 @@ function installPhpAsync(): Promise<string> {
     });
 
     child.on('close', () => {
-      resolve(findExistingPhpBinary() || 'php');
+      resolve(findExistingPhpBinary());
     });
 
     child.on('error', () => {
-      resolve(findExistingPhpBinary() || 'php');
+      resolve(findExistingPhpBinary());
     });
   });
 }
 
 let phpProcess: ChildProcess | null = null;
 let phpServerReady = false;
+let phpStarting = false;
+let phpRestartTimer: ReturnType<typeof setTimeout> | null = null;
+let phpFailureCount = 0;
+
+function schedulePhpRestart(): void {
+  if (phpRestartTimer) {
+    return;
+  }
+  const delayMs = Math.min(10000, 500 * Math.pow(2, Math.min(phpFailureCount, 4)));
+  phpRestartTimer = setTimeout(() => {
+    phpRestartTimer = null;
+    startPhpServer().catch((err) => {
+      console.error('PHP restart error:', err instanceof Error ? err.message : String(err));
+    });
+  }, delayMs);
+}
 
 function checkPhpPortOpen(): Promise<boolean> {
   return new Promise((resolve) => {
@@ -118,38 +208,76 @@ async function waitForPhpReady(maxWaitMs = 25000): Promise<boolean> {
 }
 
 async function startPhpServer(): Promise<void> {
-  const cmd = (await installPhpAsync()) || 'php';
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    PHP_CLI_SERVER_WORKERS: '8',
-  };
+  if (phpStarting) {
+    return;
+  }
+  phpStarting = true;
+  try {
+    const cmd = await installPhpAsync();
+    if (!cmd) {
+      phpFailureCount++;
+      console.error('PHP runtime binary not found and could not be provisioned.');
+      schedulePhpRestart();
+      return;
+    }
 
-  const args = [
-    '-d', 'display_errors=0',
-    '-d', 'error_reporting=0',
-    '-d', 'upload_max_filesize=256M',
-    '-d', 'post_max_size=260M',
-    '-d', 'max_execution_time=120',
-    '-d', 'default_socket_timeout=3',
-    '-d', 'session.gc_maxlifetime=86400',
-    '-S', `127.0.0.1:${PHP_PORT}`,
-    '-t', MIKHMON_ROOT,
-  ];
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PHP_CLI_SERVER_WORKERS: '8',
+    };
 
-  phpProcess = spawn(cmd, args, {
-    cwd: MIKHMON_ROOT,
-    env,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+    const args = [
+      '-d', 'display_errors=0',
+      '-d', 'error_reporting=0',
+      '-d', 'upload_max_filesize=256M',
+      '-d', 'post_max_size=260M',
+      '-d', 'max_execution_time=120',
+      '-d', 'default_socket_timeout=3',
+      '-d', 'session.gc_maxlifetime=86400',
+      '-S', `127.0.0.1:${PHP_PORT}`,
+      '-t', MIKHMON_ROOT,
+    ];
 
-  phpProcess.on('exit', () => {
-    phpServerReady = false;
-    setTimeout(() => {
-      startPhpServer().catch(() => {});
-    }, 300);
-  });
+    const proc = spawn(cmd, args, {
+      cwd: MIKHMON_ROOT,
+      env,
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    phpProcess = proc;
 
-  await waitForPhpReady(10000);
+    if (proc.stderr) {
+      proc.stderr.on('data', () => {});
+    }
+
+    proc.on('error', (err) => {
+      console.error('PHP server spawn error:', err.message);
+      phpServerReady = false;
+      if (phpProcess === proc) {
+        phpProcess = null;
+      }
+      phpFailureCount++;
+      schedulePhpRestart();
+    });
+
+    proc.on('exit', (code, signal) => {
+      phpServerReady = false;
+      if (phpProcess === proc) {
+        phpProcess = null;
+      }
+      if (code !== 0 && code !== null) {
+        phpFailureCount++;
+        console.error(`PHP server exited with code ${code}${signal ? ` (${signal})` : ''}`);
+      }
+      schedulePhpRestart();
+    });
+
+    const ready = await waitForPhpReady(10000);
+    if (ready) {
+      phpFailureCount = 0;
+    }
+  } finally {
+    phpStarting = false;
+  }
 }
 
 function isBlockedPrivatePath(rawUrlPath: string): boolean {

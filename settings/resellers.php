@@ -561,7 +561,7 @@ foreach ($resellers as $r) {
     border: 1px solid #3b4248;
     border-radius: 5px;
     box-shadow: 0 6px 18px rgba(0,0,0,0.45);
-    z-index: 1050;
+    z-index: 1600;
     text-align: left;
     padding: 4px 0;
 }
@@ -588,7 +588,7 @@ foreach ($resellers as $r) {
     position: fixed;
     top: 0; left: 0; right: 0; bottom: 0;
     background: rgba(0,0,0,0.65);
-    z-index: 2000;
+    z-index: 2400;
     overflow-y: auto;
     padding: 30px 15px;
 }
@@ -597,6 +597,138 @@ foreach ($resellers as $r) {
     margin: 20px auto;
     border-radius: 6px;
     box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+    box-sizing: border-box;
+}
+.ngw-modal-box.is-dragged {
+    margin: 0 !important;
+    position: fixed !important;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    z-index: 2410;
+}
+.ngw-modal-drag-handle {
+    user-select: none;
+    -webkit-user-select: none;
+}
+.ngw-modal-drag-grip {
+    display: none;
+    font-size: 12px;
+    opacity: 0.55;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+@media (min-width: 768px) {
+    .ngw-modal-drag-handle {
+        cursor: grab;
+    }
+    .ngw-modal-box.is-dragging .ngw-modal-drag-handle {
+        cursor: grabbing;
+    }
+    .ngw-modal-drag-grip {
+        display: inline-block;
+    }
+}
+.ngw-modal-backdrop[data-theme="light"] .ngw-modal-box,
+.ngw-modal-backdrop[data-theme="blue"] .ngw-modal-box,
+.ngw-modal-backdrop[data-theme="green"] .ngw-modal-box,
+.ngw-modal-backdrop[data-theme="pink"] .ngw-modal-box {
+    background-color: #ffffff;
+    color: #1e293b;
+}
+.ngw-modal-backdrop[data-theme="dark"] .ngw-modal-box {
+    color: #f0f6fc;
+}
+/* Dedicated Custom Permissions Popup Modal (All 4 UIs & Themes) */
+.ngw-cperm-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 9, 16, 0.72);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    z-index: 3250;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 14px;
+    box-sizing: border-box;
+}
+.ngw-cperm-backdrop.is-open {
+    display: flex;
+}
+.ngw-cperm-dialog {
+    width: 100%;
+    max-width: 860px;
+    max-height: min(88vh, 760px);
+    margin: 0 !important;
+    display: flex;
+    flex-direction: column;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #1b212a;
+    color: #f0f6fc;
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.58);
+    box-sizing: border-box;
+}
+.ngw-cperm-dialog.is-dragged {
+    position: fixed !important;
+    margin: 0 !important;
+    max-height: calc(100dvh - 24px);
+    z-index: 3260;
+}
+.ngw-cperm-backdrop[data-theme="light"] .ngw-cperm-dialog,
+.ngw-cperm-backdrop[data-theme="blue"] .ngw-cperm-dialog,
+.ngw-cperm-backdrop[data-theme="green"] .ngw-cperm-dialog,
+.ngw-cperm-backdrop[data-theme="pink"] .ngw-cperm-dialog {
+    background: #ffffff;
+    color: #0f172a;
+    border-color: #cbd5e1;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.24);
+}
+.ngw-cperm-body {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 12px 16px;
+    min-height: 180px;
+}
+.ngw-cperm-presets {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.ngw-cperm-trigger-row .ngw-router-dd-btn {
+    border-style: dashed;
+    border-color: rgba(59, 130, 246, 0.55);
+    background: rgba(59, 130, 246, 0.08);
+}
+.ngw-cperm-trigger-row .ngw-router-dd-btn:hover {
+    border-style: solid;
+    border-color: #3b82f6;
+    background: rgba(59, 130, 246, 0.14);
+}
+.ngw-cperm-count-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: rgba(37, 99, 235, 0.18);
+    color: #3b82f6;
+    margin-left: 6px;
+}
+@media (max-width: 640px) {
+    .ngw-cperm-backdrop {
+        padding: 10px 8px;
+    }
+    .ngw-cperm-dialog {
+        max-height: 92vh;
+    }
+    .ngw-cperm-body {
+        padding: 10px 10px;
+    }
 }
 .ngw-router-dd-wrap {
     position: relative;
@@ -1563,6 +1695,14 @@ function closeResellerActionMenus(exceptId) {
     for (var i = 0; i < allMenus.length; i++) {
         if (!exceptId || allMenus[i].id !== exceptId) {
             allMenus[i].style.display = 'none';
+            allMenus[i].style.visibility = 'hidden';
+        }
+    }
+    var allDots = document.querySelectorAll('.ngw-reseller-page .ngw-dots-btn');
+    for (var j = 0; j < allDots.length; j++) {
+        if (!exceptId || allDots[j].getAttribute('data-menu-id') !== exceptId) {
+            allDots[j].classList.remove('is-open');
+            allDots[j].setAttribute('aria-expanded', 'false');
         }
     }
 }
@@ -1584,13 +1724,20 @@ function toggleActionMenu(ev, id, trigger) {
     }
     menu.classList.add('ngw-action-menu-floating');
     var page = document.querySelector('.ngw-reseller-page');
-    menu.setAttribute('data-theme', page ? (page.getAttribute('data-theme') || 'dark') : 'dark');
+    var activeTheme = (document.body && document.body.getAttribute('data-ngw-theme')) || (page ? (page.getAttribute('data-theme') || 'dark') : 'dark');
+    menu.setAttribute('data-theme', activeTheme);
     menu.style.display = 'block';
     menu.style.position = 'fixed';
-    menu.style.zIndex = '5000';
+    menu.style.zIndex = '1600';
     menu.style.visibility = 'hidden';
     menu.style.maxHeight = 'min(260px, calc(100vh - 24px))';
     menu.style.overflowY = 'auto';
+
+    if (trigger) {
+        trigger.setAttribute('data-menu-id', targetId);
+        trigger.classList.add('is-open');
+        trigger.setAttribute('aria-expanded', 'true');
+    }
 
     var rect = trigger ? trigger.getBoundingClientRect() : null;
     var menuRect = menu.getBoundingClientRect();
@@ -1610,7 +1757,135 @@ function toggleActionMenu(ev, id, trigger) {
     menu.style.visibility = 'visible';
 }
 
+function ensureResellerModalPortaled(modal) {
+    if (modal && document.body && modal.parentNode !== document.body) {
+        document.body.appendChild(modal);
+    }
+    return modal;
+}
+
+function resetResellerModalPosition(modal) {
+    if (!modal) return;
+    var box = modal.querySelector('.ngw-modal-box');
+    if (!box) return;
+    box.classList.remove('is-dragged', 'is-dragging');
+    box.style.left = '';
+    box.style.top = '';
+    box.style.width = '';
+    box.style.right = '';
+    box.style.bottom = '';
+    box.style.margin = '';
+    box.style.position = '';
+}
+
+function clampResellerModalPosition(modal) {
+    if (!modal) return;
+    var box = modal.querySelector('.ngw-modal-box');
+    if (!box || !box.classList.contains('is-dragged')) return;
+    if (window.innerWidth < 768) {
+        resetResellerModalPosition(modal);
+        return;
+    }
+    var rect = box.getBoundingClientRect();
+    var minVisibleX = Math.min(140, rect.width);
+    var maxLeft = window.innerWidth - minVisibleX;
+    var minLeft = -(rect.width - minVisibleX);
+    var nextLeft = Math.max(minLeft, Math.min(rect.left, maxLeft));
+    var maxTop = Math.max(8, window.innerHeight - 60);
+    var nextTop = Math.max(8, Math.min(rect.top, maxTop));
+    box.style.left = Math.round(nextLeft) + 'px';
+    box.style.top = Math.round(nextTop) + 'px';
+}
+
+function initDraggableResellerModal(modalId) {
+    var modal = document.getElementById(modalId);
+    if (!modal || modal.getAttribute('data-ngw-drag-bound') === '1') return;
+    var box = modal.querySelector('.ngw-modal-box');
+    var handle = modal.querySelector('.ngw-modal-drag-handle');
+    if (!box || !handle) return;
+    modal.setAttribute('data-ngw-drag-bound', '1');
+
+    var dragging = false;
+    var startX = 0;
+    var startY = 0;
+    var origLeft = 0;
+    var origTop = 0;
+
+    function startDrag(clientX, clientY, target, isPrimary) {
+        if (window.innerWidth < 768) return false;
+        if (!isPrimary) return false;
+        if (target && target.closest && target.closest('a, button, input, select, textarea, .ngw-modal-close-hit')) return false;
+        var rect = box.getBoundingClientRect();
+        box.style.width = Math.round(rect.width) + 'px';
+        box.style.left = Math.round(rect.left) + 'px';
+        box.style.top = Math.round(rect.top) + 'px';
+        box.style.right = 'auto';
+        box.style.bottom = 'auto';
+        box.classList.add('is-dragged', 'is-dragging');
+        dragging = true;
+        startX = clientX;
+        startY = clientY;
+        origLeft = rect.left;
+        origTop = rect.top;
+        return true;
+    }
+
+    function moveDrag(clientX, clientY) {
+        if (!dragging) return;
+        var rect = box.getBoundingClientRect();
+        var rawLeft = origLeft + (clientX - startX);
+        var rawTop = origTop + (clientY - startY);
+        var minVisibleX = Math.min(140, rect.width);
+        var nextLeft = Math.max(-(rect.width - minVisibleX), Math.min(rawLeft, window.innerWidth - minVisibleX));
+        var nextTop = Math.max(8, Math.min(rawTop, Math.max(8, window.innerHeight - 60)));
+        box.style.left = Math.round(nextLeft) + 'px';
+        box.style.top = Math.round(nextTop) + 'px';
+    }
+
+    function endDrag() {
+        if (!dragging) return;
+        dragging = false;
+        box.classList.remove('is-dragging');
+    }
+
+    if (window.PointerEvent) {
+        handle.addEventListener('pointerdown', function(e) {
+            if (e.pointerType === 'touch') return;
+            if (startDrag(e.clientX, e.clientY, e.target, e.button === 0)) {
+                e.preventDefault();
+                try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+            }
+        });
+        window.addEventListener('pointermove', function(e) {
+            if (dragging) moveDrag(e.clientX, e.clientY);
+        });
+        window.addEventListener('pointerup', endDrag);
+        window.addEventListener('pointercancel', endDrag);
+    } else {
+        handle.addEventListener('mousedown', function(e) {
+            if (startDrag(e.clientX, e.clientY, e.target, e.button === 0)) {
+                e.preventDefault();
+            }
+        });
+        window.addEventListener('mousemove', function(e) {
+            if (dragging) moveDrag(e.clientX, e.clientY);
+        });
+        window.addEventListener('mouseup', endDrag);
+    }
+
+    handle.addEventListener('dblclick', function(e) {
+        if (window.innerWidth < 768) return;
+        if (e.target && e.target.closest && e.target.closest('a, button, .ngw-modal-close-hit')) return;
+        resetResellerModalPosition(modal);
+    });
+}
+
 document.addEventListener('click', function(e) {
+    var menuItem = e.target && e.target.closest ? e.target.closest('.ngw-action-menu a, .ngw-action-menu button, .ngw-action-menu-floating a, .ngw-action-menu-floating button') : null;
+    if (menuItem) {
+        closeResellerActionMenus();
+        return;
+    }
     if (!e.target.closest('.ngw-action-wrap') && !e.target.closest('.ngw-action-menu-floating')) {
         closeResellerActionMenus();
     }
@@ -1618,16 +1893,36 @@ document.addEventListener('click', function(e) {
 
 document.addEventListener('keydown', function(e) {
     if (e.key === 'Escape') {
+        var cpModal = document.getElementById('ngwCustomPermModal');
+        if (cpModal && cpModal.classList.contains('is-open')) {
+            closeCustomPermModal();
+            e.stopPropagation();
+            return;
+        }
         var rpModal = document.getElementById('ngwRouterPickerModal');
         if (rpModal && rpModal.classList.contains('is-open')) {
             closeRouterPickerModal();
             e.stopPropagation();
+            return;
+        }
+        closeResellerActionMenus();
+        var fModal = document.getElementById('resellerFormModal');
+        if (fModal && fModal.style.display === 'block') {
+            closeResellerFormModal();
+            return;
+        }
+        var dModal = document.getElementById('resellerDetailsModal');
+        if (dModal && dModal.style.display === 'block') {
+            closeResellerDetailsModal();
         }
     }
 });
 
 window.addEventListener('resize', function() {
     closeResellerActionMenus();
+    clampResellerModalPosition(document.getElementById('resellerFormModal'));
+    clampResellerModalPosition(document.getElementById('resellerDetailsModal'));
+    clampResellerModalPosition(document.getElementById('ngwCustomPermModal'));
 });
 window.addEventListener('scroll', function() {
     closeResellerActionMenus();
@@ -1863,6 +2158,7 @@ if (document.readyState === 'loading') {
 
 function openRouterPickerModal(ev) {
     if (ev) ev.stopPropagation();
+    closeResellerActionMenus();
     NGW_ROUTER_PICKER_MODE = 'form';
     NGW_ROUTER_PICKER_QUICK_ID = '';
     var modal = ensureRouterPickerModalPortaled();
@@ -1961,25 +2257,184 @@ function PassReseller() {
     }
 }
 
-function onPermissionModeChange(mode) {
-    var customBox = document.getElementById('customPermChecklist');
+function onPermissionModeChange(mode, fromUserChange) {
+    var triggerRow = document.getElementById('ngwCustomPermTriggerRow');
     var modalBox = document.querySelector('#resellerFormModal .ngw-modal-box');
     var modRow = document.getElementById('ngwResellerModuleRow');
-    if (customBox) {
-        customBox.style.display = (mode === 'Custom') ? 'block' : 'none';
+    if (triggerRow) {
+        triggerRow.style.display = (mode === 'Custom') ? '' : 'none';
     }
     if (modRow) {
         modRow.style.display = (mode === 'Reset Voucher') ? 'none' : '';
     }
     if (modalBox) {
-        if (mode === 'Custom') {
-            modalBox.classList.add('is-custom-mode');
-        } else {
-            modalBox.classList.remove('is-custom-mode');
+        // Keep main Edit modal compact since Custom Permissions opens in its own dedicated popup
+        modalBox.classList.remove('is-custom-mode');
+        if (modalBox.classList.contains('is-dragged')) {
+            modalBox.style.width = '';
+            clampResellerModalPosition(document.getElementById('resellerFormModal'));
         }
     }
     syncResellerModuleSwitches(false);
     syncCustomTileHighlights();
+    syncCustomPermHiddenInputs();
+    if (fromUserChange && mode === 'Custom') {
+        openCustomPermModal();
+    }
+}
+
+function syncCustomPermHiddenInputs() {
+    var hiddenBox = document.getElementById('ngwSelectedPermsHidden');
+    if (hiddenBox) {
+        hiddenBox.innerHTML = '';
+        var boxes = document.querySelectorAll('.perm-checkbox');
+        for (var i = 0; i < boxes.length; i++) {
+            var pk = boxes[i].getAttribute('data-perm');
+            if (pk && boxes[i].checked && !boxes[i].disabled) {
+                var inp = document.createElement('input');
+                inp.type = 'hidden';
+                inp.name = 'r_perms[' + pk + ']';
+                inp.value = '1';
+                hiddenBox.appendChild(inp);
+            }
+        }
+    }
+    updateCustomPermCountSummary();
+}
+
+function updateCustomPermCountSummary() {
+    var boxes = document.querySelectorAll('.perm-checkbox');
+    var total = 0;
+    var enabled = 0;
+    for (var i = 0; i < boxes.length; i++) {
+        if (!boxes[i].disabled) {
+            total++;
+            if (boxes[i].checked) enabled++;
+        }
+    }
+    var summaryTxt = enabled + ' / ' + total + <?= json_encode($isBn ? ' পারমিশন চালু' : ' permissions enabled'); ?>;
+    var trigLbl = document.getElementById('ngwCustomPermSummaryLabel');
+    if (trigLbl) {
+        trigLbl.textContent = summaryTxt;
+    }
+    var trigBadge = document.getElementById('ngwCustomPermBadge');
+    if (trigBadge) {
+        trigBadge.textContent = enabled + '/' + total;
+    }
+    var headerCnt = document.getElementById('ngwCpermHeaderCount');
+    if (headerCnt) {
+        headerCnt.textContent = summaryTxt;
+    }
+    var footerCnt = document.getElementById('ngwCpermFooterCount');
+    if (footerCnt) {
+        footerCnt.textContent = summaryTxt;
+    }
+}
+
+function ensureCustomPermModalPortaled() {
+    var modal = document.getElementById('ngwCustomPermModal');
+    if (modal && document.body && modal.parentNode !== document.body) {
+        document.body.appendChild(modal);
+    }
+    return modal;
+}
+
+function openCustomPermModal(ev) {
+    if (ev) ev.stopPropagation();
+    closeResellerActionMenus();
+    var modeSel = document.getElementById('r_permission_mode');
+    if (modeSel && modeSel.value !== 'Custom') {
+        modeSel.value = 'Custom';
+        var triggerRow = document.getElementById('ngwCustomPermTriggerRow');
+        if (triggerRow) triggerRow.style.display = '';
+    }
+    var modal = ensureCustomPermModalPortaled();
+    if (!modal) return;
+    resetResellerModalPosition(modal);
+    initDraggableResellerModal('ngwCustomPermModal');
+    var rNameEl = document.getElementById('f_username');
+    var titleEl = document.getElementById('ngwCpermTitle');
+    var editIdEl = document.getElementById('f_reseller_id');
+    var isEditing = !!(editIdEl && editIdEl.value.trim() !== '');
+    if (titleEl) {
+        var rDisp = rNameEl && rNameEl.value.trim() !== '' ? (': ' + rNameEl.value.trim()) : '';
+        titleEl.textContent = <?= json_encode($isBn ? 'কাস্টম পারমিশন' : 'Custom Permissions'); ?> + rDisp;
+    }
+    var saveBtn = document.getElementById('ngwCpermSaveBtn');
+    if (saveBtn) {
+        saveBtn.innerHTML = isEditing
+            ? '<i class="fa fa-save"></i> ' + <?= json_encode($isBn ? 'সেভ ও এপ্লাই করুন' : 'Save & Apply'); ?>
+            : '<i class="fa fa-check"></i> ' + <?= json_encode($isBn ? 'সেভ ও প্রয়োগ করুন' : 'Save & Apply'); ?>;
+    }
+    var searchInp = document.getElementById('ngwCpermSearchInput');
+    if (searchInp) {
+        searchInp.value = '';
+        filterCustomPermissionsBySearch('');
+    }
+    var allPill = modal.querySelector('.ngw-cp-cat-pill[data-sec-pill="all"]');
+    filterCustomSection('all', allPill);
+    syncResellerModuleSwitches(false);
+    syncCustomTileHighlights();
+    syncCustomPermHiddenInputs();
+    modal.classList.add('is-open');
+}
+
+function closeCustomPermModal() {
+    var modal = document.getElementById('ngwCustomPermModal');
+    if (modal) {
+        modal.classList.remove('is-open');
+        resetResellerModalPosition(modal);
+    }
+    syncCustomPermHiddenInputs();
+}
+
+function saveCustomPermissionsDirectly() {
+    syncCustomPermHiddenInputs();
+    syncRouterHiddenInputs();
+    var modeSel = document.getElementById('r_permission_mode');
+    if (modeSel) modeSel.value = 'Custom';
+    var form = document.getElementById('ngwResellerMainForm');
+    if (!form) {
+        closeCustomPermModal();
+        return;
+    }
+    var editIdEl = document.getElementById('f_reseller_id');
+    var isEditing = !!(editIdEl && editIdEl.value.trim() !== '');
+    var userEl = document.getElementById('f_username');
+    var nameEl = document.getElementById('f_name');
+    var passEl = document.getElementById('r_password');
+    var canSubmitNow = isEditing
+        ? !!(userEl && userEl.value.trim() !== '')
+        : !!(userEl && userEl.value.trim() !== '' && nameEl && nameEl.value.trim() !== '' && passEl && passEl.value.trim() !== '');
+
+    if (canSubmitNow) {
+        var saveBtn = document.getElementById('ngwCpermSaveBtn');
+        if (saveBtn) {
+            saveBtn.disabled = true;
+            saveBtn.innerHTML = '<i class="fa fa-circle-o-notch fa-spin"></i> ' + <?= json_encode($isBn ? 'সেভ হচ্ছে...' : 'Saving...'); ?>;
+        }
+        var hiddenSave = document.getElementById('ngwHiddenSaveTrigger');
+        if (!hiddenSave) {
+            hiddenSave = document.createElement('input');
+            hiddenSave.type = 'hidden';
+            hiddenSave.id = 'ngwHiddenSaveTrigger';
+            hiddenSave.name = 'save_reseller';
+            hiddenSave.value = '1';
+            form.appendChild(hiddenSave);
+        }
+        form.submit();
+        return;
+    }
+
+    // For a brand-new reseller where Username/Name/Password aren't filled yet, close popup and focus the missing field
+    closeCustomPermModal();
+    if (userEl && userEl.value.trim() === '') {
+        userEl.focus();
+    } else if (nameEl && nameEl.value.trim() === '') {
+        nameEl.focus();
+    } else if (passEl && passEl.value.trim() === '') {
+        passEl.focus();
+    }
 }
 
 function syncResellerModuleSwitches(fromUserClick) {
@@ -2092,6 +2547,7 @@ function syncCustomTileHighlights() {
             }
         }
     }
+    syncCustomPermHiddenInputs();
 }
 
 function setPermPreset(mode) {
@@ -2248,6 +2704,7 @@ function syncPgModePill(cb) {
 }
 
 function openAddResellerModal() {
+    closeResellerActionMenus();
     document.getElementById('modalFormTitle').innerHTML = '<i class="fa fa-user-plus"></i> <?= htmlspecialchars(isset($_add_reseller_label) ? $_add_reseller_label : "Add Reseller"); ?>';
     document.getElementById('f_reseller_id').value = '';
     document.getElementById('f_username').value = '';
@@ -2283,10 +2740,14 @@ function openAddResellerModal() {
     }
     syncResellerModuleSwitches(false);
 
-    document.getElementById('resellerFormModal').style.display = 'block';
+    var addModal = ensureResellerModalPortaled(document.getElementById('resellerFormModal'));
+    resetResellerModalPosition(addModal);
+    initDraggableResellerModal('resellerFormModal');
+    if (addModal) addModal.style.display = 'block';
 }
 
 function openEditResellerModal(id) {
+    closeResellerActionMenus();
     var r = NGW_RESELLERS[String(id)];
     if (!r) return;
     document.getElementById('modalFormTitle').innerHTML = '<i class="fa fa-edit"></i> <?= htmlspecialchars($_edit); ?>: ' + r.username;
@@ -2345,14 +2806,24 @@ function openEditResellerModal(id) {
     syncResellerModuleSwitches(false);
     syncCustomTileHighlights();
 
-    document.getElementById('resellerFormModal').style.display = 'block';
+    var editModal = ensureResellerModalPortaled(document.getElementById('resellerFormModal'));
+    resetResellerModalPosition(editModal);
+    initDraggableResellerModal('resellerFormModal');
+    if (editModal) editModal.style.display = 'block';
 }
 
 function closeResellerFormModal() {
-    document.getElementById('resellerFormModal').style.display = 'none';
+    closeResellerActionMenus();
+    closeCustomPermModal();
+    var m = document.getElementById('resellerFormModal');
+    if (m) {
+        m.style.display = 'none';
+        resetResellerModalPosition(m);
+    }
 }
 
 function openResellerDetailsModal(id) {
+    closeResellerActionMenus();
     var r = NGW_RESELLERS[String(id)];
     if (!r) return;
     document.getElementById('det_id').textContent = '#' + r.id;
@@ -2442,11 +2913,19 @@ function openResellerDetailsModal(id) {
     };
     document.getElementById('det_btn_tpl').href = r.tpl_url;
     document.getElementById('det_btn_logo').href = r.logo_edit_url;
-    document.getElementById('resellerDetailsModal').style.display = 'block';
+    var detModal = ensureResellerModalPortaled(document.getElementById('resellerDetailsModal'));
+    resetResellerModalPosition(detModal);
+    initDraggableResellerModal('resellerDetailsModal');
+    if (detModal) detModal.style.display = 'block';
 }
 
 function closeResellerDetailsModal() {
-    document.getElementById('resellerDetailsModal').style.display = 'none';
+    closeResellerActionMenus();
+    var m = document.getElementById('resellerDetailsModal');
+    if (m) {
+        m.style.display = 'none';
+        resetResellerModalPosition(m);
+    }
 }
 </script>
 
@@ -3006,14 +3485,17 @@ function closeResellerDetailsModal() {
 </div>
 
 <!-- POPUP MODAL 1: ADD / EDIT RESELLER -->
-<div id="resellerFormModal" class="ngw-modal-backdrop" onclick="if(event.target===this)closeResellerFormModal();">
+<div id="resellerFormModal" class="ngw-modal-backdrop" data-theme="<?= htmlspecialchars($resellerTheme, ENT_QUOTES, 'UTF-8'); ?>" onclick="if(event.target===this)closeResellerFormModal();">
   <div class="card ngw-modal-box">
-    <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
-      <h3 class="card-title" id="modalFormTitle" style="margin:0;"><i class="fa fa-user-plus"></i> <?= htmlspecialchars(isset($_add_reseller_label) ? $_add_reseller_label : 'Add Reseller'); ?></h3>
-      <span class="pointer" onclick="closeResellerFormModal()" style="font-size:18px; padding:0 6px;" title="<?= htmlspecialchars($_close); ?>"><i class="fa fa-close text-red"></i></span>
+    <div class="card-header ngw-modal-drag-handle" style="display:flex; justify-content:space-between; align-items:center;" title="<?= $isBn ? 'ডেস্কটপে ড্র্যাগ করে সরান (ডাবল ক্লিকে রিসেট)' : 'Drag to move on desktop (double-click to center)'; ?>">
+      <div style="display:flex; align-items:center; min-width:0;">
+        <span class="ngw-modal-drag-grip" aria-hidden="true"><i class="fa fa-arrows"></i></span>
+        <h3 class="card-title" id="modalFormTitle" style="margin:0;"><i class="fa fa-user-plus"></i> <?= htmlspecialchars(isset($_add_reseller_label) ? $_add_reseller_label : 'Add Reseller'); ?></h3>
+      </div>
+      <span class="pointer ngw-modal-close-hit" onclick="closeResellerFormModal()" style="font-size:18px; padding:0 6px;" title="<?= htmlspecialchars($_close); ?>"><i class="fa fa-close text-red"></i></span>
     </div>
     <div class="card-body">
-      <form autocomplete="off" method="post" action="<?= $baseResellerUrl ?>">
+      <form id="ngwResellerMainForm" autocomplete="off" method="post" action="<?= $baseResellerUrl ?>" onsubmit="syncCustomPermHiddenInputs(); syncRouterHiddenInputs();">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($resellerCsrf, ENT_QUOTES, 'UTF-8'); ?>">
         <input type="hidden" name="reseller_id" id="f_reseller_id" value="">
         <table class="table table-sm ngw-form-stack-table">
@@ -3075,13 +3557,33 @@ function closeResellerDetailsModal() {
           <tr>
             <td class="align-middle"><?= $isBn ? 'পারমিশন মোড' : 'Permission Mode'; ?></td>
             <td>
-              <select class="form-control" id="r_permission_mode" name="r_permission_mode" onchange="onPermissionModeChange(this.value)">
+              <select class="form-control" id="r_permission_mode" name="r_permission_mode" onchange="onPermissionModeChange(this.value, true)">
                 <option value="Read">Read</option>
                 <option value="Write" selected>Write</option>
                 <option value="Full">Full</option>
                 <option value="Reset Voucher">Reset Voucher</option>
                 <option value="Custom">Custom</option>
               </select>
+            </td>
+          </tr>
+          <tr id="ngwCustomPermTriggerRow" class="ngw-cperm-trigger-row" style="display:none;">
+            <td class="align-middle">
+              <b><?= $isBn ? 'কাস্টম পারমিশন' : 'Custom Permissions'; ?></b>
+              <div style="font-size:10.5px; opacity:0.72; margin-top:2px;"><?= $isBn ? 'পপআপে পরিবর্তন করে ওখানেই সেভ করুন' : 'Open popup to toggle & save directly'; ?></div>
+            </td>
+            <td>
+              <button type="button" id="ngwCustomPermOpenBtn" class="form-control ngw-router-dd-btn" onclick="openCustomPermModal(event)">
+                <span class="ngw-router-trigger-left">
+                  <i class="fa fa-lock text-primary"></i>
+                  <span id="ngwCustomPermSummaryLabel"><?= $isBn ? 'পারমিশন নির্বাচন করুন' : 'Configure Permissions'; ?></span>
+                  <span id="ngwCustomPermBadge" class="ngw-cperm-count-badge">0/0</span>
+                </span>
+                <span class="ngw-router-trigger-action">
+                  <i class="fa fa-external-link"></i>
+                  <span><?= $isBn ? 'খুলুন ও সেভ' : 'Open'; ?></span>
+                </span>
+              </button>
+              <div id="ngwSelectedPermsHidden" style="display:none;"></div>
             </td>
           </tr>
           <?php
@@ -3171,99 +3673,6 @@ function closeResellerDetailsModal() {
           <?php } ?>
         </table>
 
-        <!-- Custom Granular Checklist (Shown only when Custom mode is selected) -->
-        <div id="customPermChecklist" class="card mr-t-5" style="display: none;">
-          <div class="card-header" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-            <h3 class="card-title" style="font-size:13px; margin:0;">
-              <i class="fa fa-lock"></i> <?= $isBn ? 'কাস্টম পারমিশন নির্বাচন' : 'Custom Permissions' ?>
-              <span style="font-size: 11px; font-weight: normal;">
-                &nbsp; | &nbsp;
-                <a href="javascript:void(0)" onclick="setPermPreset('all')"><?= $isBn ? 'সব সিলেক্ট' : 'All' ?></a> &middot;
-                <?php if ($canGrantPppoeMod) { ?>
-                <a href="javascript:void(0)" onclick="setPermPreset('pppoe_only')" style="color:#a78bfa;font-weight:700;"><?= $isBn ? 'শুধু PPPoE' : 'PPPoE Only' ?></a> &middot;
-                <?php } ?>
-                <?php if ($canGrantHotspotMod) { ?>
-                <a href="javascript:void(0)" onclick="setPermPreset('hotspot_only')" style="color:#38bdf8;font-weight:700;"><?= $isBn ? 'শুধু Hotspot' : 'Hotspot Only' ?></a> &middot;
-                <a href="javascript:void(0)" onclick="setPermPreset('reset_only')"><?= $isBn ? 'শুধু রিসেট' : 'Reset Only' ?></a> &middot;
-                <?php } ?>
-                <a href="javascript:void(0)" onclick="setPermPreset('none')"><?= $isBn ? 'আনসিলেক্ট' : 'None' ?></a>
-              </span>
-            </h3>
-            <input type="text" class="form-control" style="width:210px; height:26px; font-size:11.5px; padding:3px 8px;" placeholder="<?= $isBn ? 'পারমিশন খুঁজুন...' : 'Search permission...' ?>" onkeyup="filterCustomPermissionsBySearch(this.value)">
-          </div>
-          <div class="card-body" style="max-height: 360px; overflow-y: auto; padding: 8px;">
-            <!-- Section Filter Pills -->
-            <div class="ngw-cp-filter-bar">
-              <button type="button" class="ngw-cp-cat-pill active" onclick="filterCustomSection('all', this)">
-                <i class="fa fa-th-large"></i> <?= $isBn ? 'সব সেকশন' : 'All' ?>
-              </button>
-              <?php foreach ($permCatalog as $groupName => $groupPerms) {
-                $sMeta = isset($permSectionsMeta[$groupName]) ? $permSectionsMeta[$groupName] : array(
-                  'slug' => strtolower(preg_replace('/[^a-z0-9]+/i', '_', $groupName)),
-                  'icon' => 'fa-folder',
-                  'short_en' => $groupName,
-                  'short_bn' => $groupName,
-                );
-                if (!$canGrantHotspotMod && in_array($sMeta['slug'], array('hotspot', 'transfer', 'template'), true)) { continue; }
-                if (!$canGrantPppoeMod && $sMeta['slug'] === 'pppoe') { continue; }
-                $pillLbl = $isBn && !empty($sMeta['short_bn']) ? $sMeta['short_bn'] : (!empty($sMeta['short_en']) ? $sMeta['short_en'] : $groupName);
-              ?>
-                <button type="button" class="ngw-cp-cat-pill" onclick="filterCustomSection('<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>', this)">
-                  <i class="fa <?= htmlspecialchars($sMeta['icon'], ENT_QUOTES) ?>"></i> <?= htmlspecialchars($pillLbl) ?>
-                </button>
-              <?php } ?>
-            </div>
-
-            <!-- Categorized Colorful Section Boxes -->
-            <?php foreach ($permCatalog as $groupName => $groupPerms) {
-              $sMeta = isset($permSectionsMeta[$groupName]) ? $permSectionsMeta[$groupName] : array(
-                'slug' => strtolower(preg_replace('/[^a-z0-9]+/i', '_', $groupName)),
-                'icon' => 'fa-folder',
-                'color' => '#1f6feb',
-                'bg' => 'rgba(31, 111, 235, 0.14)',
-                'border' => 'rgba(56, 139, 253, 0.38)',
-                'title_en' => $groupName,
-                'title_bn' => $groupName,
-                'items_bn' => array(),
-              );
-              if (!$canGrantHotspotMod && in_array($sMeta['slug'], array('hotspot', 'transfer', 'template'), true)) { continue; }
-              if (!$canGrantPppoeMod && $sMeta['slug'] === 'pppoe') { continue; }
-              $secTitle = $isBn && !empty($sMeta['title_bn']) ? $sMeta['title_bn'] : (!empty($sMeta['title_en']) ? $sMeta['title_en'] : $groupName);
-            ?>
-              <div class="ngw-pg-sec-card ngw-cp-sec-card" data-sec="<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>" style="margin-bottom: 10px; border-color:<?= htmlspecialchars($sMeta['border'], ENT_QUOTES) ?>;">
-                <div class="ngw-pg-sec-header" style="padding: 6px 10px; background:<?= htmlspecialchars($sMeta['bg'], ENT_QUOTES) ?>; border-bottom-color:<?= htmlspecialchars($sMeta['border'], ENT_QUOTES) ?>;">
-                  <div class="ngw-pg-sec-title-wrap">
-                    <span class="ngw-pg-sec-icon" style="width:22px; height:22px; font-size:11px; background:<?= htmlspecialchars($sMeta['color'], ENT_QUOTES) ?>;">
-                      <i class="fa <?= htmlspecialchars($sMeta['icon'], ENT_QUOTES) ?>"></i>
-                    </span>
-                    <span style="font-weight:700; font-size:12.5px;"><?= htmlspecialchars($secTitle) ?></span>
-                    <span class="ngw-pg-sec-badge"><?= count($groupPerms) ?></span>
-                  </div>
-                  <div class="ngw-pg-sec-quick">
-                    <button type="button" class="ngw-pg-qbtn" onclick="toggleCustomSectionPerms('<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>', true)"><?= $isBn ? 'সব ✓' : 'All ✓' ?></button>
-                    <button type="button" class="ngw-pg-qbtn" onclick="toggleCustomSectionPerms('<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>', false)"><?= $isBn ? 'মুছুন' : 'Clear' ?></button>
-                  </div>
-                </div>
-                <div class="ngw-pg-sec-body" style="padding: 7px;">
-                  <div class="ngw-cp-tiles-grid">
-                    <?php foreach ($groupPerms as $pKey => $pLabelEn) {
-                      $isProtected = isProtectedAdminPermission($pKey) || (!isMikhmonAdminStore() && !hasResellerPermission($pKey));
-                      $pLabelBn = isset($sMeta['items_bn'][$pKey]) ? $sMeta['items_bn'][$pKey] : $pLabelEn;
-                      $displayLabel = $isBn ? $pLabelBn : $pLabelEn;
-                      $searchStr = $groupName . ' ' . $secTitle . ' ' . $pKey . ' ' . $pLabelEn . ' ' . $pLabelBn;
-                    ?>
-                      <label class="ngw-cp-tile" data-search="<?= htmlspecialchars($searchStr, ENT_QUOTES) ?>" style="cursor:<?= $isProtected ? 'not-allowed' : 'pointer'; ?>; opacity:<?= $isProtected ? '0.5' : '1'; ?>;">
-                        <input type="checkbox" class="perm-checkbox" data-perm="<?= htmlspecialchars($pKey, ENT_QUOTES); ?>" name="r_perms[<?= htmlspecialchars($pKey, ENT_QUOTES); ?>]" value="1" <?= $isProtected ? 'disabled' : ''; ?> onchange="syncCustomTileHighlights()">
-                        <span><?= htmlspecialchars($displayLabel); ?></span>
-                      </label>
-                    <?php } ?>
-                  </div>
-                </div>
-              </div>
-            <?php } ?>
-          </div>
-        </div>
-
         <div class="mr-t-10 text-right">
           <button type="submit" name="save_reseller" class="btn bg-primary pd-10" style="cursor:pointer; font-weight:bold;">
             <i class="fa fa-save"></i> <?= $_save ?>
@@ -3274,12 +3683,135 @@ function closeResellerDetailsModal() {
   </div>
 </div>
 
+<!-- POPUP MODAL 1B: DEDICATED CUSTOM PERMISSIONS POPUP (DIRECT SAVE & APPLY, ALL 4 UIs) -->
+<div id="ngwCustomPermModal" class="ngw-cperm-backdrop" data-theme="<?= htmlspecialchars($resellerTheme, ENT_QUOTES, 'UTF-8'); ?>" onclick="if(event.target===this)closeCustomPermModal();">
+  <div class="ngw-cperm-dialog ngw-modal-box" role="dialog" aria-modal="true" aria-labelledby="ngwCpermTitle">
+    <div class="ngw-rpicker-header ngw-modal-drag-handle" title="<?= $isBn ? 'ডেস্কটপে ড্র্যাগ করে সরান (ডাবল ক্লিকে রিসেট)' : 'Drag to move on desktop (double-click to center)'; ?>">
+      <div class="ngw-rpicker-title-wrap">
+        <span class="ngw-modal-drag-grip" aria-hidden="true"><i class="fa fa-arrows"></i></span>
+        <span class="ngw-rpicker-icon"><i class="fa fa-lock"></i></span>
+        <div>
+          <h3 id="ngwCpermTitle" class="ngw-rpicker-title"><?= $isBn ? 'কাস্টম পারমিশন' : 'Custom Permissions'; ?></h3>
+          <div id="ngwCpermHeaderCount" class="ngw-rpicker-sub">0 / 0</div>
+        </div>
+      </div>
+      <button type="button" class="ngw-rpicker-close ngw-modal-close-hit" onclick="closeCustomPermModal()" aria-label="<?= htmlspecialchars($_close); ?>">&times;</button>
+    </div>
+
+    <div class="ngw-rpicker-controls">
+      <div class="ngw-rpicker-search-row">
+        <div class="ngw-rpicker-search-box">
+          <i class="fa fa-search" aria-hidden="true"></i>
+          <input type="text" id="ngwCpermSearchInput" class="ngw-rpicker-search-input" placeholder="<?= $isBn ? 'পারমিশন খুঁজুন (যেমন: ইউজার, PPPoE, ভাউচার)...' : 'Search permissions (e.g., User, PPPoE, Voucher)...'; ?>" oninput="filterCustomPermissionsBySearch(this.value)" onkeyup="filterCustomPermissionsBySearch(this.value)" autocomplete="off">
+        </div>
+        <div class="ngw-cperm-presets">
+          <button type="button" class="ngw-rpicker-bulk-btn" onclick="setPermPreset('all')"><?= $isBn ? 'সব' : 'All'; ?></button>
+          <?php if ($canGrantPppoeMod) { ?>
+          <button type="button" class="ngw-rpicker-bulk-btn" onclick="setPermPreset('pppoe_only')" style="color:#a78bfa;"><?= $isBn ? 'শুধু PPPoE' : 'PPPoE Only'; ?></button>
+          <?php } ?>
+          <?php if ($canGrantHotspotMod) { ?>
+          <button type="button" class="ngw-rpicker-bulk-btn" onclick="setPermPreset('hotspot_only')" style="color:#38bdf8;"><?= $isBn ? 'শুধু Hotspot' : 'Hotspot Only'; ?></button>
+          <button type="button" class="ngw-rpicker-bulk-btn" onclick="setPermPreset('reset_only')"><?= $isBn ? 'শুধু রিসেট' : 'Reset Only'; ?></button>
+          <?php } ?>
+          <button type="button" class="ngw-rpicker-bulk-btn" onclick="setPermPreset('none')"><?= $isBn ? 'মুছুন' : 'None'; ?></button>
+        </div>
+      </div>
+
+      <!-- Section Filter Pills -->
+      <div class="ngw-cp-filter-bar" style="margin:0;">
+        <button type="button" class="ngw-cp-cat-pill active" data-sec-pill="all" onclick="filterCustomSection('all', this)">
+          <i class="fa fa-th-large"></i> <?= $isBn ? 'সব সেকশন' : 'All' ?>
+        </button>
+        <?php foreach ($permCatalog as $groupName => $groupPerms) {
+          $sMeta = isset($permSectionsMeta[$groupName]) ? $permSectionsMeta[$groupName] : array(
+            'slug' => strtolower(preg_replace('/[^a-z0-9]+/i', '_', $groupName)),
+            'icon' => 'fa-folder',
+            'short_en' => $groupName,
+            'short_bn' => $groupName,
+          );
+          if (!$canGrantHotspotMod && in_array($sMeta['slug'], array('hotspot', 'transfer', 'template'), true)) { continue; }
+          if (!$canGrantPppoeMod && $sMeta['slug'] === 'pppoe') { continue; }
+          $pillLbl = $isBn && !empty($sMeta['short_bn']) ? $sMeta['short_bn'] : (!empty($sMeta['short_en']) ? $sMeta['short_en'] : $groupName);
+        ?>
+          <button type="button" class="ngw-cp-cat-pill" data-sec-pill="<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>" onclick="filterCustomSection('<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>', this)">
+            <i class="fa <?= htmlspecialchars($sMeta['icon'], ENT_QUOTES) ?>"></i> <?= htmlspecialchars($pillLbl) ?>
+          </button>
+        <?php } ?>
+      </div>
+    </div>
+
+    <div class="ngw-cperm-body" id="customPermChecklist">
+      <?php foreach ($permCatalog as $groupName => $groupPerms) {
+        $sMeta = isset($permSectionsMeta[$groupName]) ? $permSectionsMeta[$groupName] : array(
+          'slug' => strtolower(preg_replace('/[^a-z0-9]+/i', '_', $groupName)),
+          'icon' => 'fa-folder',
+          'color' => '#1f6feb',
+          'bg' => 'rgba(31, 111, 235, 0.14)',
+          'border' => 'rgba(56, 139, 253, 0.38)',
+          'title_en' => $groupName,
+          'title_bn' => $groupName,
+          'items_bn' => array(),
+        );
+        if (!$canGrantHotspotMod && in_array($sMeta['slug'], array('hotspot', 'transfer', 'template'), true)) { continue; }
+        if (!$canGrantPppoeMod && $sMeta['slug'] === 'pppoe') { continue; }
+        $secTitle = $isBn && !empty($sMeta['title_bn']) ? $sMeta['title_bn'] : (!empty($sMeta['title_en']) ? $sMeta['title_en'] : $groupName);
+      ?>
+        <div class="ngw-pg-sec-card ngw-cp-sec-card" data-sec="<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>" style="margin-bottom: 10px; border-color:<?= htmlspecialchars($sMeta['border'], ENT_QUOTES) ?>;">
+          <div class="ngw-pg-sec-header" style="padding: 6px 10px; background:<?= htmlspecialchars($sMeta['bg'], ENT_QUOTES) ?>; border-bottom-color:<?= htmlspecialchars($sMeta['border'], ENT_QUOTES) ?>;">
+            <div class="ngw-pg-sec-title-wrap">
+              <span class="ngw-pg-sec-icon" style="width:22px; height:22px; font-size:11px; background:<?= htmlspecialchars($sMeta['color'], ENT_QUOTES) ?>;">
+                <i class="fa <?= htmlspecialchars($sMeta['icon'], ENT_QUOTES) ?>"></i>
+              </span>
+              <span style="font-weight:700; font-size:12.5px;"><?= htmlspecialchars($secTitle) ?></span>
+              <span class="ngw-pg-sec-badge"><?= count($groupPerms) ?></span>
+            </div>
+            <div class="ngw-pg-sec-quick">
+              <button type="button" class="ngw-pg-qbtn" onclick="toggleCustomSectionPerms('<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>', true)"><?= $isBn ? 'সব ✓' : 'All ✓' ?></button>
+              <button type="button" class="ngw-pg-qbtn" onclick="toggleCustomSectionPerms('<?= htmlspecialchars($sMeta['slug'], ENT_QUOTES) ?>', false)"><?= $isBn ? 'মুছুন' : 'Clear' ?></button>
+            </div>
+          </div>
+          <div class="ngw-pg-sec-body" style="padding: 7px;">
+            <div class="ngw-cp-tiles-grid">
+              <?php foreach ($groupPerms as $pKey => $pLabelEn) {
+                $isProtected = isProtectedAdminPermission($pKey) || (!isMikhmonAdminStore() && !hasResellerPermission($pKey));
+                $pLabelBn = isset($sMeta['items_bn'][$pKey]) ? $sMeta['items_bn'][$pKey] : $pLabelEn;
+                $displayLabel = $isBn ? $pLabelBn : $pLabelEn;
+                $searchStr = $groupName . ' ' . $secTitle . ' ' . $pKey . ' ' . $pLabelEn . ' ' . $pLabelBn;
+              ?>
+                <label class="ngw-cp-tile" data-search="<?= htmlspecialchars($searchStr, ENT_QUOTES) ?>" style="cursor:<?= $isProtected ? 'not-allowed' : 'pointer'; ?>; opacity:<?= $isProtected ? '0.5' : '1'; ?>;">
+                  <input type="checkbox" class="perm-checkbox" data-perm="<?= htmlspecialchars($pKey, ENT_QUOTES); ?>" value="1" <?= $isProtected ? 'disabled' : ''; ?> onchange="syncCustomTileHighlights()">
+                  <span><?= htmlspecialchars($displayLabel); ?></span>
+                </label>
+              <?php } ?>
+            </div>
+          </div>
+        </div>
+      <?php } ?>
+    </div>
+
+    <div class="ngw-rpicker-footer">
+      <div id="ngwCpermFooterCount" class="ngw-rpicker-footer-summary">0 / 0</div>
+      <div class="ngw-rpicker-footer-actions">
+        <button type="button" class="btn bg-secondary" onclick="closeCustomPermModal()">
+          <?= $isBn ? 'বন্ধ করুন' : 'Close'; ?>
+        </button>
+        <button type="button" id="ngwCpermSaveBtn" class="btn bg-success" onclick="saveCustomPermissionsDirectly()" style="font-weight:700;">
+          <i class="fa fa-save"></i> <?= $isBn ? 'সেভ ও এপ্লাই করুন' : 'Save & Apply'; ?>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- POPUP MODAL 2: RESELLER DETAILS -->
-<div id="resellerDetailsModal" class="ngw-modal-backdrop" onclick="if(event.target===this)closeResellerDetailsModal();">
+<div id="resellerDetailsModal" class="ngw-modal-backdrop" data-theme="<?= htmlspecialchars($resellerTheme, ENT_QUOTES, 'UTF-8'); ?>" onclick="if(event.target===this)closeResellerDetailsModal();">
   <div class="card ngw-modal-box">
-    <div class="card-header" style="display:flex; justify-content:space-between; align-items:center;">
-      <h3 class="card-title" style="margin:0;"><i class="fa fa-info-circle text-info"></i> <?= htmlspecialchars(isset($_reseller_details_title) ? $_reseller_details_title : 'Reseller Details'); ?></h3>
-      <span class="pointer" onclick="closeResellerDetailsModal()" style="font-size:18px; padding:0 6px;" title="<?= htmlspecialchars($_close); ?>"><i class="fa fa-close text-red"></i></span>
+    <div class="card-header ngw-modal-drag-handle" style="display:flex; justify-content:space-between; align-items:center;" title="<?= $isBn ? 'ডেস্কটপে ড্র্যাগ করে সরান (ডাবল ক্লিকে রিসেট)' : 'Drag to move on desktop (double-click to center)'; ?>">
+      <div style="display:flex; align-items:center; min-width:0;">
+        <span class="ngw-modal-drag-grip" aria-hidden="true"><i class="fa fa-arrows"></i></span>
+        <h3 class="card-title" style="margin:0;"><i class="fa fa-info-circle text-info"></i> <?= htmlspecialchars(isset($_reseller_details_title) ? $_reseller_details_title : 'Reseller Details'); ?></h3>
+      </div>
+      <span class="pointer ngw-modal-close-hit" onclick="closeResellerDetailsModal()" style="font-size:18px; padding:0 6px;" title="<?= htmlspecialchars($_close); ?>"><i class="fa fa-close text-red"></i></span>
     </div>
     <div class="card-body">
       <table class="table table-bordered table-sm">
